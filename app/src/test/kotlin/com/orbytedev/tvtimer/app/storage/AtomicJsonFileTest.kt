@@ -7,10 +7,12 @@ import com.orbytedev.tvtimer.core.PersistedState
 import com.orbytedev.tvtimer.core.defaultSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
 
 class AtomicJsonFileTest {
     @get:Rule
@@ -52,36 +54,54 @@ class AtomicJsonFileTest {
     }
 
     @Test
-    fun truncatedMainFileFallsBackToPreviousVersion() {
+    fun truncatedMainFileFallsBackToAnIdenticalCopy() {
         val store = FileStateStore(dir)
         store.save(state(600))
         store.save(state(615))
         truncate(main)
 
-        assertEquals(state(600), store.load())
+        assertEquals(state(615), store.load())
     }
 
     @Test
-    fun missingMainFileFallsBackToPreviousVersion() {
+    fun missingMainFileFallsBackToAnIdenticalCopy() {
         val store = FileStateStore(dir)
         store.save(state(600))
         store.save(state(615))
         main.delete()
 
+        assertEquals(state(615), store.load())
+    }
+
+    @Test
+    fun losingTheMainAuthFileNeverBringsBackDataFromBeforeThePin() {
+        val store = FileAuthStore(dir)
+        store.save(AuthData(totpSecretBase32 = "SECRET"))
+        val withPin = AuthData("hash", "salt", listOf("token"), "SECRET", 42)
+        store.save(withPin)
+        File(dir, "auth.json").writeText("")
+
+        assertEquals(withPin, store.load())
+    }
+
+    @Test
+    fun unreadableMainFileStillReadsTheCopy() {
+        val store = FileStateStore(dir)
+        store.save(state(600))
+        main.delete()
+        main.mkdir() // đọc một thư mục ném IOException, kể cả khi chạy bằng root
+
         assertEquals(state(600), store.load())
     }
 
     @Test
-    fun savingOverACorruptMainFileKeepsTheGoodBackup() {
-        val store = FileStateStore(dir)
-        store.save(state(600))
-        store.save(state(615))
-        truncate(main)
+    fun readErrorWithNoUsableCopyIsNotMistakenForNoData() {
+        main.mkdir()
 
-        store.save(state(630))
-        truncate(main)
+        assertThrows(IOException::class.java) { FileStateStore(dir).load() }
 
-        assertEquals(state(600), store.load())
+        bak.writeText("{")
+        assertThrows(IOException::class.java) { FileStateStore(dir).load() }
     }
 
     @Test
