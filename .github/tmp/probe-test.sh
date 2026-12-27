@@ -6,10 +6,15 @@ SVC=$PKG/$PKG.ProbeService
 APK=probe/build/outputs/apk/debug/probe-debug.apk
 note() { local t="$1" body; body=$(sed 's/%/%25/g' | tail -c 3500 | awk '{printf "%s%%0A",$0}'); echo "::notice title=$t::$body"; }
 overlay() { adb shell dumpsys window windows | grep -c 'ty=ACCESSIBILITY_OVERLAY'; }
-adb install $APK
-adb shell settings put secure enabled_accessibility_services $SVC
-adb shell settings put secure accessibility_enabled 1
-sleep 8
+{
+  adb install $APK 2>&1
+  adb shell settings put secure enabled_accessibility_services $SVC 2>&1
+  adb shell settings put secure accessibility_enabled 1 2>&1
+  sleep 8
+  echo "enabled: $(adb shell settings get secure enabled_accessibility_services)"
+  adb shell dumpsys accessibility | grep -iE 'tvtimer|Bound|Enabled|Crashed|Binding' | head -20
+  adb logcat -d | grep -iE 'tvtimer|TvProbe|AndroidRuntime' | tail -15
+} | note setup
 adb forward tcp:8080 tcp:8080
 {
   echo "GET /: $(curl -s -m 5 -o /dev/null -w '%{http_code}' localhost:8080/)"
