@@ -11,7 +11,8 @@ adb install $APK
 adb shell settings put secure enabled_accessibility_services $SVC
 adb shell settings put secure accessibility_enabled 1
 { for i in 0 1 2 3; do echo "t=$i enabled: $(adb shell settings get secure enabled_accessibility_services)"; sleep 3; done; adb shell pidof $PKG; adb shell dumpsys accessibility | grep -E 'services:'; } | note setup
-{ adb logcat -d | grep -E 'TvProbe|Process: |FATAL|Force stopping|am_crash|AccessibilityManagerService|tvtimer' | cut -c1-220 | head -30; } | note logcat
+sleep 10
+{ adb logcat -d -s TvProbe:V AndroidRuntime:V | cut -c1-200 | tail -25; adb logcat -d | grep -iE 'accessibilit' | cut -c1-220 | tail -15; adb shell dumpsys accessibility | grep -E 'services|Service\['; } | note logcat
 adb forward tcp:8080 tcp:8080
 {
   echo "GET /: $(curl -s -m 5 -o /dev/null -w '%{http_code}' localhost:8080/)"
