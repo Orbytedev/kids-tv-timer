@@ -54,7 +54,7 @@ class KeyGate {
         if (keyCode in ALWAYS_PASS) return false
         val seen = presses[keyCode]?.takeIf { it.downTime == downTime }
         val consume = if (blockedSince != null) {
-            seen?.consumed == true || shouldConsume(keyCode, downTime, blockedSince, overlayFocused)
+            seen?.consumed ?: shouldConsume(keyCode, downTime, blockedSince, overlayFocused)
         } else {
             // The overlay saw this press, so the app behind must not get the rest of it.
             seen != null

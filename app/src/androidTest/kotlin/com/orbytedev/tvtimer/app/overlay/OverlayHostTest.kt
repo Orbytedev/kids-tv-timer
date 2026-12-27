@@ -35,7 +35,9 @@ class OverlayHostTest {
                 .getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
             fun restore(key: String, value: String?) {
                 value ?: return
-                val command = if (value == "null") "delete secure $key" else "put secure $key $value"
+                // "settings put" rejects an empty value, so an empty setting is deleted like an unset one.
+                val unset = value.isEmpty() || value == "null"
+                val command = if (unset) "delete secure $key" else "put secure $key $value"
                 ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("settings $command"))
                     .use { it.readBytes() }
             }

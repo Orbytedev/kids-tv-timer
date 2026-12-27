@@ -74,6 +74,14 @@ class KeyPolicyTest {
     }
 
     @Test
+    fun aPressPassedOnDownStaysPassedWhenFocusIsLost() {
+        assertFalse(send(KeyEvent.ACTION_DOWN, since = 100))
+        assertFalse(send(KeyEvent.ACTION_DOWN, since = 100, focused = false))
+        assertFalse(send(KeyEvent.ACTION_UP, since = 100, focused = false))
+        assertTrue(send(KeyEvent.ACTION_DOWN, since = 100, focused = false, downTime = 300))
+    }
+
+    @Test
     fun aPressThatBeganOnTheOverlayDoesNotReachTheAppAfterItIsGone() {
         assertFalse(send(KeyEvent.ACTION_DOWN, since = 100))
         assertTrue(send(KeyEvent.ACTION_DOWN, since = null))
