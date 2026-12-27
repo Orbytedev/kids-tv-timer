@@ -153,6 +153,38 @@ class TimerRuntimeTest {
     }
 
     @Test
+    fun `lỡ tin tắt mà nhịp chạy trước tin bật thì chỉ tính tối đa một phút`() = runTest {
+        val runtime = runtime()
+        runtime.watch(ChildId.CHI)
+        runtime.ticks(30)
+
+        runtime.ticks(1, ms = 2 * 60 * 60 * 1000L)
+        runtime.dispatch(Command.ScreenOn)
+
+        assertEquals(CHI_SEC - 90, runtime.left(ChildId.CHI))
+    }
+
+    @Test
+    fun `stop chen vào lúc start đang khởi động thì vẫn là đã dừng`() = runTest {
+        var onClockRead: (() -> Unit)? = null
+        val runtime = TimerRuntime(
+            store,
+            { onClockRead?.also { onClockRead = null }?.invoke(); nowMs },
+            { today },
+            backgroundScope,
+        )
+        runtime.watch(ChildId.CHI)
+        runtime.start()
+        onClockRead = { runtime.stop() } // chạy đúng lúc nhịp mới đang đặt lại đồng hồ
+        runCurrent()
+
+        nowMs += 60 * 60 * 1000L
+        runtime.dispatch(Command.ChangeViewer)
+
+        assertEquals(CHI_SEC, runtime.left(ChildId.CHI))
+    }
+
+    @Test
     fun `thời gian đã trôi được tính trước khi chạy lệnh`() = runTest {
         val runtime = runtime()
         runtime.watch(ChildId.CHI)
@@ -220,7 +252,7 @@ class TimerRuntimeTest {
         val runtime = runtime()
         runtime.watch(ChildId.EM)
 
-        runtime.ticks(1, ms = 30 * 60 * 1000L)
+        runtime.ticks(30, ms = 60 * 1000L)
 
         assertTrue(runtime.state.value.session is Session.TimeUp)
         assertEquals(30 * 60L, store.saved!!.budget.usedSec[ChildId.EM])

@@ -29,6 +29,9 @@ import java.time.LocalDate
 private const val TICK_MS = 1000L
 private const val SAVE_EVERY_SEC = 15L
 
+/** Một lần tính giờ xem nhiều nhất chừng này giây. */
+private const val MAX_CHARGE_SEC = 60L
+
 /**
  * Giữ [TimerState] đang chạy. Lệnh và nhịp đồng hồ đi lần lượt qua một khoá, nên hai điện thoại bấm
  * cùng lúc không mất lệnh nào.
@@ -81,8 +84,11 @@ class TimerRuntime(
         if (ticking?.isActive == true) return
         ticking = scope.launch {
             mutex.withLock {
-                restartClock()
-                stopped = false
+                // Cùng khoá với stop(), để một stop() chen vào giữa không bị ghi đè.
+                synchronized(this@TimerRuntime) {
+                    restartClock()
+                    if (isActive) stopped = false
+                }
             }
             while (isActive) {
                 delay(TICK_MS)
@@ -113,7 +119,7 @@ class TimerRuntime(
     override suspend fun dispatch(command: Command): CommandResult = mutex.withLock {
         load()
         // Thời gian trước ScreenOn là lúc màn hình tắt, không tính. Nếu lỡ mất ScreenOff mà một nhịp
-        // chạy trước ScreenOn thì nhịp đó vẫn tính khoảng này.
+        // chạy trước ScreenOn thì nhịp đó tính tối đa MAX_CHARGE_SEC.
         if (command == Command.ScreenOn) restartClock() else advance()
         if (!loaded && !command.allowedWithoutData()) {
             return@withLock CommandResult.Rejected(RejectReason.NOT_ALLOWED_NOW)
@@ -138,9 +144,11 @@ class TimerRuntime(
         val totalMs = remainderMs + (now - lastMs)
         lastMs = now
         remainderMs = totalMs % TICK_MS
-        val seconds = totalMs / TICK_MS
-
         val before = mutableState.value
+        val elapsed = totalMs / TICK_MS
+        // Nhịp chạy mỗi giây, nên khoảng dài hơn hẳn khi đang xem là TV đã ngủ mà lỡ mất ScreenOff.
+        // Chỉ chặn lúc đang xem: chế độ bố mẹ vẫn phải tự thoát sau đúng 30 phút.
+        val seconds = if (before.session is Session.Watching) elapsed.coerceAtMost(MAX_CHARGE_SEC) else elapsed
         val result = tick(before, seconds, today())
         publish(result.state, result.warnings)
 
