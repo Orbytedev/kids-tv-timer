@@ -37,14 +37,17 @@ fun SetupScreen(screen: TvScreen.Setup) {
     ) {
         Column(Modifier.width(600.dp), verticalArrangement = Arrangement.spacedBy(32.dp)) {
             TvText("Cài đặt lần đầu", size = 52, textAlign = TextAlign.Start)
-            TvText(
-                "Quét mã bằng điện thoại của bố mẹ,\nrồi nhập 6 số này.",
-                size = 30,
-                weight = FontWeight.Medium,
-                color = TvColors.TextSecondary,
-                textAlign = TextAlign.Start,
-                lineHeight = 1.4f,
-            )
+            // Không có mạng thì không có mã QR, nên cũng không bảo quét.
+            if (screen.url != null) {
+                TvText(
+                    "Quét mã bằng điện thoại của bố mẹ,\nrồi nhập 6 số này.",
+                    size = 30,
+                    weight = FontWeight.Medium,
+                    color = TvColors.TextSecondary,
+                    textAlign = TextAlign.Start,
+                    lineHeight = 1.4f,
+                )
+            }
             Row(
                 // Đọc cả mã một lượt, từng số một.
                 Modifier.clearAndSetSemantics {
@@ -72,7 +75,7 @@ fun SetupScreen(screen: TvScreen.Setup) {
                 TvText("TV chưa có mạng", size = 34, weight = FontWeight.Bold)
             } else {
                 QrCode(url, Modifier.size(320.dp))
-                TvText(url.removePrefix("http://"), size = 30, weight = FontWeight.Bold)
+                TvText(displayAddress(url), size = 30, weight = FontWeight.Bold)
             }
         }
     }

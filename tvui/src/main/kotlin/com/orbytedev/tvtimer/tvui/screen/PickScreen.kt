@@ -163,7 +163,7 @@ private fun PhoneAddress(url: String?, modifier: Modifier) {
         if (url == null) {
             TvText("TV chưa có mạng", 20, weight = FontWeight.Medium, color = TvColors.TextSecondary)
         } else {
-            val address = url.substringAfter("://").trimEnd('/')
+            val address = displayAddress(url)
             TvText(
                 "Bố mẹ quét mã\n$address",
                 20,

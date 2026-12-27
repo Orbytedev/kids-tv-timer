@@ -213,10 +213,17 @@ class ParentCodeScreenTest {
     }
 
     @Test
+    fun setupShowsTheAddressLikeThePickScreen() {
+        show { SetupScreen(TvScreen.Setup("048213", "https://tv.local:8080/")) }
+        compose.onNodeWithText("tv.local:8080").assertIsDisplayed()
+    }
+
+    @Test
     fun setupWithoutNetworkHasNoQr() {
         show { SetupScreen(TvScreen.Setup("048213", null)) }
         compose.onNodeWithText("TV chưa có mạng").assertIsDisplayed()
         compose.onNodeWithContentDescription("Mã QR").assertDoesNotExist()
+        compose.onNodeWithText("Quét mã", substring = true).assertDoesNotExist()
         shot("setup-no-network")
     }
 }
