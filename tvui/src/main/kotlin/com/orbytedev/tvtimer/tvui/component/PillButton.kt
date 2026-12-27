@@ -63,7 +63,8 @@ fun PillButton(
                 role = Role.Button,
                 onClick = { if (enabled) onClick() },
             )
-            .padding(horizontal = 44.dp),
+            // Trong mockup viền 6 đơn vị chiếm chỗ, nên nút chỉ có viền chừa thêm 6 mỗi bên.
+            .padding(horizontal = if (enabled && !primary) 50.dp else 44.dp),
         contentAlignment = Alignment.Center,
     ) {
         TvText(
