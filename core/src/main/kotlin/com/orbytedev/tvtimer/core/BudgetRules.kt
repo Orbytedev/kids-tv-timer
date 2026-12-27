@@ -26,8 +26,13 @@ fun adjust(settings: Settings, budget: Budget, child: ChildId, deltaMin: Int): B
     // A limit lowered below the used time must not eat the added minutes. Keeping this apart from the bonus
     // means that raising the limit again does not give the difference a second time.
     val overdrawn = delta > 0 && budget.used(child) > quotaSec(settings, budget, child)
-    val base = if (overdrawn) budget.baseSec + (child to budget.used(child) - bonus) else budget.baseSec
-    return budget.copy(bonusSec = budget.bonusSec + (child to bonus + delta), baseSec = base)
+    val floors = if (overdrawn) {
+        val floor = LimitFloor(floorSec = budget.used(child) - bonus, limitSec = limitSec(settings, budget, child))
+        budget.floors + (child to floor)
+    } else {
+        budget.floors
+    }
+    return budget.copy(bonusSec = budget.bonusSec + (child to bonus + delta), floors = floors)
 }
 
 /** Moves time already counted against [from] over to [to], when it turns out [to] was the one watching. */
@@ -80,4 +85,12 @@ private fun limitSec(settings: Settings, budget: Budget, child: ChildId): Long {
 }
 
 private fun quotaSec(settings: Settings, budget: Budget, child: ChildId): Long =
-    maxOf(limitSec(settings, budget, child), budget.baseSec[child] ?: 0) + (budget.bonusSec[child] ?: 0)
+    flooredLimitSec(settings, budget, child) + (budget.bonusSec[child] ?: 0)
+
+private fun flooredLimitSec(settings: Settings, budget: Budget, child: ChildId): Long {
+    val limit = limitSec(settings, budget, child)
+    val floor = budget.floors[child] ?: return limit
+    // Lowering the limit further than it was when the minutes were added takes the difference off again.
+    val loweredSince = (floor.limitSec - limit).coerceAtLeast(0)
+    return maxOf(limit, floor.floorSec - loweredSince)
+}
