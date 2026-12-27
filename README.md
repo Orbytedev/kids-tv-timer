@@ -13,3 +13,22 @@ base64 < ~/kids-tv-timer.keystore | tr -d '\n' | pbcopy   # Linux: thay pbcopy b
 ```
 
 Dán vào [Settings > Secrets > Actions](https://github.com/Orbytedev/kids-tv-timer/settings/secrets/actions/new) với tên `DEBUG_KEYSTORE_BASE64`. Giữ file `~/kids-tv-timer.keystore` và đừng commit nó: mất khóa thì phải gỡ app trên TV rồi cài lại.
+
+## Cài lên TV
+
+Tải `app-debug.apk` từ lần chạy CI, bật gỡ lỗi ADB trên TV, rồi:
+
+```sh
+adb connect <IP của TV>:5555
+adb install -r app-debug.apk
+adb shell settings put secure enabled_accessibility_services com.orbytedev.tvtimer/com.orbytedev.tvtimer.app.TimerAccessibilityService
+adb shell settings put secure accessibility_enabled 1
+```
+
+Lệnh thứ ba thay danh sách dịch vụ hỗ trợ tiếp cận đang bật; TV đang dùng dịch vụ khác thì nối thêm vào sau, cách nhau dấu `:`.
+
+Bật xong, TV hiện màn hình "Cài đặt lần đầu". Điện thoại cùng Wi-Fi quét mã QR, nhập 6 số và tạo PIN. **Trước khi có PIN, TV bị che kín.** Nếu điện thoại không mở được trang, tắt app bằng:
+
+```sh
+adb shell settings put secure accessibility_enabled 0
+```

@@ -60,7 +60,16 @@ jobs:
           api-level: 28
           target: android-tv
           arch: x86
-          script: ./gradlew :app:connectedDebugAndroidTest
+          # Không có profile thì máy ảo có màn hình dọc nhỏ như điện thoại.
+          profile: tv_1080p
+          # Mỗi dòng của script chạy trong một shell riêng, nên gộp một dòng để giữ mã thoát của test.
+          script: ./gradlew :app:connectedDebugAndroidTest; code=$?; adb pull /sdcard/walkthrough.mp4 walkthrough.mp4; exit $code
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: emulator-walkthrough
+          path: walkthrough.mp4
+          if-no-files-found: warn
       # Gradle không in số test đã chạy, nên ghi ra để thấy job không xanh với 0 test.
       - name: Count emulator tests
         run: |

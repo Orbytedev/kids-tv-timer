@@ -2,7 +2,6 @@ package com.orbytedev.tvtimer.app.overlay
 
 import android.app.UiAutomation
 import android.accessibilityservice.AccessibilityServiceInfo
-import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyCharacterMap
@@ -10,6 +9,7 @@ import android.view.KeyEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.orbytedev.tvtimer.app.EmulatorDevice
 import com.orbytedev.tvtimer.app.KeyRecorderActivity
 import com.orbytedev.tvtimer.app.TimerAccessibilityService
 import org.junit.After
@@ -24,33 +24,14 @@ import java.util.concurrent.atomic.AtomicBoolean
 @RunWith(AndroidJUnit4::class)
 class OverlayHostTest {
     companion object {
-        private var previousServices: String? = null
-        private var previousEnabled: String? = null
-
-        /** The device may be a real TV with other accessibility services, so put its settings back. */
         @AfterClass
         @JvmStatic
-        fun restoreSettings() {
-            val automation = InstrumentationRegistry.getInstrumentation()
-                .getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
-            fun restore(key: String, value: String?) {
-                value ?: return
-                // "settings put" rejects an empty value, so an empty setting is deleted like an unset one.
-                val unset = value.isEmpty() || value == "null"
-                val command = if (unset) "delete secure $key" else "put secure $key $value"
-                ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("settings $command"))
-                    .use { it.readBytes() }
-            }
-            restore("enabled_accessibility_services", previousServices)
-            restore("accessibility_enabled", previousEnabled)
-        }
+        fun restoreSettings() = EmulatorDevice.restoreSettings()
     }
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
-    // The default UiAutomation switches every accessibility service off, ours included.
-    private val automation: UiAutomation =
-        instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+    private val automation: UiAutomation = EmulatorDevice.automation
 
     private lateinit var overlay: OverlayHost
 
@@ -59,15 +40,11 @@ class OverlayHostTest {
         automation.serviceInfo = automation.serviceInfo.apply {
             flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         }
-        if (previousServices == null) {
-            previousServices = shell("settings get secure enabled_accessibility_services").trim()
-            previousEnabled = shell("settings get secure accessibility_enabled").trim()
-        }
-        val name = "com.orbytedev.tvtimer/com.orbytedev.tvtimer.app.TimerAccessibilityService"
-        shell("settings put secure enabled_accessibility_services $name")
-        shell("settings put secure accessibility_enabled 1")
-        await("the accessibility service") { TimerAccessibilityService.instance != null }
+        EmulatorDevice.enableService()
         overlay = TimerAccessibilityService.instance!!.overlay
+        EmulatorDevice.uncoverTheApp()
+        SystemClock.sleep(500)
+        await("the app to uncover the screen") { onMain { !overlay.isBlocking } }
     }
 
     @After
@@ -165,9 +142,7 @@ class OverlayHostTest {
         assertTrue(automation.injectInputEvent(event, true))
     }
 
-    private fun shell(command: String): String =
-        ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command))
-            .use { it.readBytes().decodeToString() }
+    private fun shell(command: String) = EmulatorDevice.shell(command)
 
     private fun <T> onMain(block: () -> T): T {
         var result: T? = null
@@ -176,11 +151,5 @@ class OverlayHostTest {
         return result as T
     }
 
-    private fun await(what: String, condition: () -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + 15_000
-        while (!condition()) {
-            check(SystemClock.uptimeMillis() < deadline) { "Timed out waiting for $what" }
-            SystemClock.sleep(100)
-        }
-    }
+    private fun await(what: String, condition: () -> Boolean) = EmulatorDevice.await(what, condition)
 }
