@@ -42,4 +42,5 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.serialization.json)
     testImplementation(libs.junit)
+    testImplementation(libs.coroutines.test)
 }

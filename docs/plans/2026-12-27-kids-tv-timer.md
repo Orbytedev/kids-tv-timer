@@ -247,7 +247,7 @@ fun starsFor(remainingSec: Long, limitMin: Int): Pair<Int, Int>               //
 **Produces:**
 
 ```kotlin
-data class Reduction(val state: TimerState, val result: CommandResult)
+data class Reduction(val state: TimerState, val result: CommandResult, val warnings: List<Int> = emptyList())
 fun reduce(state: TimerState, command: Command, today: LocalDate): Reduction
 data class TickResult(val state: TimerState, val warnings: List<Int>)
 fun tick(state: TimerState, elapsedSec: Long, today: LocalDate): TickResult
@@ -266,7 +266,7 @@ fun restore(saved: PersistedState?, today: LocalDate): TimerState             //
 | ParentActivity | ParentMode | idleSec về 0 |
 | ScreenOff, ScreenOn | mọi lúc | Choosing; riêng Locked giữ nguyên |
 | AdjustTime, TransferUsed, SetLimit, SetApprovalRequired | mọi lúc | sửa quỹ hoặc cài đặt; phiên giữ nguyên |
-| ResetDay | `clockBehind` | `budget.day = today`, used và bonus về 0 |
+| ResetDay | `clockBehind` và giờ TV đã đồng bộ (từ năm 2026) | `budget.day = today`, used và bonus về 0 |
 
 - [ ] Viết test cho từng dòng của bảng, và thêm:
   - Chỉ `Watching` bị trừ giờ; `ParentMode`, `Choosing`, `WaitingApproval`, `Locked` thì không.
@@ -367,7 +367,7 @@ fun restore(saved: PersistedState?, today: LocalDate): TimerState             //
 - [ ] Màn hình cài đặt lần đầu (chưa có mockup, theo kiểu ảnh 09): ô "Mã trên TV", ô "Tạo PIN (4 đến 6 số)", nút "Tạo PIN". Xong thì hiện bước ứng dụng xác thực: nút mở `uri` và chuỗi `secret` để chép tay.
 - [ ] Màn hình PIN. Sai thì hiện "PIN chưa đúng". 429 thì hiện "Thử lại sau N phút".
 - [ ] Trang điều khiển đủ các khối trong ảnh 10. Hỏi `/api/state` mỗi 2 giây khi trang đang mở, dừng khi trang ẩn. Nút mờ đi trong lúc chờ để không bấm hai lần.
-- [ ] Thêm hai chỗ mockup chưa có: link "Mã cho TV" mở lại bước ứng dụng xác thực; khi `clockBehind` thì hiện "Giờ trên TV đang sai" và nút "Làm mới quỹ hôm nay".
+- [ ] Thêm hai chỗ mockup chưa có: link "Mã cho TV" mở lại bước ứng dụng xác thực; khi `clockBehind` thì hiện "Giờ trên TV đang sai" và nút "Làm mới quỹ hôm nay". Lệnh bị từ chối khi giờ TV chưa đồng bộ (trước 2026), nên lúc đó trang cần giải thích thay vì chỉ đưa nút.
 - [ ] Câu trạng thái: "TV đang chờ duyệt", "Đang tính giờ cho Chị", "Đang tính giờ cho Chị và Em", "TV đang khoá", "Chế độ bố mẹ, không tính giờ", "Đang chọn người xem", "Hết giờ". Mất kết nối: "Không kết nối được TV". 409 `RECEIVER_NOT_ENOUGH`: "Bé nhận không đủ 15 phút". 409 `NOT_ENOUGH_USED`: "Bé này chưa xem đủ 15 phút".
 
 **Xong khi:** `./gradlew :server:runDev` mở được trên máy tính, bấm hết các nút thấy số đổi đúng; đính kèm ảnh chụp ở bề rộng 390 đặt cạnh ảnh 09 và 10 trong pull request.
@@ -499,7 +499,7 @@ fun decideKey(keyCode: Int, blocking: Boolean): KeyDecision
 
 **Produces:** `class TimerRuntime(store: StateStore, elapsedMs: () -> Long, today: () -> LocalDate, scope: CoroutineScope) : TimerController { fun start(); fun stop() }`
 
-**Cách làm:** mọi `dispatch` và tick chạy lần lượt qua một `Mutex`. Tick mỗi giây, lấy hiệu `elapsedMs`, giữ phần lẻ dưới 1 giây cho tick sau. Lưu ngay sau mỗi lệnh thành công, và mỗi 15 giây khi đang xem. `ScreenStateReceiver` đăng ký `ACTION_SCREEN_OFF` và `ACTION_SCREEN_ON`, gửi `ScreenOff` và `ScreenOn`.
+**Cách làm:** phát cả `reduce(...).warnings` và `tick(...).warnings`. `store.load()` ném lỗi thì TV khoá, không ghi đè dữ liệu, chỉ cho vào chế độ bố mẹ, và thử đọc lại mỗi giây. Cả app chỉ tạo một `FileStateStore` và một `FileAuthStore`. Mọi `dispatch` và tick chạy lần lượt qua một `Mutex`. Tick mỗi giây, lấy hiệu `elapsedMs`, giữ phần lẻ dưới 1 giây cho tick sau. Lưu ngay sau mỗi lệnh thành công, và mỗi 15 giây khi đang xem. `ScreenStateReceiver` đăng ký `ACTION_SCREEN_OFF` và `ACTION_SCREEN_ON`, gửi `ScreenOff` và `ScreenOn`.
 
 - [ ] Viết test với đồng hồ ảo:
   - 60 tick, mỗi tick 1016 ms: trừ đúng 60 giây (60,96 giây, phần lẻ giữ lại).
