@@ -142,6 +142,13 @@ class SessionRulesTest {
         assertEquals(Notice.DENIED, denied.after(Command.AdjustTime(CHI, 15)).notice)
     }
 
+    @Test
+    fun approvingAChildWhoHasSinceRunOutShowsTimeUp() {
+        val after = state(WaitingApproval(both), emLeft = 0).after(Command.Approve)
+
+        assertEquals(TimeUp(expired = setOf(EM), canContinue = setOf(CHI)), after.session)
+    }
+
     // ChangeViewer, LockNow, Unlock
 
     @Test
@@ -283,10 +290,17 @@ class SessionRulesTest {
 
     @Test
     fun resettingTheDayStartsAFreshBudgetOnToday() {
-        val after = state(chiLeft = 0).after(Command.ResetDay, unsynced)
+        val dayBefore = friday.minusDays(1)
+        val after = state(chiLeft = 0).after(Command.ResetDay, dayBefore)
 
-        assertEquals(Budget(unsynced.toString(), emptyMap(), emptyMap()), after.budget)
+        assertEquals(Budget(dayBefore.toString(), emptyMap(), emptyMap()), after.budget)
         assertFalse(after.clockBehind)
+    }
+
+    @Test
+    fun theDayCannotBeResetBeforeTheClockHasSynced() {
+        // Otherwise the budget would be made fresh a second time once the real date arrives.
+        assertNotAllowed(state(chiLeft = 0).copy(clockBehind = true), Command.ResetDay, unsynced)
     }
 
     @Test
@@ -395,6 +409,37 @@ class SessionRulesTest {
 
         assertTrue(result.state.session is TimeUp)
         assertEquals(emptyList<Int>(), result.warnings)
+    }
+
+    @Test
+    fun aParentTakingTimeAwayPastAMarkWarns() {
+        val watching = state(Watching(setOf(CHI)), chiLeft = 600)
+
+        assertEquals(listOf(5), watching.send(Command.AdjustTime(CHI, -8)).warnings)
+        assertEquals(listOf(5), watching.send(Command.SetLimit(CHI, DailyLimit(54, 54))).warnings)
+    }
+
+    @Test
+    fun aParentTakingTimeAwayPastBothMarksGivesOnlyTheLastOne() {
+        val watching = state(Watching(setOf(CHI)), chiLeft = 930)
+
+        assertEquals(listOf(1), watching.send(Command.AdjustTime(CHI, -15)).warnings)
+    }
+
+    @Test
+    fun startingToWatchWithLittleTimeWarns() {
+        assertEquals(listOf(1), state(chiLeft = 40).send(Command.Select(setOf(CHI))).warnings)
+        assertEquals(listOf(5), state(WaitingApproval(setOf(CHI)), chiLeft = 200).send(Command.Approve).warnings)
+    }
+
+    @Test
+    fun commandsThatCrossNoMarkDoNotWarn() {
+        val watching = state(Watching(setOf(CHI)), chiLeft = 200)
+        val quiet = listOf(Command.AdjustTime(CHI, 15), Command.AdjustTime(EM, -30), Command.SetApprovalRequired(true))
+
+        quiet.forEach { assertEquals("$it", emptyList<Int>(), watching.send(it).warnings) }
+        assertEquals(emptyList<Int>(), watching.send(Command.AdjustTime(CHI, -15)).warnings)
+        assertEquals(emptyList<Int>(), state(chiLeft = 40).send(Command.AdjustTime(CHI, -15)).warnings)
     }
 
     // Restoring

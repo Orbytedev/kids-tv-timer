@@ -5,7 +5,11 @@ import java.time.LocalDate
 private const val PARENT_IDLE_LIMIT_SEC = 30 * 60L
 private val WARNING_MINUTES = listOf(5, 1)
 
-data class Reduction(val state: TimerState, val result: CommandResult)
+// A TV that has not synced its clock yet reports 1970.
+private const val EARLIEST_SYNCED_YEAR = 2026
+
+/** [warnings] are the minute marks the command itself took the viewers past, which [tick] will not report. */
+data class Reduction(val state: TimerState, val result: CommandResult, val warnings: List<Int> = emptyList())
 
 data class TickResult(val state: TimerState, val warnings: List<Int>)
 
@@ -18,7 +22,7 @@ fun reduce(state: TimerState, command: Command, today: LocalDate): Reduction {
             if (session == Session.Choosing && command.viewers.isNotEmpty()) current.afterSelect(command.viewers) else null,
         )
 
-        Command.Approve -> current.moveTo((session as? Session.WaitingApproval)?.let { Session.Watching(it.viewers) })
+        Command.Approve -> current.moveTo((session as? Session.WaitingApproval)?.let { current.watchOrTimeUp(it.viewers) })
 
         Command.Deny -> current.moveTo(Session.Choosing.takeIf { session is Session.WaitingApproval })
             ?.copy(notice = Notice.DENIED)
@@ -51,7 +55,7 @@ fun reduce(state: TimerState, command: Command, today: LocalDate): Reduction {
         is Command.SetApprovalRequired -> current.copy(settings = current.settings.copy(approvalRequired = command.on))
 
         Command.ResetDay ->
-            if (current.clockBehind) {
+            if (current.clockBehind && today.year >= EARLIEST_SYNCED_YEAR) {
                 current.copy(budget = freshBudget(today), clockBehind = false)
             } else {
                 null
@@ -60,7 +64,7 @@ fun reduce(state: TimerState, command: Command, today: LocalDate): Reduction {
     return if (next == null) {
         Reduction(state, CommandResult.Rejected(RejectReason.NOT_ALLOWED_NOW))
     } else {
-        Reduction(next, CommandResult.Ok)
+        Reduction(next, CommandResult.Ok, warningsFrom(current, next))
     }
 }
 
@@ -96,13 +100,31 @@ private fun TimerState.onDay(today: LocalDate): TimerState {
 private fun TimerState.moveTo(next: Session?): TimerState? = next?.let { copy(session = it, notice = null) }
 
 private fun TimerState.afterSelect(viewers: Set<ChildId>): Session {
+    val session = watchOrTimeUp(viewers)
+    val needsApproval = session is Session.Watching && settings.approvalRequired
+    return if (needsApproval) Session.WaitingApproval(viewers) else session
+}
+
+private fun TimerState.watchOrTimeUp(viewers: Set<ChildId>): Session {
     val expired = expiredAmong(viewers)
-    return when {
-        expired.isNotEmpty() -> Session.TimeUp(expired, canContinue = viewers - expired)
-        settings.approvalRequired -> Session.WaitingApproval(viewers)
-        else -> Session.Watching(viewers)
+    return if (expired.isEmpty()) {
+        Session.Watching(viewers)
+    } else {
+        Session.TimeUp(expired, canContinue = viewers - expired)
     }
 }
+
+/** Only the most urgent mark, when one command passes several. Nobody is warned about time that is already up. */
+private fun warningsFrom(old: TimerState, new: TimerState): List<Int> {
+    val viewers = (new.session as? Session.Watching)?.viewers ?: return emptyList()
+    val before = if (old.session is Session.Watching) old.leastRemainingSec(viewers) else Long.MAX_VALUE
+    val after = new.leastRemainingSec(viewers)
+    if (after == 0L) return emptyList()
+    return listOfNotNull(marksPassed(before, after).lastOrNull())
+}
+
+private fun marksPassed(beforeSec: Long, afterSec: Long): List<Int> =
+    WARNING_MINUTES.filter { beforeSec > it * 60L && afterSec <= it * 60L }
 
 private fun TimerState.expiredAmong(viewers: Set<ChildId>): Set<ChildId> =
     viewers.filterTo(mutableSetOf()) { remainingSec(settings, budget, it) == 0L }
@@ -115,9 +137,7 @@ private fun TimerState.watch(viewers: Set<ChildId>, elapsedSec: Long): TickResul
         val timeUp = Session.TimeUp(expired, canContinue = viewers - expired)
         return TickResult(charged.copy(session = timeUp), emptyList())
     }
-    val after = charged.leastRemainingSec(viewers)
-    val warnings = WARNING_MINUTES.filter { before > it * 60L && after <= it * 60L }
-    return TickResult(charged, warnings)
+    return TickResult(charged, marksPassed(before, charged.leastRemainingSec(viewers)))
 }
 
 private fun TimerState.leastRemainingSec(viewers: Set<ChildId>): Long =
