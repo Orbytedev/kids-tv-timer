@@ -21,12 +21,12 @@ Máy ảo không có HDMI, truyền hình hay remote thật.
 
 | # | Câu hỏi | Đạt / Không | Ghi chú |
 |---|---|---|---|
-| 1 | Lớp phủ che được YouTube | | |
-| 1 | Lớp phủ che được Netflix | | |
-| 1 | Lớp phủ che được truyền hình | | |
-| 1 | Lớp phủ che được HDMI | | |
-| 2 | `/show`: tiếng còn phát? `/home-show`: tiếng dừng? | | |
-| 3 | Phím lọt: Home, Back, Input, Cài đặt, Netflix, YouTube, trợ lý giọng nói, Nguồn | | |
+| 1 | Lớp phủ che được YouTube | Đạt | Che kín |
+| 1 | Lớp phủ che được Netflix | Chưa thử | Ưu tiên là YouTube, thử sau |
+| 1 | Lớp phủ che được truyền hình | Chưa thử | Thử sau |
+| 1 | Lớp phủ che được HDMI | Chưa thử | Thử sau |
+| 2 | `/show`: tiếng còn phát? `/home-show`: tiếng dừng? | Đạt với `/home-show` | YouTube: `/show` vẫn còn tiếng, `/home-show` tắt tiếng. App thật phải về Home rồi mới phủ |
+| 3 | Phím lọt: Home, Back, Input, Cài đặt, Netflix, YouTube, trợ lý giọng nói, Nguồn | Đạt (trừ Nguồn chưa thử) | Không phím nào làm TV phản ứng. Nhật ký thấy Home (3), Back, D-pad và các phím riêng 189, 191, 196 đều tới bộ lọc khi đang phủ. Hộp âm lượng của Sony vẫn hiện |
 | 4 | Service còn chạy sau khi tắt mở bằng remote | | |
 | 4 | Service còn chạy sau khi rút điện (mất bao lâu) | | |
 | 4 | Service còn chạy sau khi cập nhật app | | |
