@@ -209,6 +209,26 @@ class ApiTest {
     }
 
     @Test
+    fun `only an address or localhost is accepted as Host`() = api { client ->
+        suspend fun statusFor(host: String) =
+            client.get("/api/status") { header(HttpHeaders.Host, host) }.status
+        for (host in listOf("192.168.1.20:8080", "192.168.1.20", "localhost:8080", "LOCALHOST", "[::1]:8080", "[fe80::1]")) {
+            assertEquals(host, HttpStatusCode.OK, statusFor(host))
+        }
+        for (host in listOf("evil.example:8080", "evil.example", "192.168.1.20.evil.example", "localhost.evil.example", "")) {
+            assertEquals(host, HttpStatusCode.Forbidden, statusFor(host))
+        }
+        // DNS rebinding: the page's own name points at the TV, so Origin and Host agree.
+        val rebound = client.post("/api/login") {
+            header(HttpHeaders.Host, "evil.example:8080")
+            header(HttpHeaders.Origin, "http://evil.example:8080")
+            setBody("""{"pin":"2468"}""")
+        }
+        assertEquals(HttpStatusCode.Forbidden, rebound.status)
+        assertEquals(null, rebound.headers[HttpHeaders.SetCookie])
+    }
+
+    @Test
     fun `oversized body is refused`() = api { client ->
         val response = client.send("/api/login", """{"pin":"${"1".repeat(10_000)}"}""")
         assertEquals(HttpStatusCode.PayloadTooLarge, response.status)

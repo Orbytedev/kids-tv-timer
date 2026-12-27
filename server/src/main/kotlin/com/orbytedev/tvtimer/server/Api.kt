@@ -35,19 +35,33 @@ private const val COOKIE = "kt_session"
 private const val COOKIE_MAX_AGE_SEC = 365L * 24 * 60 * 60
 private const val MAX_BODY_BYTES = 4 * 1024
 
-/** A browser sends Origin with every cross-site POST, so a page elsewhere cannot command the TV. */
-private val SameOriginPosts = createApplicationPlugin("SameOriginPosts") {
+private val IPV4 = Regex("""\d{1,3}(\.\d{1,3}){3}""")
+private val BRACKETED_IPV6 = Regex("""\[[0-9a-fA-F:.]+(%[\w.]+)?]""")
+private val PORT = Regex(""":\d*$""")
+
+/**
+ * Keeps pages from elsewhere away from the API. A browser sends Origin with every cross-site POST. A page whose
+ * own domain name was repointed at the TV (DNS rebinding) passes that check, so names are refused as well: the
+ * phone reaches the TV by its address.
+ */
+private val SameSiteOnly = createApplicationPlugin("SameSiteOnly") {
     onCall { call ->
+        val host = call.request.headers[HttpHeaders.Host]
+        if (host != null && !isAddress(host)) return@onCall call.respond(HttpStatusCode.Forbidden)
         if (call.request.httpMethod != HttpMethod.Post) return@onCall
         val origin = call.request.headers[HttpHeaders.Origin] ?: return@onCall
-        val host = call.request.headers[HttpHeaders.Host]
         if (!origin.substringAfter("://").equals(host, ignoreCase = true)) call.respond(HttpStatusCode.Forbidden)
     }
 }
 
+private fun isAddress(host: String): Boolean {
+    val name = host.replace(PORT, "")
+    return name.equals("localhost", ignoreCase = true) || IPV4.matches(name) || BRACKETED_IPV6.matches(name)
+}
+
 /** The phone page and its API. The page itself is in the `web` resource directory. */
 fun Application.parentApi(controller: TimerController, pin: PinAuth, code: CodeAuth) {
-    install(SameOriginPosts)
+    install(SameSiteOnly)
     routing {
         get("/api/status") {
             call.respondJson(StatusDto(withContext(Dispatchers.IO) { pin.isPinSet() }))
