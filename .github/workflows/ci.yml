@@ -61,6 +61,16 @@ jobs:
           target: android-tv
           arch: x86
           script: ./gradlew :app:connectedDebugAndroidTest
+      # Gradle không in số test đã chạy, nên ghi ra để thấy job không xanh với 0 test.
+      - name: Count emulator tests
+        run: |
+          python3 - <<'EOF'
+          import glob, sys, xml.etree.ElementTree as ET
+          names = [c.get("name") for p in glob.glob("app/build/outputs/androidTest-results/**/*.xml", recursive=True)
+                   for c in ET.parse(p).iter("testcase")]
+          print(f"::notice title=Emulator tests::{len(names)} ran: {', '.join(names)}")
+          sys.exit(0 if names else 1)
+          EOF
       - name: Show failed emulator tests
         if: failure()
         run: |
