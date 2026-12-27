@@ -13,7 +13,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -21,12 +20,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.orbytedev.tvtimer.tvui.TvScreen
+import com.orbytedev.tvtimer.tvui.component.QrCode
 import com.orbytedev.tvtimer.tvui.theme.TvColors
 import com.orbytedev.tvtimer.tvui.theme.TvText
 import com.orbytedev.tvtimer.tvui.theme.TvTheme
 
 private val SlotShape = RoundedCornerShape(18.dp)
-private val QrShape = RoundedCornerShape(32.dp)
 
 /** Cài đặt lần đầu: điện thoại của bố mẹ quét mã QR rồi nhập mã 6 số đang hiện. Chưa có mockup. */
 @Composable
@@ -72,8 +71,7 @@ fun SetupScreen(screen: TvScreen.Setup) {
             if (url == null) {
                 TvText("TV chưa có mạng", size = 34, weight = FontWeight.Bold)
             } else {
-                // Chỗ của mã QR, chờ component QrCode của issue #10.
-                Box(Modifier.size(320.dp).background(TvColors.Text, QrShape).testTag("setup-qr"))
+                QrCode(url, Modifier.size(320.dp))
                 TvText(url.removePrefix("http://"), size = 30, weight = FontWeight.Bold)
             }
         }

@@ -21,7 +21,6 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -203,13 +202,13 @@ class ParentCodeScreenTest {
     }
 
     @Test
-    fun setupShowsCodeAddressAndQrSpace() {
+    fun setupShowsCodeAddressAndQr() {
         show { SetupScreen(TvScreen.Setup("048213", "http://192.168.0.103:8080")) }
         compose.onNodeWithText("Cài đặt lần đầu").assertIsDisplayed()
         compose.onNodeWithText("Quét mã bằng điện thoại của bố mẹ,\nrồi nhập 6 số này.").assertIsDisplayed()
         compose.onNodeWithContentDescription("Mã cài đặt 0 4 8 2 1 3").assertIsDisplayed()
         compose.onNodeWithText("192.168.0.103:8080").assertIsDisplayed()
-        compose.onNodeWithTag("setup-qr").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Mã QR").assertIsDisplayed()
         shot("setup")
     }
 
@@ -217,7 +216,7 @@ class ParentCodeScreenTest {
     fun setupWithoutNetworkHasNoQr() {
         show { SetupScreen(TvScreen.Setup("048213", null)) }
         compose.onNodeWithText("TV chưa có mạng").assertIsDisplayed()
-        compose.onNodeWithTag("setup-qr").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Mã QR").assertDoesNotExist()
         shot("setup-no-network")
     }
 }
