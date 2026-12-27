@@ -77,8 +77,10 @@ class AppWalkthroughTest {
         await("time to be up") { session is Session.TimeUp }
         covered()
 
-        // Phím Home và Cài đặt không qua được màn hình hết giờ.
+        // Bấm Home thì màn hình hết giờ vẫn còn. Phím bơm từ test không đi qua bộ lọc phím của service,
+        // nên việc nuốt phím được kiểm ở unit test và trên TV thật.
         press(KeyEvent.KEYCODE_HOME)
+        covered()
         assertTrue(session is Session.TimeUp)
 
         adjustChi(15)
@@ -90,8 +92,13 @@ class AppWalkthroughTest {
 
         // Đang xem mà mở Cài đặt thì bị đưa về Home.
         shell("am start -a android.settings.SETTINGS")
-        SystemClock.sleep(LOOK_MS)
-        assertFalse(resumedActivity(), resumedActivity().contains("settings", ignoreCase = true))
+        await("Settings to be blocked") {
+            onMain { TimerAccessibilityService.instance!!.lastBlocked }.orEmpty().contains("settings")
+        }
+        look()
+        val resumed = resumedActivity()
+        assertTrue("no resumed activity found", resumed.isNotEmpty())
+        assertFalse(resumed, resumed.contains("settings", ignoreCase = true))
 
         // Bố mẹ khoá từ điện thoại, rồi mở bằng mã trên TV.
         command("LOCK_NOW")

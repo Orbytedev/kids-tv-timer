@@ -39,6 +39,10 @@ class TimerAccessibilityService : AccessibilityService() {
     private val guard = SettingsGuard(DEFAULT_BLOCKED)
     private var running: Running? = null
 
+    /** App gần nhất bị chặn, để test trên máy biết chắc việc chặn đã chạy. */
+    internal var lastBlocked: String? = null
+        private set
+
     private class Running(
         val graph: AppGraph,
         val presenter: TvPresenter,
@@ -128,7 +132,9 @@ class TimerAccessibilityService : AccessibilityService() {
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val graph = running?.graph ?: return
         val parentMode = graph.runtime.state.value.session is Session.ParentMode
-        if (!guard.shouldBlock(event.packageName?.toString() ?: return, parentMode)) return
+        val packageName = event.packageName?.toString() ?: return
+        if (!guard.shouldBlock(packageName, parentMode)) return
+        lastBlocked = packageName
         performGlobalAction(GLOBAL_ACTION_HOME)
         // Đang phủ kín thì không cần báo gì thêm.
         if (!overlay.isBlocking) showBanner(PARENT_ONLY_MS, warning = false) { ParentOnlyNotice() }
