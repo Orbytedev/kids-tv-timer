@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Hết giờ</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
+<style>body{margin:0}a{color:#FFF8EC}a:hover{color:#FFD23F}a:focus-visible{outline:8px solid #FFD23F;outline-offset:6px}</style>
+</helmet>
+<div style="width: 1280px; height: 720px; overflow: hidden; box-sizing: border-box; padding: 40px 64px; background: #0F0E2B; color: #FFF8EC; font-family: 'Baloo 2', sans-serif; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center">
+<svg aria-hidden="true" width="420" height="300" viewBox="0 0 420 300"><g fill="#FFF8EC" opacity="0.7"><circle cx="30" cy="50" r="4"/><circle cx="380" cy="40" r="3"/><circle cx="400" cy="180" r="4"/><circle cx="20" cy="200" r="3"/></g><circle cx="210" cy="300" r="170" fill="#B9B4F0"/><circle cx="130" cy="240" r="22" fill="#9A94DA"/><circle cx="290" cy="262" r="30" fill="#9A94DA"/><sc-if value="{{ girl }}" hint-placeholder-val="{{ true }}"><g transform="translate(110 8)"><ellipse cx="72" cy="52" rx="19" ry="46" fill="#FFF8EC" transform="rotate(-10 72 52)"/><ellipse cx="128" cy="52" rx="19" ry="46" fill="#FFF8EC" transform="rotate(10 128 52)"/><ellipse cx="72" cy="54" rx="8" ry="32" fill="#FF9FC4" transform="rotate(-10 72 54)"/><ellipse cx="128" cy="54" rx="8" ry="32" fill="#FF9FC4" transform="rotate(10 128 54)"/><ellipse cx="100" cy="126" rx="62" ry="54" fill="#FFF8EC"/><path d="M136 76 L112 62 V90 Z M136 76 L160 62 V90 Z" fill="#E94F93"/><circle cx="136" cy="76" r="9" fill="#C2397A"/><path d="M66 112 Q78 123 90 112 M110 112 Q122 123 134 112" fill="none" stroke="#241F45" stroke-width="6" stroke-linecap="round"/><circle cx="62" cy="134" r="10" fill="#FFC1D9"/><circle cx="138" cy="134" r="10" fill="#FFC1D9"/><ellipse cx="100" cy="132" rx="9" ry="7" fill="#E94F93"/><path d="M84 146 Q92 156 100 143 Q108 156 116 146" fill="none" stroke="#241F45" stroke-width="5" stroke-linecap="round"/></g></sc-if><sc-if value="{{ boy }}" hint-placeholder-val="{{ false }}"><g transform="translate(110 8)"><path d="M46 78 L56 34 L82 62 L100 22 L118 62 L144 34 L154 78 Z" fill="#FFB443"/><ellipse cx="100" cy="116" rx="66" ry="58" fill="#5CC98B"/><path d="M62 100 Q76 112 90 100 M110 100 Q124 112 138 100" fill="none" stroke="#17163A" stroke-width="6" stroke-linecap="round"/><ellipse cx="88" cy="128" rx="4" ry="6" fill="#1F6B47"/><ellipse cx="112" cy="128" rx="4" ry="6" fill="#1F6B47"/><path d="M68 144 Q100 170 132 144" fill="none" stroke="#17163A" stroke-width="6" stroke-linecap="round"/><path d="M88 155 L94 166 L100 157 Z" fill="#FFFFFF"/></g></sc-if><path d="M300 56 h30 l-30 30 h30 M342 20 h20 l-20 20 h20" fill="none" stroke="#FFD23F" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/></svg>
+<h1 style="margin: 0; font-size: 60px; line-height: 1.15; font-weight: 800">{{ headline }}</h1>
+<div style="font-size: 32px; line-height: 1.3; font-weight: 500; color: #CFCBF5">{{ sub }}</div>
+<div style="margin-top: 26px; display: flex; gap: 32px">
+<a href="Main.dc.html" style="height: 84px; padding: 0 44px; border-radius: 42px; background: #FFD23F; color: #17163A; font-size: 34px; font-weight: 800; line-height: 84px; text-decoration: none">{{ primary }}</a>
+<a href="ParentCode.dc.html" style="height: 84px; padding: 0 44px; border-radius: 42px; box-sizing: border-box; border: 6px solid #6A66B5; color: #FFF8EC; font-size: 34px; font-weight: 700; line-height: 72px; text-decoration: none">Bố mẹ mở khoá</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"situation":{"editor":"enum","options":["hết giờ","một bé hết trước"],"default":"hết giờ"},"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+renderVals() {
+const one = this.props.situation === 'một bé hết trước';
+return {
+girl: !one, boy: one,
+headline: one ? 'Em hết giờ rồi' : 'Đi ngủ thôi nào!',
+sub: one ? 'Chị vẫn còn giờ. Chọn lại để xem tiếp nhé.' : 'Hôm nay xem đủ rồi. Hẹn mai mình bay tiếp!',
+primary: one ? 'Chọn lại' : 'Đổi người xem'
+};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Ai đang xem?</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#FFD23F}a:hover{color:#FFE58A}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible{outline:8px solid #FFD23F;outline-offset:6px}
+</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 720px; overflow: hidden; box-sizing: border-box; padding: 36px 64px; display: flex; flex-direction: column; align-items: center; gap: 24px; background: #17163A; color: #FFF8EC; font-family: 'Baloo 2', sans-serif">
+<svg aria-hidden="true" width="1280" height="720" style="position: absolute; left: 0; top: 0; pointer-events: none">
+<g fill="#FFF8EC" opacity="0.55"><circle cx="70" cy="60" r="3"/><circle cx="210" cy="140" r="2"/><circle cx="330" cy="50" r="2"/><circle cx="960" cy="44" r="3"/><circle cx="1210" cy="190" r="2"/><circle cx="1110" cy="110" r="2"/><circle cx="46" cy="380" r="2"/><circle cx="1236" cy="430" r="3"/><circle cx="180" cy="660" r="2"/><circle cx="780" cy="690" r="2"/></g>
+<circle cx="1180" cy="76" r="42" fill="#B9B4F0"/><ellipse cx="1180" cy="76" rx="68" ry="14" fill="none" stroke="#FF9F7F" stroke-width="7" transform="rotate(-18 1180 76)"/>
+</svg>
+<h1 style="margin: 0; position: relative; font-size: 60px; line-height: 1.15; font-weight: 800">Ai đang xem nào?</h1>
+<div style="position: relative; display: flex; gap: 40px; align-items: stretch">
+<button onClick="{{ pickA }}" aria-pressed="{{ a }}" style="position: relative; width: 330px; padding: 22px; border-radius: 40px; border: 8px solid {{ aBorder }}; background: {{ aBg }}; color: #FFF8EC; display: flex; flex-direction: column; align-items: center; gap: 8px">
+<svg aria-hidden="true" width="190" height="190" viewBox="0 0 200 200"><circle cx="100" cy="100" r="96" fill="#FFD6EA"/><ellipse cx="72" cy="52" rx="19" ry="46" fill="#FFF8EC" transform="rotate(-10 72 52)"/><ellipse cx="128" cy="52" rx="19" ry="46" fill="#FFF8EC" transform="rotate(10 128 52)"/><ellipse cx="72" cy="54" rx="8" ry="32" fill="#FF9FC4" transform="rotate(-10 72 54)"/><ellipse cx="128" cy="54" rx="8" ry="32" fill="#FF9FC4" transform="rotate(10 128 54)"/><ellipse cx="100" cy="126" rx="62" ry="54" fill="#FFF8EC"/><path d="M136 76 L112 62 V90 Z M136 76 L160 62 V90 Z" fill="#E94F93"/><circle cx="136" cy="76" r="9" fill="#C2397A"/><circle cx="78" cy="112" r="9" fill="#241F45"/><circle cx="122" cy="112" r="9" fill="#241F45"/><circle cx="62" cy="134" r="10" fill="#FFC1D9"/><circle cx="138" cy="134" r="10" fill="#FFC1D9"/><ellipse cx="100" cy="132" rx="9" ry="7" fill="#E94F93"/><path d="M84 146 Q92 156 100 143 Q108 156 116 146" fill="none" stroke="#241F45" stroke-width="5" stroke-linecap="round"/></svg>
+<span style="font-size: 44px; line-height: 1.2; font-weight: 800">Chị</span>
+<span role="img" aria-label="Còn 3 ngôi sao trên 4" style="font-size: 44px; line-height: 1.1; letter-spacing: 6px; color: #FFD23F">★★★<span style="color: #77739F">★</span></span>
+<span style="font-size: 28px; font-weight: 700">Còn 45 phút</span>
+<sc-if value="{{ a }}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; right: -18px; top: -18px; width: 64px; height: 64px; border-radius: 50%; background: #FFD23F; color: #17163A; font-size: 42px; line-height: 64px; font-weight: 800">✓</span></sc-if>
+</button>
+<button onClick="{{ pickB }}" aria-pressed="{{ b }}" style="position: relative; width: 330px; padding: 22px; border-radius: 40px; border: 8px solid {{ bBorder }}; background: {{ bBg }}; color: #FFF8EC; display: flex; flex-direction: column; align-items: center; gap: 8px">
+<svg aria-hidden="true" width="190" height="190" viewBox="0 0 200 200"><circle cx="100" cy="100" r="96" fill="#CDE9FF"/><path d="M46 78 L56 34 L82 62 L100 22 L118 62 L144 34 L154 78 Z" fill="#FFB443"/><ellipse cx="100" cy="116" rx="66" ry="58" fill="#5CC98B"/><circle cx="74" cy="98" r="17" fill="#FFFFFF"/><circle cx="126" cy="98" r="17" fill="#FFFFFF"/><circle cx="77" cy="101" r="9" fill="#17163A"/><circle cx="123" cy="101" r="9" fill="#17163A"/><ellipse cx="88" cy="128" rx="4" ry="6" fill="#1F6B47"/><ellipse cx="112" cy="128" rx="4" ry="6" fill="#1F6B47"/><path d="M68 144 Q100 170 132 144" fill="none" stroke="#17163A" stroke-width="6" stroke-linecap="round"/><path d="M88 155 L94 166 L100 157 Z" fill="#FFFFFF"/></svg>
+<span style="font-size: 44px; line-height: 1.2; font-weight: 800">Em</span>
+<span role="img" aria-label="Còn 1 ngôi sao trên 2" style="font-size: 44px; line-height: 1.1; letter-spacing: 6px; color: #FFD23F">★<span style="color: #77739F">★</span></span>
+<span style="font-size: 28px; font-weight: 700">Còn 15 phút</span>
+<sc-if value="{{ b }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="position: absolute; right: -18px; top: -18px; width: 64px; height: 64px; border-radius: 50%; background: #FFD23F; color: #17163A; font-size: 42px; line-height: 64px; font-weight: 800">✓</span></sc-if>
+</button>
+<button onClick="{{ pickP }}" aria-pressed="{{ p }}" style="width: 220px; padding: 22px; border-radius: 40px; border: 8px solid {{ pBorder }}; background: {{ pBg }}; color: #FFF8EC; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px">
+<svg aria-hidden="true" width="120" height="120" viewBox="0 0 120 120"><circle cx="60" cy="60" r="58" fill="#B9B4F0"/><path d="M28 62 L60 34 L92 62 V92 H70 V72 H50 V92 H28 Z" fill="#241F45"/></svg>
+<span style="font-size: 34px; font-weight: 800">Bố mẹ</span>
+</button>
+</div>
+<button onClick="{{ go }}" style="position: relative; min-width: 420px; height: 88px; padding: 0 48px; border: 0; border-radius: 44px; background: {{ goBg }}; color: {{ goColor }}; font-size: 38px; font-weight: 800">{{ goLabel }}</button>
+<div style="position: absolute; left: 36px; bottom: 24px; font-size: 22px; font-weight: 500; color: #CFCBF5">{{ status }}</div>
+<div style="position: absolute; right: 36px; bottom: 24px; display: flex; align-items: center; gap: 12px">
+<span style="font-size: 20px; text-align: right; color: #CFCBF5; line-height: 1.3">Bố mẹ quét mã<br>192.168.1.20</span>
+<svg role="img" aria-label="Mã QR mẫu" width="92" height="92" viewBox="0 0 23 23" style="background: #FFF8EC; border-radius: 10px"><path fill="#17163A" d="M2 2h7v7H2zM14 2h7v7h-7zM2 14h7v7H2zM11 2h2v3h-2zM11 7h1v4h-1zM3 11h3v2H3zM8 11h4v1H8zM14 11h2v2h-2zM18 11h3v1h-3zM11 14h2v2h-2zM15 15h3v3h-3zM19 14h2v2h-2zM11 18h3v3h-3zM16 20h5v1h-5z"/><path fill="#FFF8EC" d="M3 3h5v5H3zM15 3h5v5h-5zM3 15h5v5H3z"/><path fill="#17163A" d="M4 4h3v3H4zM16 4h3v3h-3zM4 16h3v3H4z"/></svg>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+state = { a: true, b: false, p: false, msg: '' };
+renderVals() {
+const { a, b, p, msg } = this.state;
+const any = a || b || p;
+return {
+a, b, p,
+aBorder: a ? '#FFD23F' : '#3B3885', aBg: a ? '#4A3F8F' : '#2A2866',
+bBorder: b ? '#FFD23F' : '#3B3885', bBg: b ? '#4A3F8F' : '#2A2866',
+pBorder: p ? '#FFD23F' : '#3B3885', pBg: p ? '#4A3F8F' : '#2A2866',
+pickA: () => this.setState({ a: !a, p: false, msg: '' }),
+pickB: () => this.setState({ b: !b, p: false, msg: '' }),
+pickP: () => this.setState({ p: !p, a: false, b: false, msg: '' }),
+goLabel: p ? 'Nhập mã bố mẹ' : a && b ? 'Hai chị em cùng xem!' : any ? 'Xem thôi!' : 'Chọn bạn đã nhé',
+goBg: any ? '#FFD23F' : '#3B3885', goColor: any ? '#17163A' : '#FFF8EC',
+go: () => this.setState({ msg: any ? (p ? 'Mở màn hình nhập mã' : 'Bắt đầu tính giờ') : '' }),
+status: msg
+};
+}
+}
+</script>
+</body>
+</html>

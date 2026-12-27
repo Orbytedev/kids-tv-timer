@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Điều khiển của bố mẹ</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
+<style>body{margin:0}button{font-family:inherit;cursor:pointer}a{color:#3B35A0}a:hover{color:#17163A}button:focus-visible{outline:4px solid #3B35A0;outline-offset:2px}</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; padding: 20px 16px 32px; background: #F4F2FC; color: #17163A; font-family: 'Baloo 2', sans-serif; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column">
+<h1 style="margin: 0; font-size: 28px; line-height: 1.25; font-weight: 800">Giờ xem hôm nay</h1>
+<span role="status" style="font-size: 16px; color: #4F4C73">{{ now }}</span>
+</div>
+<sc-if value="{{ showAsk }}" hint-placeholder-val="{{ true }}">
+<div style="padding: 16px; border-radius: 20px; background: #FFD23F; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 19px; font-weight: 800">Chị xin được xem TV</span>
+<div style="display: flex; gap: 10px">
+<button onClick="{{ allow }}" style="flex: 1; height: 48px; border: 0; border-radius: 14px; background: #17163A; color: #FFFFFF; font-size: 17px; font-weight: 700">Đồng ý</button>
+<button onClick="{{ deny }}" style="flex: 1; height: 48px; border: 2px solid #17163A; border-radius: 14px; background: transparent; color: #17163A; font-size: 17px; font-weight: 700">Chưa được</button>
+</div>
+</div>
+</sc-if>
+<sc-for list="{{ kids }}" as="k" hint-placeholder-count="2">
+<div style="padding: 16px; border-radius: 20px; background: #FFFFFF; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px">
+<span style="font-size: 22px; font-weight: 800">{{ k.name }}</span>
+<span style="font-size: 18px; font-weight: 700">{{ k.left }}</span>
+</div>
+<div aria-hidden="true" style="height: 14px; border-radius: 7px; background: #E4E1F4; overflow: hidden"><div style="height: 14px; width: {{ k.pct }}; background: {{ k.color }}"></div></div>
+<div style="display: flex; gap: 10px">
+<button onClick="{{ k.minus }}" style="flex: 1; height: 48px; border: 2px solid #C9C5E8; border-radius: 14px; background: #FFFFFF; color: #17163A; font-size: 17px; font-weight: 700">− 15 phút</button>
+<button onClick="{{ k.plus }}" style="flex: 1; height: 48px; border: 0; border-radius: 14px; background: #3B35A0; color: #FFFFFF; font-size: 17px; font-weight: 700">+ 15 phút</button>
+</div>
+</div>
+</sc-for>
+<div style="display: flex; gap: 10px">
+<button onClick="{{ toggleLock }}" aria-pressed="{{ locked }}" style="flex: 1; height: 56px; border: 0; border-radius: 16px; background: #B3261E; color: #FFFFFF; font-size: 18px; font-weight: 800">{{ lockLabel }}</button>
+<button onClick="{{ toggleParent }}" aria-pressed="{{ parent }}" style="flex: 1; height: 56px; border: 0; border-radius: 16px; background: #17163A; color: #FFFFFF; font-size: 18px; font-weight: 800">{{ parentLabel }}</button>
+</div>
+<div style="padding: 16px; border-radius: 20px; background: #FFFFFF; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 19px; font-weight: 800">Tính nhầm người?</h2>
+<span style="font-size: 15px; color: #4F4C73">Chuyển 15 phút đã tính sang bé khác.</span>
+<div style="display: flex; gap: 10px">
+<button onClick="{{ moveAB }}" style="flex: 1; height: 48px; border: 2px solid #C9C5E8; border-radius: 14px; background: #FFFFFF; color: #17163A; font-size: 16px; font-weight: 700">Chị → Em</button>
+<button onClick="{{ moveBA }}" style="flex: 1; height: 48px; border: 2px solid #C9C5E8; border-radius: 14px; background: #FFFFFF; color: #17163A; font-size: 16px; font-weight: 700">Em → Chị</button>
+</div>
+</div>
+<div style="padding: 16px; border-radius: 20px; background: #FFFFFF; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 19px; font-weight: 800">Mức hằng ngày</h2>
+<sc-for list="{{ limits }}" as="l" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 8px">
+<span style="flex: 1; font-size: 16px">{{ l.name }}</span>
+<button onClick="{{ l.minus }}" aria-label="{{ l.minusName }}" style="width: 44px; height: 44px; border: 2px solid #C9C5E8; border-radius: 12px; background: #FFFFFF; color: #17163A; font-size: 22px">−</button>
+<span style="width: 72px; text-align: center; font-size: 17px; font-weight: 700">{{ l.value }}</span>
+<button onClick="{{ l.plus }}" aria-label="{{ l.plusName }}" style="width: 44px; height: 44px; border: 2px solid #C9C5E8; border-radius: 12px; background: #FFFFFF; color: #17163A; font-size: 22px">+</button>
+</div>
+</sc-for>
+</div>
+<label style="padding: 16px; border-radius: 20px; background: #FFFFFF; display: flex; align-items: center; gap: 12px">
+<span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 18px; font-weight: 800">Cần bố mẹ duyệt</span><span style="font-size: 14px; color: #4F4C73">Trang không tự báo, bạn cần mở ra xem.</span></span>
+<input type="checkbox" checked="{{ approval }}" onChange="{{ toggleApproval }}" style="width: 32px; height: 32px; accent-color: #3B35A0">
+</label>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+state = { left: [45, 15], limit: [60, 90, 30, 45], locked: false, parent: false, approval: true, asked: true, note: '' };
+renderVals() {
+const s = this.state;
+const fmt = (m) => m >= 60 ? Math.floor(m / 60) + ' giờ ' + (m % 60 ? (m % 60) + ' phút' : '') : m + ' phút';
+const add = (i, d) => () => this.setState({ left: s.left.map((v, j) => j === i ? Math.max(0, v + d) : v) });
+const move = (from, to) => () => {
+if (s.left[to] < 15) return this.setState({ note: 'Bé nhận không đủ 15 phút' });
+this.setState({ note: '', left: s.left.map((v, j) => j === from ? v + 15 : j === to ? v - 15 : v) });
+};
+const kids = ['Chị (6 tuổi)', 'Em (2 tuổi)'].map((name, i) => ({
+name, left: 'Còn ' + fmt(s.left[i]), color: i ? '#14855F' : '#C2397A',
+pct: Math.min(100, Math.round(s.left[i] / s.limit[i * 2] * 100)) + '%',
+minus: add(i, -15), plus: add(i, 15)
+}));
+const limits = ['Chị · ngày thường', 'Chị · cuối tuần', 'Em · ngày thường', 'Em · cuối tuần'].map((name, i) => {
+const step = (d) => () => this.setState({ limit: s.limit.map((v, j) => j === i ? Math.max(0, v + d) : v) });
+return { name, value: Math.floor(s.limit[i] / 60) + 'g' + String(s.limit[i] % 60).padStart(2, '0'), minus: step(-15), plus: step(15), minusName: 'Bớt ' + name, plusName: 'Thêm ' + name };
+});
+return {
+kids, limits,
+now: s.note || (s.locked ? 'TV đang khoá' : s.parent ? 'Chế độ bố mẹ, không tính giờ' : s.approval && s.asked ? 'TV đang chờ duyệt' : 'Đang tính giờ cho Chị'),
+showAsk: s.approval && s.asked && !s.locked && !s.parent,
+allow: () => this.setState({ asked: false }),
+deny: () => this.setState({ asked: false, locked: true }),
+locked: s.locked, parent: s.parent, approval: s.approval,
+lockLabel: s.locked ? 'Mở khoá TV' : 'Khoá ngay',
+parentLabel: s.parent ? 'Thoát bố mẹ' : 'Chế độ bố mẹ',
+toggleLock: () => this.setState({ locked: !s.locked }),
+toggleParent: () => this.setState({ parent: !s.parent }),
+toggleApproval: () => this.setState({ approval: !s.approval }),
+moveAB: move(0, 1), moveBA: move(1, 0)
+};
+}
+}
+</script>
+</body>
+</html>

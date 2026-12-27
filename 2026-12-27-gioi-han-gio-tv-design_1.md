@@ -1,0 +1,136 @@
+# Thiết kế: app giới hạn giờ xem TV cho con
+
+Trạng thái: chờ duyệt · 2026-12-27 · Sẽ chuyển sang repo riêng khi bắt đầu làm.
+
+Ghi chú: mục đánh dấu **(đề xuất)** là mình tự điền, bạn chưa quyết.
+
+## 1. Mục đích
+
+Giới hạn giờ xem TV (Sony) cho hai bé, mỗi bé một quỹ giờ, bố mẹ đổi linh hoạt. Tính năng có sẵn của TV không đủ linh hoạt.
+
+## 2. Mục tiêu và ngoài phạm vi
+
+**Mục tiêu**
+- Đặt số giờ mỗi ngày cho từng bé, sửa được bất cứ lúc nào.
+- Điều khiển từ điện thoại cùng Wi-Fi.
+- Hết giờ thì TV bị khoá.
+
+**Chưa làm**
+- Điều khiển khi ở ngoài nhà (để sau; không viết luật giờ dính chặt vào web server).
+- Lọc nội dung, giới hạn riêng từng app.
+- Chống được người biết dùng adb hoặc khôi phục cài đặt gốc. **(đề xuất)**
+
+**Coi là thất bại nếu:** con lách được bằng thao tác remote thông thường, hoặc bố mẹ bị phiền tới mức tắt app.
+
+## 3. Các cách đã cân nhắc
+
+| Cách | Đánh đổi | Kết quả |
+|---|---|---|
+| Hồ sơ trẻ em của Google TV | Không phải code, nhưng ít linh hoạt | Loại |
+| A. Chỉnh ngay trên TV | Đơn giản nhất, bất tiện, lộ PIN | Loại |
+| B. Điện thoại cùng Wi-Fi | Không cần máy chủ, không điều khiển từ xa được | **Chọn** |
+| C. Điện thoại từ bất cứ đâu | Cần máy chủ, đăng nhập | Để sau |
+
+## 4. Hành vi
+
+### Mở TV
+TV hiện "Ai đang xem?": Bé 1, Bé 2 (chọn được cả hai), Bố mẹ. Màn hình này che hết cho tới khi chọn xong.
+
+### Tính giờ
+- Xem chung thì mỗi bé đều bị trừ.
+- Tính mọi thứ trên màn hình: app, truyền hình, HDMI. **(đề xuất)**
+- TV tắt hoặc ngủ thì không tính. TV bật lại thì hỏi lại "Ai đang xem?".
+- Đổi người giữa chừng bằng một phím tắt hoặc biểu tượng app. **(đề xuất)**
+- Quỹ giờ làm mới lúc 0 giờ, giờ thừa không cộng dồn. **(đề xuất)**
+- Đặt được mức khác nhau cho ngày thường và cuối tuần. **(đề xuất)**
+
+### Hết giờ
+- Báo trước khi còn 5 phút và 1 phút. **(đề xuất)**
+- Hết giờ thì màn hình khoá. Xem chung mà một bé hết trước thì khoá, chọn lại để bé còn giờ xem tiếp. **(đề xuất)**
+
+### Bố mẹ
+- Trang web trên điện thoại: xem ai đang được tính và còn bao nhiêu, thêm hoặc bớt giờ, khoá ngay, chuyển thời gian đã tính sang bé khác, đổi mức hằng ngày.
+- Điện thoại đăng nhập bằng PIN một lần rồi nhớ. PIN không bao giờ nhập trên TV.
+- Mở chế độ bố mẹ: bấm nút trên điện thoại, hoặc nhập mã một lần (TOTP, ví dụ Google Authenticator) trên TV. Mã dùng rồi thì không dùng lại được.
+- Chế độ bố mẹ tự thoát khi tắt TV hoặc sau 30 phút không thao tác. **(đề xuất)**
+- Công tắc **"Cần bố mẹ duyệt"** (mặc định tắt): khi bật, bé chọn tên xong phải chờ bố mẹ đồng ý.
+
+**Giới hạn của cách B cần biết:** trang web trong mạng nhà không tự đẩy thông báo tới điện thoại. Muốn duyệt hoặc kiểm tra, bạn phải mở trang. Vắng nhà khi công tắc duyệt đang bật thì các bé chỉ xem được nếu bạn đọc mã một lần cho chúng.
+
+## 5. Cấu tạo (Kotlin, Android)
+
+| Phần | Việc |
+|---|---|
+| Luật giờ | Kotlin thuần: quỹ, trừ giờ, làm mới, duyệt. Test được không cần TV |
+| Lưu trữ | Dữ liệu trên TV, ghi định kỳ để rút điện không mất |
+| Accessibility Service | Phủ màn hình chọn và khoá, chặn vào Cài đặt khi không ở chế độ bố mẹ |
+| Web server trong app | Trang điều khiển và API cho điện thoại |
+
+- Đo thời lượng bằng đồng hồ đơn điệu, nên đổi giờ hệ thống không ăn gian được. Phát hiện đổi ngày lùi để quỹ không bị làm mới hai lần.
+- Địa chỉ TV: đặt IP cố định trên router, TV hiện kèm mã QR ở màn hình chọn. **(đề xuất)**
+- Kết nối trong nhà là HTTP, PIN đi không mã hoá trên Wi-Fi. Chấp nhận với nhà ở. **(đề xuất)**
+- TV có Google Play, tức là chạy Android TV hoặc Google TV.
+- Cài bằng adb, chưa đưa lên Play Store (quyền Accessibility bị xét kỹ). **(đề xuất)**
+- Khi không ở chế độ bố mẹ, chặn cả đường gỡ hoặc tắt app qua Google Play, không chỉ qua Cài đặt.
+
+## 6. Phải thử trước khi làm (trên đúng TV Sony)
+
+1. Màn hình phủ có che được HDMI và truyền hình không, remote có bị chặn hết không.
+2. Bật được Accessibility Service không, và nó có sống qua tắt mở, rút điện không.
+3. Chặn được đường vào Cài đặt và Google Play để tắt hoặc gỡ app không.
+4. Web server có chạy ổn khi TV ở chế độ chờ rồi bật lại không.
+
+Nếu 1 hoặc 2 không đạt thì phải thiết kế lại.
+
+## 7. Để người làm tự quyết
+Thư viện giao diện và web server, cách lưu dữ liệu, giao diện chi tiết.
+
+## 8. Giao diện (mockup đã dựng)
+
+Người dùng trên TV: **Chị** (bé gái, 6 tuổi, thỏ) và **Em** (bé trai, 2 tuổi, khủng long). Chủ đề phi hành gia vũ trụ.
+
+Bản tương tác (riêng tư, có thể cần đăng nhập): https://claude.ai/artifact/7Gwr7PkB2bnZuWNA2xb62U
+
+Ảnh trong `ui/` là chuẩn về giao diện. `ui/source/*.dc.html` là mã mockup, chỉ để tra màu, kích thước và hình SVG, **không phải mã để dùng lại** (app viết bằng Kotlin). Tên, số giờ, địa chỉ IP, mã QR là dữ liệu mẫu.
+
+### 8.1 Trên TV (khung 1280×720)
+
+**Ai đang xem?** Chọn Chị, Em hoặc cả hai. Chọn "Bố mẹ" thì bỏ chọn các bé. Mục đang chọn có viền vàng và dấu ✓.
+
+![Ai đang xem](ui/01-tv-ai-dang-xem.png)
+![Cả hai cùng xem](ui/02-tv-ca-hai-cung-xem.png)
+
+**Chờ duyệt** (khi bật "Cần bố mẹ duyệt") và **nhập mã một lần**
+
+![Chờ duyệt](ui/03-tv-cho-duyet.png)
+![Mã bố mẹ](ui/04-tv-ma-bo-me.png)
+
+**Báo trước 5 phút và 1 phút** (lớp phủ phía dưới, phim vẫn chạy; nền xám trong ảnh là chỗ của phim)
+
+![Còn 5 phút](ui/05-tv-con-5-phut.png)
+![Còn 1 phút](ui/06-tv-con-1-phut.png)
+
+**Hết giờ** (khoá màn hình) và **xem chung mà Em hết trước**
+
+![Hết giờ](ui/07-tv-het-gio.png)
+![Em hết trước](ui/08-tv-em-het-truoc.png)
+
+### 8.2 Điện thoại của bố mẹ (rộng 390)
+
+![Đăng nhập PIN](ui/09-dt-pin.png)
+![Trang điều khiển](ui/10-dt-dieu-khien.png)
+
+### 8.3 Quy ước giao diện
+
+- Phông: Baloo 2 (đóng gói kèm app).
+- Màu: nền TV `#17163A`, nền hết giờ `#0F0E2B`, thẻ `#2A2866`, thẻ đang chọn `#4A3F8F`, chữ `#FFF8EC`, vàng (chọn, nút chính) `#FFD23F`.
+- Điều khiển bằng remote: mục đang focus phải có viền vàng rõ, khác được với mục đã chọn (mockup chưa vẽ riêng hai trạng thái này).
+- Giờ còn lại: 1 sao = 15 phút, kèm chữ.
+- Giờ mẫu (ngày thường / cuối tuần): Chị 60 / 90 phút, Em 30 / 45 phút.
+
+### 8.4 Giới hạn đã biết và câu hỏi còn mở (chưa quyết, người lập kế hoạch hãy hỏi lại)
+
+1. Bé có thể chọn hồ sơ của bé kia để xem tiếp. Cân nhắc mật khẩu hình hoặc bắt bố mẹ duyệt.
+2. Em 2 tuổi khó tự chọn; bố mẹ hoặc Chị chọn giúp. Nếu chỉ chọn Chị mà Em ngồi xem cùng thì giờ của Em không bị tính.
+3. Sao khi còn lẻ phút, hoặc khi được cộng vượt mức ngày, thì hiển thị thế nào?
+4. Chưa vẽ: thao tác đổi người giữa chừng, mã nhập sai hoặc đã dùng, bị từ chối duyệt, PIN sai.
