@@ -95,13 +95,12 @@ class DevServerTest {
         assertTrue(request("/api/totp").body().contains("otpauth://totp/"))
     }
 
-    @Test fun `five wrong PINs lock the login`() {
+    @Test fun `the login locks after five wrong PINs, like the real server`() {
         start()
-        repeat(4) { assertEquals(401, request("/api/login", """{"pin":"0000"}""").statusCode()) }
-        val locked = request("/api/login", """{"pin":"0000"}""")
+        repeat(5) { assertEquals(401, request("/api/login", """{"pin":"0000"}""").statusCode()) }
+        val locked = request("/api/login", """{"pin":"2468"}""")
         assertEquals(429, locked.statusCode())
         assertEquals("""{"retryAfterSec":300}""", locked.body())
-        assertEquals(429, request("/api/login", """{"pin":"2468"}""").statusCode())
     }
 
     @Test fun `reset day works only while the TV clock is behind`() {

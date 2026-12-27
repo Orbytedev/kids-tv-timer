@@ -84,12 +84,13 @@ class DevServer(
     }
 
     private fun login(exchange: HttpExchange, body: String) {
-        // Khoá tới khi chạy lại server, đủ để xem câu báo trên trang.
-        if (wrongLogins < 5 && body.field("pin") == pin) {
+        // Như server thật: lần sai thứ 5 vẫn trả 401, từ lần sau mới 429. Khoá tới khi chạy lại server.
+        if (wrongLogins >= 5) return exchange.reply(429, """{"retryAfterSec":300}""")
+        if (body.field("pin") == pin) {
             wrongLogins = 0
             return signIn(exchange)
         }
-        if (++wrongLogins >= 5) return exchange.reply(429, """{"retryAfterSec":300}""")
+        wrongLogins++
         exchange.reply(401)
     }
 

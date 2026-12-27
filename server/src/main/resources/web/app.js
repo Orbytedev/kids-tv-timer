@@ -17,20 +17,29 @@ const $ = (id) => document.getElementById(id);
 let screen = null;
 let state = null;
 let busy = false;
+// Đúng từ lúc trang bị ẩn tới khi nhận được trạng thái mới: chưa cho bấm trên số cũ.
+let stale = false;
 let timer = null;
 // Tăng mỗi lần trạng thái có thể đã đổi, để câu trả lời cũ tới muộn không đè lên trạng thái mới.
 let version = 0;
 
 async function api(path, body) {
-  const options = { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS) };
+  // Không dùng AbortSignal.timeout: điện thoại cũ (trước iOS 16) không có.
+  const abort = new AbortController();
+  const options = { credentials: 'same-origin', cache: 'no-store', signal: abort.signal };
   if (body) {
     options.method = 'POST';
     options.headers = { 'Content-Type': 'application/json' };
     options.body = JSON.stringify(body);
   }
-  const response = await fetch(path, options);
-  const data = response.headers.get('Content-Type')?.includes('json') ? await response.json() : null;
-  return { status: response.status, data };
+  const deadline = setTimeout(() => abort.abort(), TIMEOUT_MS);
+  try {
+    const response = await fetch(path, options);
+    const data = response.headers.get('Content-Type')?.includes('json') ? await response.json() : null;
+    return { status: response.status, data };
+  } finally {
+    clearTimeout(deadline);
+  }
 }
 
 function show(name) {
@@ -87,7 +96,12 @@ submitForm($('setup'), async () => {
   if (!/^\d{4,6}$/.test(pin)) return 'PIN phải có 4 đến 6 số';
   const result = await api('/api/setup', { code: $('code').value, pin });
   if (result.status === 429) return retryText(result.data);
-  if (result.status !== 204) return 'Mã trên TV chưa đúng';
+  if (result.status !== 204) {
+    // TV cũng từ chối khi đã có PIN (bố mẹ kia vừa tạo): khi đó chuyển sang đăng nhập.
+    const status = await api('/api/status');
+    if (status.data?.pinSet) return boot();
+    return 'Mã trên TV chưa đúng';
+  }
   await openTotp();
 });
 
@@ -141,6 +155,7 @@ async function send(command) {
   version++;
   clearTimeout(timer);
   $('transfer-error').textContent = '';
+  $('reset-error').textContent = '';
   setDisabled();
   let offline = false;
   try {
@@ -150,6 +165,8 @@ async function send(command) {
       render(result.data);
     } else if (result.status === 409) {
       if (command.type === 'TRANSFER_USED') $('transfer-error').textContent = REJECTIONS[result.data?.reason] ?? '';
+      // TV từ chối làm mới quỹ khi nó chưa đồng bộ được giờ.
+      if (command.type === 'RESET_DAY') $('reset-error').textContent = 'TV chưa lấy được giờ đúng. Chờ một lát rồi bấm lại.';
     } else {
       throw new Error('command ' + result.status);
     }
@@ -158,6 +175,8 @@ async function send(command) {
     $('status').textContent = OFFLINE;
   } finally {
     busy = false;
+    // Ô đánh dấu đã tự đổi khi chạm: trả về đúng trạng thái TV, phòng khi lệnh không tới nơi.
+    $('approval').checked = state.approvalRequired;
     setDisabled();
   }
   // Mất kết nối thì để câu báo đó đứng tới lần hỏi sau.
@@ -166,7 +185,7 @@ async function send(command) {
 
 function setDisabled() {
   for (const control of $('control').querySelectorAll('button:not(#totp-open), input')) {
-    control.disabled = busy || control.dataset.off === 'true';
+    control.disabled = busy || stale || control.dataset.off === 'true';
   }
 }
 
@@ -251,6 +270,7 @@ function buildKid(id) {
 
 function render(data) {
   state = data;
+  stale = false;
   for (const kid of data.kids) {
     if (!cards[kid.id]) buildKid(kid.id);
     const { left, fill } = cards[kid.id];
@@ -290,8 +310,11 @@ $('approval').addEventListener('change', (event) => {
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) clearTimeout(timer);
-  else poll();
+  if (!document.hidden) return poll();
+  clearTimeout(timer);
+  version++; // bỏ câu trả lời đang trên đường về
+  stale = true;
+  setDisabled();
 });
 
 boot();
