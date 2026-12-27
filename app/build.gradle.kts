@@ -14,6 +14,7 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // CI ký bằng một khóa cố định (xem README) để APK mới cài đè được lên bản cũ.
     // Máy không đặt biến này thì dùng debug key mặc định.
@@ -26,6 +27,9 @@ android {
         }
     }
     buildFeatures { compose = true }
+    testOptions {
+        unitTests { isIncludeAndroidResources = true }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -42,4 +46,10 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.serialization.json)
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.junit)
 }
