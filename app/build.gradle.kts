@@ -46,6 +46,7 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.serialization.json)
     testImplementation(libs.junit)
+    testImplementation(libs.coroutines.test)
     testImplementation(libs.robolectric)
 
     androidTestImplementation(platform(libs.compose.bom))
