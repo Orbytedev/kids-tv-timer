@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#F4F2FC">
+<title>Điều khiển của bố mẹ</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<main>
+
+<section id="offline" class="entry" hidden>
+<h1>Dành cho bố mẹ</h1>
+<p class="lead" role="status">Không kết nối được TV</p>
+</section>
+
+<form id="login" class="entry" hidden>
+<h1>Dành cho bố mẹ</h1>
+<span class="lead">Nhập PIN một lần, điện thoại này sẽ được nhớ.</span>
+<label for="pin">PIN</label>
+<input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+<button class="primary">Vào</button>
+<p class="error" role="alert"></p>
+</form>
+
+<form id="setup" class="entry" hidden>
+<h1>Dành cho bố mẹ</h1>
+<span class="lead">Lần đầu dùng: nhập mã đang hiện trên TV rồi tạo PIN.</span>
+<label for="code">Mã trên TV</label>
+<input id="code" inputmode="numeric" maxlength="6" autocomplete="off">
+<label for="new-pin">Tạo PIN (4 đến 6 số)</label>
+<input id="new-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+<button class="primary">Tạo PIN</button>
+<p class="error" role="alert"></p>
+</form>
+
+<section id="totp" class="entry" hidden>
+<h1>Mã cho TV</h1>
+<span class="lead">Thêm vào ứng dụng xác thực (ví dụ Google Authenticator). Mã 6 số trong đó dùng để mở chế độ bố mẹ trên TV.</span>
+<a id="totp-uri" class="primary">Mở ứng dụng xác thực</a>
+<span class="lead">Hoặc chép mã này vào ứng dụng:</span>
+<code id="totp-secret" class="secret"></code>
+<button id="totp-done" class="link" type="button">Xong</button>
+</section>
+
+<section id="control" hidden>
+<header>
+<h1>Giờ xem hôm nay</h1>
+<span id="status" role="status"></span>
+</header>
+
+<div id="clock" class="card ask" hidden>
+<strong>Giờ trên TV đang sai</strong>
+<div class="row"><button id="reset" class="dark" type="button">Làm mới quỹ hôm nay</button></div>
+</div>
+
+<div id="ask" class="card ask" hidden>
+<strong id="ask-text"></strong>
+<div class="row">
+<button id="approve" class="dark" type="button">Đồng ý</button>
+<button id="deny" class="ghost" type="button">Chưa được</button>
+</div>
+</div>
+
+<div id="kids"></div>
+
+<div class="row actions">
+<button id="lock" type="button">Khoá ngay</button>
+<button id="parent" type="button">Chế độ bố mẹ</button>
+</div>
+
+<div class="card">
+<h2>Tính nhầm người?</h2>
+<span class="hint">Chuyển 15 phút đã tính sang bé khác.</span>
+<div id="transfer-row" class="row">
+<button id="chi-em" class="outline" type="button">Chị → Em</button>
+<button id="em-chi" class="outline" type="button">Em → Chị</button>
+</div>
+<p id="transfer-error" class="error" role="alert"></p>
+</div>
+
+<div class="card">
+<h2>Mức hằng ngày</h2>
+<div id="limits"></div>
+</div>
+
+<label class="card approval">
+<span><span class="title">Cần bố mẹ duyệt</span><span class="note">Trang không tự báo, bạn cần mở ra xem.</span></span>
+<input id="approval" type="checkbox">
+</label>
+
+<button id="totp-open" class="link" type="button">Mã cho TV</button>
+</section>
+
+</main>
+</body>
+</html>
