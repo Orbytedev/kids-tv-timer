@@ -37,6 +37,7 @@ fun PillButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    textSize: Int = 34,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
@@ -58,12 +59,13 @@ fun PillButton(
                 role = Role.Button,
                 onClick = { if (enabled) onClick() },
             )
-            .padding(horizontal = 44.dp),
+            // Trong mockup viền 6 đơn vị chiếm chỗ, nên nút chỉ có viền chừa thêm 6 mỗi bên.
+            .padding(horizontal = if (enabled && !primary) 50.dp else 44.dp),
         contentAlignment = Alignment.Center,
     ) {
         TvText(
             text,
-            size = 34,
+            size = textSize,
             weight = if (primary) FontWeight.ExtraBold else FontWeight.Bold,
             color = if (primary && enabled) TvColors.Background else TvColors.Text,
         )
