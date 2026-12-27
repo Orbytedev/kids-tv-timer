@@ -42,3 +42,28 @@ fun shouldConsume(keyCode: Int, downTime: Long, blockedSince: Long?, overlayFocu
     if (keyCode in ALWAYS_PASS) return false
     return downTime < blockedSince || !overlayFocused
 }
+
+/** Keeps one press, from its DOWN to its UP, on one side of the overlay. */
+class KeyGate {
+    private class Press(val downTime: Long, val consumed: Boolean)
+
+    private val presses = mutableMapOf<Int, Press>()
+
+    /** Whether to consume this event. Arguments are as for [shouldConsume]. */
+    fun onKey(action: Int, keyCode: Int, downTime: Long, blockedSince: Long?, overlayFocused: Boolean): Boolean {
+        if (keyCode in ALWAYS_PASS) return false
+        val seen = presses[keyCode]?.takeIf { it.downTime == downTime }
+        val consume = if (blockedSince != null) {
+            seen?.consumed == true || shouldConsume(keyCode, downTime, blockedSince, overlayFocused)
+        } else {
+            // The overlay saw this press, so the app behind must not get the rest of it.
+            seen != null
+        }
+        if (action == KeyEvent.ACTION_UP) {
+            presses.remove(keyCode)
+        } else if (blockedSince != null || seen != null) {
+            presses[keyCode] = Press(downTime, consume)
+        }
+        return consume
+    }
+}

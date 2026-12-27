@@ -3,18 +3,20 @@ package com.orbytedev.tvtimer.app
 import android.accessibilityservice.AccessibilityService
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
+import com.orbytedev.tvtimer.app.overlay.KeyGate
 import com.orbytedev.tvtimer.app.overlay.OverlayHost
-import com.orbytedev.tvtimer.app.overlay.shouldConsume
 
 class TimerAccessibilityService : AccessibilityService() {
     val overlay: OverlayHost by lazy { OverlayHost(this) }
+
+    private val keys = KeyGate()
 
     override fun onServiceConnected() {
         instance = this
     }
 
     public override fun onKeyEvent(event: KeyEvent): Boolean =
-        shouldConsume(event.keyCode, event.downTime, overlay.blockedSince, overlay.blockingHasFocus)
+        keys.onKey(event.action, event.keyCode, event.downTime, overlay.blockedSince, overlay.blockingHasFocus)
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) = Unit
 

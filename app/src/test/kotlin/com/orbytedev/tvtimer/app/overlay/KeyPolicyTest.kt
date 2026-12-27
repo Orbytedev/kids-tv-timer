@@ -59,4 +59,31 @@ class KeyPolicyTest {
     fun nothingIsConsumedWhenNotBlocking() {
         assertFalse(consumed(KeyEvent.KEYCODE_HOME, since = null, focused = false))
     }
+
+    private val gate = KeyGate()
+
+    private fun send(action: Int, since: Long?, focused: Boolean = true, downTime: Long = 200) =
+        gate.onKey(action, KeyEvent.KEYCODE_DPAD_CENTER, downTime, since, focused)
+
+    @Test
+    fun aPressConsumedOnDownStaysConsumedWhenFocusArrives() {
+        assertTrue(send(KeyEvent.ACTION_DOWN, since = 100, focused = false))
+        assertTrue(send(KeyEvent.ACTION_DOWN, since = 100))
+        assertTrue(send(KeyEvent.ACTION_UP, since = 100))
+        assertFalse(send(KeyEvent.ACTION_DOWN, since = 100, downTime = 300))
+    }
+
+    @Test
+    fun aPressThatBeganOnTheOverlayDoesNotReachTheAppAfterItIsGone() {
+        assertFalse(send(KeyEvent.ACTION_DOWN, since = 100))
+        assertTrue(send(KeyEvent.ACTION_DOWN, since = null))
+        assertTrue(send(KeyEvent.ACTION_UP, since = null))
+        assertFalse(send(KeyEvent.ACTION_DOWN, since = null, downTime = 300))
+    }
+
+    @Test
+    fun aPressThatNeverMetTheOverlayIsLeftAlone() {
+        assertFalse(send(KeyEvent.ACTION_DOWN, since = null))
+        assertFalse(send(KeyEvent.ACTION_UP, since = null))
+    }
 }

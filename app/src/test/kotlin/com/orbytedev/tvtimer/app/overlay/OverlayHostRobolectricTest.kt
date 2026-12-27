@@ -4,10 +4,13 @@ import android.accessibilityservice.AccessibilityService
 import android.media.AudioManager
 import android.os.Looper
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import com.orbytedev.tvtimer.app.TimerAccessibilityService
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -62,16 +65,16 @@ class OverlayHostRobolectricTest {
         assertTrue(p.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0)
     }
 
+    // That the new content appears is checked on the emulator: Compose's recomposer is a process-wide
+    // singleton that stops working once Robolectric resets the looper between tests.
     @Test
-    fun showBlockingAgainOnlyChangesTheContent() {
-        var shown = ""
-        host.showBlocking { shown = "first" }
+    fun showBlockingAgainKeepsTheSameWindow() {
+        host.showBlocking { }
         idle()
         val window = windows().single()
-        host.showBlocking { shown = "second" }
+        host.showBlocking { }
         idle()
 
-        assertEquals("second", shown)
         assertEquals(listOf(window), windows())
         assertEquals(1, homeCount)
     }
@@ -135,5 +138,42 @@ class OverlayHostRobolectricTest {
         shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(5))
         host.showBlocking { }
         assertEquals(since, host.blockedSince)
+    }
+
+    @Test
+    fun anotherAppTakingAudioFocusWhileCoveredIsSentHomeAgain() {
+        host.showBlocking { }
+        val first = audio.lastAudioFocusRequest
+        audio.setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
+        first.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
+
+        assertEquals(2, homeCount)
+        assertNotSame(first, audio.lastAudioFocusRequest)
+    }
+
+    @Test
+    fun audioFocusChangesAfterUncoveringAreIgnored() {
+        host.showBlocking { }
+        val listener = audio.lastAudioFocusRequest.listener
+        host.hideBlocking()
+        listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
+
+        assertEquals(1, homeCount)
+    }
+
+    @Test
+    fun aWindowThatCannotBeAddedLeavesTheKeysAndAudioAlone() {
+        val real = service.getSystemService(WindowManager::class.java)
+        val broken = object : WindowManager by real {
+            override fun addView(view: View, params: ViewGroup.LayoutParams) =
+                throw WindowManager.BadTokenException("no window")
+        }
+        val failing = OverlayHost(service, broken)
+
+        assertThrows(WindowManager.BadTokenException::class.java) { failing.showBlocking { } }
+
+        assertNull(failing.blockedSince)
+        assertFalse(failing.isBlocking)
+        assertNotNull(audio.lastAbandonedAudioFocusRequest)
     }
 }

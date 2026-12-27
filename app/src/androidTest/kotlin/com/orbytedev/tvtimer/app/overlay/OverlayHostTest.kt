@@ -13,14 +13,37 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.orbytedev.tvtimer.app.KeyRecorderActivity
 import com.orbytedev.tvtimer.app.TimerAccessibilityService
 import org.junit.After
+import org.junit.AfterClass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.atomic.AtomicBoolean
 
 @RunWith(AndroidJUnit4::class)
 class OverlayHostTest {
+    companion object {
+        private var previousServices: String? = null
+        private var previousEnabled: String? = null
+
+        /** The device may be a real TV with other accessibility services, so put its settings back. */
+        @AfterClass
+        @JvmStatic
+        fun restoreSettings() {
+            val automation = InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+            fun restore(key: String, value: String?) {
+                value ?: return
+                val command = if (value == "null") "delete secure $key" else "put secure $key $value"
+                ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("settings $command"))
+                    .use { it.readBytes() }
+            }
+            restore("enabled_accessibility_services", previousServices)
+            restore("accessibility_enabled", previousEnabled)
+        }
+    }
+
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
     // The default UiAutomation switches every accessibility service off, ours included.
@@ -33,6 +56,10 @@ class OverlayHostTest {
     fun setUp() {
         automation.serviceInfo = automation.serviceInfo.apply {
             flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        }
+        if (previousServices == null) {
+            previousServices = shell("settings get secure enabled_accessibility_services").trim()
+            previousEnabled = shell("settings get secure accessibility_enabled").trim()
         }
         val name = "com.orbytedev.tvtimer/com.orbytedev.tvtimer.app.TimerAccessibilityService"
         shell("settings put secure enabled_accessibility_services $name")
@@ -101,8 +128,9 @@ class OverlayHostTest {
     @Test
     fun showingTwiceMakesOneWindow() {
         cover()
-        onMain { overlay.showBlocking { } }
-        SystemClock.sleep(500)
+        val shown = AtomicBoolean(false)
+        onMain { overlay.showBlocking { shown.set(true) } }
+        await("the new content") { shown.get() }
 
         val overlays = automation.windows.count { it.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY }
         assertEquals(1, overlays)
@@ -115,7 +143,9 @@ class OverlayHostTest {
 
     private fun startRecorder() {
         // From the shell, because the system delays other app switches for 5s after Home.
+        val before = KeyRecorderActivity.resumes
         shell("am start -W -n com.orbytedev.tvtimer/.app.KeyRecorderActivity")
+        await("the recorder to start") { KeyRecorderActivity.resumes > before }
     }
 
     private fun press(code: Int) {
@@ -133,10 +163,9 @@ class OverlayHostTest {
         assertTrue(automation.injectInputEvent(event, true))
     }
 
-    private fun shell(command: String) {
+    private fun shell(command: String): String =
         ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command))
-            .use { it.readBytes() }
-    }
+            .use { it.readBytes().decodeToString() }
 
     private fun <T> onMain(block: () -> T): T {
         var result: T? = null

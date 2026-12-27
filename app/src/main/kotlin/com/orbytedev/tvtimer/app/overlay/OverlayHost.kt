@@ -5,6 +5,8 @@ import android.graphics.PixelFormat
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
@@ -13,8 +15,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 
 /** The two windows drawn over other apps. Use from the main thread only. */
-class OverlayHost(private val service: AccessibilityService) {
-    private val windowManager = service.getSystemService(WindowManager::class.java)
+class OverlayHost(
+    private val service: AccessibilityService,
+    private val windowManager: WindowManager = service.getSystemService(WindowManager::class.java),
+) {
     private val audioManager = service.getSystemService(AudioManager::class.java)
 
     private val focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
@@ -23,6 +27,11 @@ class OverlayHost(private val service: AccessibilityService) {
                 .setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
                 .build(),
+        )
+        // Something started without the remote, such as a cast, takes focus to play under the overlay.
+        .setOnAudioFocusChangeListener(
+            { change -> if (change == AudioManager.AUDIOFOCUS_LOSS && isBlocking) silence() },
+            Handler(Looper.getMainLooper()),
         )
         .build()
 
@@ -43,11 +52,21 @@ class OverlayHost(private val service: AccessibilityService) {
             it.content.value = content
             return
         }
-        // Covering alone leaves the video's sound playing, so leave the app first.
+        silence()
+        blocking = try {
+            addWindow(content, WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } catch (e: RuntimeException) {
+            audioManager.abandonAudioFocusRequest(focusRequest)
+            throw e
+        }
+        // Only once the window exists: keys are filtered from this moment.
+        blockedSince = SystemClock.uptimeMillis()
+    }
+
+    /** Covering alone leaves the video's sound playing, so leave the app and take audio focus. */
+    private fun silence() {
         service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
         audioManager.requestAudioFocus(focusRequest)
-        blockedSince = SystemClock.uptimeMillis()
-        blocking = addWindow(content, WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     /** A notice over the running app that takes neither keys nor touches. */

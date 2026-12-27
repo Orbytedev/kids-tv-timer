@@ -2,6 +2,7 @@ package com.orbytedev.tvtimer.app
 
 import android.os.SystemClock
 import android.view.KeyEvent
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,7 +18,10 @@ class TimerAccessibilityServiceTest {
 
     private fun press(code: Int): Boolean {
         val now = SystemClock.uptimeMillis()
-        return service.onKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0))
+        val down = service.onKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0))
+        val up = service.onKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0))
+        assertEquals("both halves of a press go the same way", down, up)
+        return down
     }
 
     @Test
