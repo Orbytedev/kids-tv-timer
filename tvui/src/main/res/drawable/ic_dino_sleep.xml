@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chuyển từ SVG trong tv-giao-dien/ui/source/TimeUp.dc.html. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="420dp"
+    android:height="300dp"
+    android:viewportWidth="420"
+    android:viewportHeight="300">
+    <path
+        android:pathData="M26,50a4,4 0 1,0 8,0a4,4 0 1,0 -8,0Z"
+        android:fillColor="#FFF8EC"
+        android:fillAlpha="0.7" />
+    <path
+        android:pathData="M377,40a3,3 0 1,0 6,0a3,3 0 1,0 -6,0Z"
+        android:fillColor="#FFF8EC"
+        android:fillAlpha="0.7" />
+    <path
+        android:pathData="M396,180a4,4 0 1,0 8,0a4,4 0 1,0 -8,0Z"
+        android:fillColor="#FFF8EC"
+        android:fillAlpha="0.7" />
+    <path
+        android:pathData="M17,200a3,3 0 1,0 6,0a3,3 0 1,0 -6,0Z"
+        android:fillColor="#FFF8EC"
+        android:fillAlpha="0.7" />
+    <path
+        android:pathData="M40,300a170,170 0 1,0 340,0a170,170 0 1,0 -340,0Z"
+        android:fillColor="#B9B4F0" />
+    <path
+        android:pathData="M108,240a22,22 0 1,0 44,0a22,22 0 1,0 -44,0Z"
+        android:fillColor="#9A94DA" />
+    <path
+        android:pathData="M260,262a30,30 0 1,0 60,0a30,30 0 1,0 -60,0Z"
+        android:fillColor="#9A94DA" />
+    <group android:translateX="110" android:translateY="8">
+        <path
+            android:pathData="M46 78 L56 34 L82 62 L100 22 L118 62 L144 34 L154 78 Z"
+            android:fillColor="#FFB443" />
+        <path
+            android:pathData="M34,116a66,58 0 1,0 132,0a66,58 0 1,0 -132,0Z"
+            android:fillColor="#5CC98B" />
+        <path
+            android:pathData="M62 100 Q76 112 90 100 M110 100 Q124 112 138 100"
+            android:strokeColor="#17163A"
+            android:strokeWidth="6"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M84,128a4,6 0 1,0 8,0a4,6 0 1,0 -8,0Z"
+            android:fillColor="#1F6B47" />
+        <path
+            android:pathData="M108,128a4,6 0 1,0 8,0a4,6 0 1,0 -8,0Z"
+            android:fillColor="#1F6B47" />
+        <path
+            android:pathData="M68 144 Q100 170 132 144"
+            android:strokeColor="#17163A"
+            android:strokeWidth="6"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M88 155 L94 166 L100 157 Z"
+            android:fillColor="#FFFFFF" />
+    </group>
+    <path
+        android:pathData="M300 56 h30 l-30 30 h30 M342 20 h20 l-20 20 h20"
+        android:strokeColor="#FFD23F"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chuyển từ SVG trong tv-giao-dien/ui/source/Waiting.dc.html. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp"
+    android:height="120dp"
+    android:viewportWidth="120"
+    android:viewportHeight="120">
+    <path
+        android:pathData="M2,60a58,58 0 1,0 116,0a58,58 0 1,0 -116,0Z"
+        android:fillColor="#4A3F8F" />
+    <path
+        android:pathData="M60 14 Q86 40 78 82 H42 Q34 40 60 14 Z"
+        android:fillColor="#FFF8EC" />
+    <path
+        android:pathData="M49,46a11,11 0 1,0 22,0a11,11 0 1,0 -22,0Z"
+        android:fillColor="#6EC6FF" />
+    <path
+        android:pathData="M43 60 L26 90 L44 82 Z M77 60 L94 90 L76 82 Z"
+        android:fillColor="#FF7A59" />
+    <path
+        android:pathData="M48 84 Q60 112 72 84 Z"
+        android:fillColor="#FFD23F" />
+</vector>
