@@ -1,7 +1,13 @@
 package com.orbytedev.tvtimer.tvui
 
 import android.graphics.Bitmap
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -178,6 +184,34 @@ class PickScreenTest {
         assertEquals(emptyList<TvAction>(), actions)
     }
 
+    // Ví dụ bấm chuột làm mất focus: khi đó phím Back đi thẳng tới Activity.
+    @Test
+    fun backDoesNotLeaveTheScreenWithoutFocus() {
+        var left = false
+        lateinit var focus: FocusManager
+        lateinit var dispatcher: OnBackPressedDispatcher
+        compose.setContent {
+            focus = LocalFocusManager.current
+            dispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+            // Đăng ký trước màn hình, nên chỉ chạy khi màn hình không giữ phím Back.
+            remember {
+                object : OnBackPressedCallback(true) {
+                    override fun handleOnBackPressed() { left = true }
+                }.also { dispatcher.addCallback(it) }
+            }
+            TvTheme { PickScreen(screen, onAction = { actions += it }) }
+        }
+        compose.runOnIdle { focus.clearFocus(force = true) }
+        compose.runOnIdle { dispatcher.onBackPressed() }
+        compose.runOnIdle { assertEquals(false, left) }
+    }
+
+    @Test
+    fun noKidsDoesNotCrash() {
+        show(TvScreen.Pick(emptyList(), URL))
+        node("Bố mẹ").assertExists()
+    }
+
     @Test
     fun newMinutesKeepThePickAndTheFocus() {
         show()
@@ -240,6 +274,18 @@ class PickScreenTest {
         assertEquals(1280, image.width)
         assertEquals(720, image.height)
         assertEquals(URL, decodeQr(image))
+    }
+
+    // "http://192.168.100.200:8080" dài hơn: ô của mã vẫn phải to 3 px như với địa chỉ ngắn.
+    @Test
+    fun aLongAddressKeepsTheQrCodeBig() {
+        val long = "http://192.168.100.200:8080"
+        show(TvScreen.Pick(Kids, long))
+        val image = bitmap()
+        assertEquals(long, decodeQr(image))
+        // Ô tối đầu và cuối bên trong khung 92×92 ở góc (1152, 604), bỏ qua 5 px mép bo tròn.
+        val dark = (1157..1238).filter { x -> (609..690).any { y -> image.getPixel(x, y) == 0xFF17163A.toInt() } }
+        assertTrue(dark.last() - dark.first() + 1 >= 75)
     }
 
     private fun shot(name: String) = compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")

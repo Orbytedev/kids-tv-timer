@@ -24,7 +24,10 @@ private const val QUIET_ZONE = 2
 @Composable
 fun QrCode(content: String, modifier: Modifier = Modifier) {
     val matrix = remember(content) {
-        Encoder.encode(content, ErrorCorrectionLevel.M, mapOf(EncodeHintType.CHARACTER_SET to "UTF-8")).matrix
+        // Mã trên màn hình không bị rách hay bẩn nên mức sửa lỗi thấp là đủ; nhờ đó địa chỉ IPv4
+        // dài nhất vẫn nằm trong mã 25 ô. Chỉ ghi bảng mã khi cần, vì nó làm mã to thêm.
+        val hints = if (content.all { it.code < 128 }) emptyMap() else mapOf(EncodeHintType.CHARACTER_SET to "UTF-8")
+        Encoder.encode(content, ErrorCorrectionLevel.L, hints).matrix
     }
     Canvas(modifier.defaultMinSize(92.dp, 92.dp).semantics { contentDescription = "Mã QR" }) {
         drawRoundRect(TvColors.Text, cornerRadius = CornerRadius(10.dp.toPx()))

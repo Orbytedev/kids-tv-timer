@@ -1,5 +1,7 @@
 package com.orbytedev.tvtimer.tvui.screen
 
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,10 +63,13 @@ fun PickScreen(screen: TvScreen.Pick, onAction: (TvAction) -> Unit) {
     LaunchedEffect(Unit) {
         // Ở chế độ chạm (máy ảo dùng chuột) thì không mục nào nhận focus được.
         inputMode.requestInputMode(InputMode.Keyboard)
-        firstCard.requestFocus()
+        if (screen.kids.isNotEmpty()) firstCard.requestFocus()
     }
 
     // Back không được thoát khỏi màn hình này, cũng không được dời focus.
+    // Mất focus thì phím Back không tới được onPreviewKeyEvent mà tới Activity, nên chặn cả ở đó.
+    // Lớp phủ trong Service không có dispatcher này, và BackHandler sẽ lỗi nếu thiếu nó.
+    if (LocalOnBackPressedDispatcherOwner.current != null) BackHandler {}
     Box(Modifier.fillMaxSize().onPreviewKeyEvent { it.key == Key.Back }) {
         SpaceBackground()
         // Có dòng báo thì dồn lên trên, và chừa chỗ cho viền focus của thẻ dưới dòng đó.
