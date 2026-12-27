@@ -19,7 +19,11 @@ android {
             // Robolectric cần resource thật (phông, hình vẽ).
             isIncludeAndroidResources = true
             // Ảnh chụp luôn được ghi vào build/outputs/roborazzi để xem bằng mắt.
-            all { it.systemProperty("roborazzi.test.record", "true") }
+            all {
+                it.systemProperty("roborazzi.test.record", "true")
+                // Khai báo là đầu ra để lần chạy lấy từ cache cũng khôi phục ảnh.
+                it.outputs.dir(layout.buildDirectory.dir("outputs/roborazzi"))
+            }
         }
     }
 }

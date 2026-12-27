@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -241,6 +244,45 @@ class ComponentScreenshotTest {
         screen().assertColor(130f, 144f, CardBorder)
         compose.onNodeWithTag("button").assertIsNotEnabled().performClick()
         assertEquals(0, clicks)
+    }
+
+    // "Chọn bạn đã nhé": nút tắt nhưng remote vẫn phải đứng được trên đó.
+    @Test
+    fun disabledButtonCanStillTakeFocus() {
+        show {
+            PillButton("Chọn bạn đã nhé", primary = true, onClick = {},
+                Modifier.offset(100.dp, 100.dp).size(400.dp, 80.dp).testTag("button"), enabled = false)
+        }
+        focus("button")
+        screen().assertColor(300f, 87.5f, Yellow)
+        compose.onNodeWithTag("button").assertIsNotEnabled()
+    }
+
+    @Test
+    fun buttonKeepsFocusWhenItBecomesDisabled() {
+        var enabled by mutableStateOf(true)
+        show {
+            PillButton("Xem thôi!", primary = true, onClick = {},
+                Modifier.offset(100.dp, 100.dp).size(400.dp, 80.dp).testTag("button"), enabled = enabled)
+        }
+        focus("button")
+        enabled = false
+        compose.waitForIdle()
+        compose.onNodeWithTag("button").assertIsFocused()
+    }
+
+    // Đầu nét dài của dấu ✓ chạm mép phải của thẻ, đúng chỗ viền focus đi qua.
+    @Test
+    fun focusRingStaysUnderTheCheckBadge() {
+        showCard(selected = true, focused = true).assertColor(303f, 102.5f, TvBg)
+    }
+
+    @Test
+    fun checkBadgeStaysTopRightOnAContentSizedCard() {
+        show {
+            PickCard(selected = true, onClick = {}, Modifier.offset(100.dp, 100.dp)) { Box(Modifier.size(140.dp)) }
+        }
+        screen().assertColor(264f, 114f, Yellow)
     }
 
     @Test

@@ -25,7 +25,6 @@ private val RingGap = 6.dp
 fun Modifier.focusFrame(focused: Boolean, shape: Shape): Modifier =
     if (!focused) this
     else scale(1.05f).drawWithContent {
-        drawContent()
         val width = RingWidth.toPx()
         // Đường giữa của nét viền nằm cách mép ngoài phần tử gap + width/2.
         val out = RingGap.toPx() + width / 2
@@ -41,4 +40,6 @@ fun Modifier.focusFrame(focused: Boolean, shape: Shape): Modifier =
             }
         }
         translate(-out, -out) { drawPath(ring, TvColors.Yellow, style = Stroke(width)) }
+        // Vẽ nội dung sau viền, để phần chìa ra ngoài (dấu ✓) không bị viền đè lên.
+        drawContent()
     }

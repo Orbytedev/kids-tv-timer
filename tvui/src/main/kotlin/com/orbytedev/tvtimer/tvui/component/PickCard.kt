@@ -63,8 +63,8 @@ fun PickCard(
             content = content,
         )
         if (selected) {
-            // Box ngoài truyền cỡ tối thiểu xuống, nên dấu ✓ cần một lớp riêng để giữ cỡ 64.
-            Box(contentAlignment = Alignment.TopEnd) {
+            // Box ngoài truyền cỡ tối thiểu xuống, nên dấu ✓ cần một lớp riêng (to bằng thẻ) để giữ cỡ 64.
+            Box(Modifier.matchParentSize(), contentAlignment = Alignment.TopEnd) {
                 Box(
                     Modifier
                         .offset(18.dp, (-18).dp)

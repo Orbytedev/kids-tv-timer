@@ -16,6 +16,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -48,12 +50,13 @@ fun PillButton(
             .defaultMinSize(minHeight = 84.dp)
             .focusFrame(focused, CircleShape)
             .then(look)
+            // Không dùng clickable(enabled = false): nó gỡ luôn khả năng nhận focus.
+            .semantics { if (!enabled) disabled() }
             .clickable(
                 interactionSource = interaction,
                 indication = null,
-                enabled = enabled,
                 role = Role.Button,
-                onClick = onClick,
+                onClick = { if (enabled) onClick() },
             )
             .padding(horizontal = 44.dp),
         contentAlignment = Alignment.Center,
