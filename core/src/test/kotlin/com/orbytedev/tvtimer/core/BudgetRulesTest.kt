@@ -68,6 +68,41 @@ class BudgetRulesTest {
     }
 
     @Test
+    fun minutesAddedUnderALoweredLimitAreNotPaidOutTwiceWhenItIsRaisedAgain() {
+        val watched = charge(settings, budget(), setOf(CHI), 2700)
+        val lowered = settings.copy(limits = settings.limits + (CHI to DailyLimit(30, 30)))
+
+        val added = adjust(lowered, watched, CHI, 15)
+
+        assertEquals(900, remainingSec(lowered, added, CHI))
+        assertEquals(1800, left(added, CHI))
+    }
+
+    @Test
+    fun takingBackMinutesAddedUnderALoweredLimitRestoresTheOldBudget() {
+        val watched = charge(settings, budget(), setOf(CHI), 2700)
+        val lowered = settings.copy(limits = settings.limits + (CHI to DailyLimit(30, 30)))
+
+        val takenBack = adjust(lowered, adjust(lowered, watched, CHI, 15), CHI, -15)
+
+        assertEquals(0, remainingSec(lowered, takenBack, CHI))
+        assertEquals(900, left(takenBack, CHI))
+    }
+
+    @Test
+    fun loweringTheLimitAgainAlsoCutsMinutesAddedUnderALoweredLimit() {
+        fun limit(minutes: Int) = settings.copy(limits = settings.limits + (CHI to DailyLimit(minutes, minutes)))
+        val watched = charge(settings, budget(), setOf(CHI), 2700)
+
+        val added = adjust(limit(30), watched, CHI, 15)
+
+        assertEquals(300, remainingSec(limit(20), added, CHI))
+        assertEquals(0, remainingSec(limit(10), added, CHI))
+        assertEquals(900, remainingSec(limit(45), added, CHI))
+        assertEquals(900, remainingSec(limit(10), adjust(limit(10), added, CHI, 15), CHI))
+    }
+
+    @Test
     fun transferMovesUsedTimeFromOneChildToTheOther() {
         val watched = charge(settings, budget(), setOf(CHI), 1200)
 

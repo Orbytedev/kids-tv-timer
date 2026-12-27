@@ -16,7 +16,15 @@ data class Budget(
     val day: String, // yyyy-MM-dd
     val usedSec: Map<ChildId, Long>,
     val bonusSec: Map<ChildId, Long>,
+    val floors: Map<ChildId, LimitFloor> = emptyMap(),
 )
+
+/**
+ * Kept when minutes are added while a lowered limit is already overspent. Until the limit goes back up, it counts
+ * as [floorSec] instead of [limitSec], so that the added minutes can be watched.
+ */
+@Serializable
+data class LimitFloor(val floorSec: Long, val limitSec: Long)
 
 sealed interface Session {
     data object Choosing : Session
