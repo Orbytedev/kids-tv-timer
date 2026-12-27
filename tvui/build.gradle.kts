@@ -34,6 +34,8 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
     implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.zxing.core)
+    implementation(libs.activity.compose)
 
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.junit)

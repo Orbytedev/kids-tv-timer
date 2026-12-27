@@ -182,4 +182,12 @@ class BudgetRulesTest {
         assertEquals(0 to 2, starsFor(0, 30))
         assertEquals(8 to 8, starsFor(36000, 60))
     }
+
+    @Test
+    fun `today's limit is the weekend one on Saturday and Sunday`() {
+        for ((day, expected) in listOf("2027-01-01" to 60, "2027-01-02" to 90, "2027-01-03" to 90, "2027-01-04" to 60)) {
+            val budget = Budget(day, usedSec = emptyMap(), bonusSec = emptyMap())
+            assertEquals(day, expected, limitTodayMin(defaultSettings(), budget, ChildId.CHI))
+        }
+    }
 }

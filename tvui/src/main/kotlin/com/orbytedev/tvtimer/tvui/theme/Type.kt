@@ -38,7 +38,7 @@ fun tvTextStyle(size: Int, weight: FontWeight = FontWeight.ExtraBold, color: Col
 )
 
 /**
- * Chữ Baloo 2 chiếm chỗ đúng như trong mockup: mỗi dòng cao 1,2 lần cỡ chữ.
+ * Chữ Baloo 2 chiếm chỗ đúng như trong mockup: mỗi dòng cao [lineHeight] (mặc định 1,2) lần cỡ chữ.
  * Compose không tự thu dòng đầu và dòng cuối xuống thấp hơn chiều cao của phông,
  * nên phần thừa được cắt khỏi khung đo ở đây (nét chữ vẫn vẽ đủ).
  */
@@ -50,14 +50,15 @@ fun TvText(
     weight: FontWeight = FontWeight.ExtraBold,
     color: Color = TvColors.Text,
     textAlign: TextAlign = TextAlign.Center,
+    lineHeight: Float = LINE_HEIGHT,
 ) {
     BasicText(
         text,
         modifier.layout { measurable, constraints ->
             val placeable = measurable.measure(constraints)
-            val excess = (size.sp.toPx() * (FONT_HEIGHT - LINE_HEIGHT)).roundToInt()
+            val excess = (size.sp.toPx() * (FONT_HEIGHT - lineHeight)).roundToInt()
             layout(placeable.width, placeable.height - excess) { placeable.place(0, -excess / 2) }
         },
-        style = tvTextStyle(size, weight, color).copy(textAlign = textAlign),
+        style = tvTextStyle(size, weight, color).copy(textAlign = textAlign, lineHeight = (size * lineHeight).sp),
     )
 }
