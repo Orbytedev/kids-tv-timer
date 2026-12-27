@@ -114,4 +114,33 @@ class DefaultPinAuthTest {
         now += 300
         assertTrue(auth.setUp(code, "2468") is LoginResult.Ok)
     }
+
+    @Test
+    fun onlyTheTenNewestTokensStayValid() {
+        val first = setUpPin()
+        val later = List(10) { (auth.login("2468") as LoginResult.Ok).token }
+        assertFalse(auth.isValidToken(first))
+        later.forEach { assertTrue(auth.isValidToken(it)) }
+        assertEquals(10, store.data!!.tokenHashes.size)
+    }
+
+    @Test
+    fun eachFurtherPinLockIsTwiceAsLongUpToOneHour() {
+        setUpPin()
+        for (seconds in listOf(300L, 600L, 1200L, 2400L, 3600L, 3600L)) {
+            repeat(5) { assertEquals(LoginResult.Wrong, auth.login("1111")) }
+            assertEquals(LoginResult.LockedOut(seconds), auth.login("2468"))
+            now += seconds
+        }
+    }
+
+    @Test
+    fun aCorrectPinBringsTheLockBackToThreeHundredSeconds() {
+        setUpPin()
+        repeat(5) { auth.login("1111") }
+        now += 300
+        assertTrue(auth.login("2468") is LoginResult.Ok)
+        repeat(5) { auth.login("1111") }
+        assertEquals(LoginResult.LockedOut(300), auth.login("2468"))
+    }
 }

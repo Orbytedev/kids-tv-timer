@@ -4,11 +4,17 @@ private const val MAX_FAILURES = 5
 
 /**
  * Sai [MAX_FAILURES] lần liên tiếp thì khoá [lockSec] giây. Đếm lại từ đầu sau khi khoá.
+ * Mỗi đợt khoá tiếp theo dài gấp đôi, tối đa [maxLockSec]; nhập đúng thì về lại [lockSec].
  * Chỉ nhớ trong bộ nhớ, và không tự đồng bộ: nơi gọi phải giữ khoá.
  */
-class AttemptLimiter(private val lockSec: Long, private val monotonicSec: () -> Long) {
+class AttemptLimiter(
+    private val lockSec: Long,
+    private val maxLockSec: Long = lockSec,
+    private val monotonicSec: () -> Long,
+) {
     private var failures = 0
     private var lockedUntil: Long? = null
+    private var nextLockSec = lockSec
 
     fun remainingLockSec(): Long {
         val until = lockedUntil ?: return 0
@@ -19,11 +25,13 @@ class AttemptLimiter(private val lockSec: Long, private val monotonicSec: () -> 
         failures++
         if (failures == MAX_FAILURES) {
             failures = 0
-            lockedUntil = monotonicSec() + lockSec
+            lockedUntil = monotonicSec() + nextLockSec
+            nextLockSec = (nextLockSec * 2).coerceAtMost(maxLockSec)
         }
     }
 
     fun succeed() {
         failures = 0
+        nextLockSec = lockSec
     }
 }

@@ -26,7 +26,7 @@ class TotpCodeAuth(
     private val epochSec: () -> Long,
     monotonicSec: () -> Long,
 ) : CodeAuth {
-    private val limiter = AttemptLimiter(TOTP_LOCK_SEC, monotonicSec)
+    private val limiter = AttemptLimiter(TOTP_LOCK_SEC, monotonicSec = monotonicSec)
 
     override fun verify(code: String): CodeResult = synchronized(store) {
         if (limiter.remainingLockSec() > 0) return CodeResult.LOCKED_OUT

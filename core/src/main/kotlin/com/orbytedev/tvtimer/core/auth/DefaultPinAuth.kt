@@ -11,6 +11,8 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
 private const val PIN_LOCK_SEC = 300L
+private const val PIN_MAX_LOCK_SEC = 3600L
+private const val MAX_TOKENS = 10
 private const val SALT_BYTES = 16
 private const val TOKEN_BYTES = 32
 private const val PBKDF2_ROUNDS = 100_000
@@ -25,7 +27,7 @@ class DefaultPinAuth(
     private val random: SecureRandom,
     monotonicSec: () -> Long,
 ) : PinAuth {
-    private val limiter = AttemptLimiter(PIN_LOCK_SEC, monotonicSec)
+    private val limiter = AttemptLimiter(PIN_LOCK_SEC, PIN_MAX_LOCK_SEC, monotonicSec)
     private val newSetupCode by lazy { "%06d".format(java.util.Locale.ROOT, random.nextInt(1_000_000)) }
 
     override fun isPinSet(): Boolean = synchronized(store) { store.load()?.pinHash != null }
@@ -68,7 +70,7 @@ class DefaultPinAuth(
 
     private fun issueToken(data: AuthData): LoginResult {
         val token = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes(TOKEN_BYTES))
-        store.save(data.copy(tokenHashes = data.tokenHashes + encode(sha256(token))))
+        store.save(data.copy(tokenHashes = (data.tokenHashes + encode(sha256(token))).takeLast(MAX_TOKENS)))
         return LoginResult.Ok(token)
     }
 
