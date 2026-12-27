@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Kids TV Timer</string>
+    <string name="accessibility_service_description">Che màn hình và chặn phím khi hết giờ xem.</string>
 </resources>
