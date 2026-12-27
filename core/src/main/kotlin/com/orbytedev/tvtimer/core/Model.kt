@@ -16,6 +16,8 @@ data class Budget(
     val day: String, // yyyy-MM-dd
     val usedSec: Map<ChildId, Long>,
     val bonusSec: Map<ChildId, Long>,
+    // Used time a lowered limit no longer covered when minutes were added. The limit counts as at least this much.
+    val baseSec: Map<ChildId, Long> = emptyMap(),
 )
 
 sealed interface Session {

@@ -20,12 +20,14 @@ fun charge(settings: Settings, budget: Budget, viewers: Set<ChildId>, elapsedSec
 
 /** Adds or takes away minutes. What is left afterwards is never below zero. */
 fun adjust(settings: Settings, budget: Budget, child: ChildId, deltaMin: Int): Budget {
-    val remaining = remainingSec(settings, budget, child)
-    val wanted = (remaining + deltaMin * 60L).coerceAtLeast(0)
-    if (wanted == remaining) return budget
-    // Solved from the wanted result, so that a limit lowered below the used time does not eat added minutes.
-    val bonus = wanted + budget.used(child) - limitSec(settings, budget, child)
-    return budget.copy(bonusSec = budget.bonusSec + (child to bonus))
+    val delta = (deltaMin * 60L).coerceAtLeast(-remainingSec(settings, budget, child))
+    if (delta == 0L) return budget
+    val bonus = budget.bonusSec[child] ?: 0
+    // A limit lowered below the used time must not eat the added minutes. Keeping this apart from the bonus
+    // means that raising the limit again does not give the difference a second time.
+    val overdrawn = delta > 0 && budget.used(child) > quotaSec(settings, budget, child)
+    val base = if (overdrawn) budget.baseSec + (child to budget.used(child) - bonus) else budget.baseSec
+    return budget.copy(bonusSec = budget.bonusSec + (child to bonus + delta), baseSec = base)
 }
 
 /** Moves time already counted against [from] over to [to], when it turns out [to] was the one watching. */
@@ -78,4 +80,4 @@ private fun limitSec(settings: Settings, budget: Budget, child: ChildId): Long {
 }
 
 private fun quotaSec(settings: Settings, budget: Budget, child: ChildId): Long =
-    limitSec(settings, budget, child) + (budget.bonusSec[child] ?: 0)
+    maxOf(limitSec(settings, budget, child), budget.baseSec[child] ?: 0) + (budget.bonusSec[child] ?: 0)
