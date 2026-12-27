@@ -270,7 +270,8 @@ function buildKid(id) {
 
 function render(data) {
   state = data;
-  stale = false;
+  // Câu trả lời tới lúc trang đang ẩn thì có thể đã cũ khi trang hiện lại.
+  if (!document.hidden) stale = false;
   for (const kid of data.kids) {
     if (!cards[kid.id]) buildKid(kid.id);
     const { left, fill } = cards[kid.id];
