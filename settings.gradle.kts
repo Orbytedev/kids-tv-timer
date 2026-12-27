@@ -14,4 +14,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "kids-tv-timer"
-include(":core", ":server", ":tvui", ":app", ":probe")
+include(":core", ":server", ":tvui", ":app")
