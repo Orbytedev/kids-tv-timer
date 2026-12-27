@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- Only for the emulator tests: stands in for the app behind the overlay. -->
+        <activity
+            android:name=".app.KeyRecorderActivity"
+            android:exported="true" />
+    </application>
+</manifest>
