@@ -38,6 +38,9 @@ private class FakeStore(var saved: PersistedState? = null) : StateStore {
     var saveError: Exception? = null
     var saves = 0
 
+    /** Ghi xong bản chính rồi mới lỗi (ví dụ lỗi ở bản .bak). */
+    var errorAfterSave: IOException? = null
+
     override fun load(): PersistedState? {
         loadError?.let { throw it }
         return saved
@@ -47,6 +50,7 @@ private class FakeStore(var saved: PersistedState? = null) : StateStore {
         saveError?.let { throw it }
         saves++
         saved = state
+        errorAfterSave?.let { throw it }
     }
 }
 
@@ -277,6 +281,48 @@ class TimerRuntimeTest {
         runtime.ticks(15)
 
         assertEquals(DailyLimit(45, 45), store.saved!!.settings.limits[ChildId.EM])
+    }
+
+    @Test
+    fun `lưu lỗi nửa chừng rồi quay về trạng thái cũ thì vẫn ghi lại`() = runTest {
+        val runtime = runtime()
+        runtime.dispatch(Command.SetApprovalRequired(false))
+
+        store.errorAfterSave = IOException("lỗi ở bản .bak")
+        runtime.dispatch(Command.LockNow)
+        store.errorAfterSave = null
+        runtime.dispatch(Command.Unlock)
+
+        assertEquals(false, store.saved!!.locked)
+    }
+
+    @Test
+    fun `stop rồi start lại thì không tính thời gian đã dừng`() = runTest {
+        val runtime = TimerRuntime(store, { testScheduler.currentTime }, { today }, backgroundScope)
+        runtime.watch(ChildId.CHI)
+        runtime.start()
+        advanceTimeBy(10_000)
+        runCurrent()
+
+        runtime.stop()
+        advanceTimeBy(60 * 60 * 1000L)
+        runtime.start()
+        advanceTimeBy(5_000)
+        runCurrent()
+
+        assertEquals(CHI_SEC - 15, runtime.left(ChildId.CHI))
+    }
+
+    @Test
+    fun `lệnh đến khi đang dừng không tính thời gian đã dừng`() = runTest {
+        val runtime = runtime()
+        runtime.watch(ChildId.CHI)
+        runtime.stop()
+
+        nowMs += 60 * 60 * 1000L
+        runtime.dispatch(Command.ChangeViewer)
+
+        assertEquals(CHI_SEC, runtime.left(ChildId.CHI))
     }
 
     @Test

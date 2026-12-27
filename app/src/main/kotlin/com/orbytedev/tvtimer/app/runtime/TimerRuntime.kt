@@ -48,6 +48,10 @@ class TimerRuntime(
 ) : TimerController {
     private val mutex = Mutex()
     private var ticking: Job? = null
+
+    /** Đã [stop] và chưa [start] lại: thời gian trôi qua lúc này không tính cho ai. */
+    @Volatile
+    private var stopped = false
     private var lastMs = elapsedMs()
     private var remainderMs = 0L
 
@@ -76,6 +80,10 @@ class TimerRuntime(
     fun start() {
         if (ticking?.isActive == true) return
         ticking = scope.launch {
+            mutex.withLock {
+                restartClock()
+                stopped = false
+            }
             while (isActive) {
                 delay(TICK_MS)
                 tick()
@@ -91,18 +99,21 @@ class TimerRuntime(
     fun stop() {
         ticking?.cancel()
         ticking = null
-        if (!mutex.tryLock()) return
-        try {
-            advance()
-            if (dirty) save()
-        } finally {
-            mutex.unlock()
+        if (mutex.tryLock()) {
+            try {
+                advance()
+                if (dirty) save()
+            } finally {
+                mutex.unlock()
+            }
         }
+        stopped = true
     }
 
     override suspend fun dispatch(command: Command): CommandResult = mutex.withLock {
         load()
-        // Thời gian màn hình tắt không bao giờ là thời gian xem, kể cả khi lỡ mất ScreenOff.
+        // Thời gian trước ScreenOn là lúc màn hình tắt, không tính. Nếu lỡ mất ScreenOff mà một nhịp
+        // chạy trước ScreenOn thì nhịp đó vẫn tính khoảng này.
         if (command == Command.ScreenOn) restartClock() else advance()
         if (!loaded && !command.allowedWithoutData()) {
             return@withLock CommandResult.Rejected(RejectReason.NOT_ALLOWED_NOW)
@@ -122,6 +133,7 @@ class TimerRuntime(
 
     /** Tính số giây tròn đã trôi qua; phần lẻ để dành cho lần sau. */
     private fun advance() {
+        if (stopped) restartClock()
         val now = elapsedMs()
         val totalMs = remainderMs + (now - lastMs)
         lastMs = now
@@ -183,6 +195,8 @@ class TimerRuntime(
             onDisk = persisted
             false
         } catch (e: Exception) {
+            // Bản chính có thể đã ghi xong, nên không còn biết trên đĩa đang là gì.
+            onDisk = null
             log("Không lưu được, sẽ thử lại", e)
             true
         }
