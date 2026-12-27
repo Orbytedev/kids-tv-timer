@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.defaultMinSize
@@ -12,9 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
@@ -40,7 +42,8 @@ fun PillButton(
     textSize: Int = 34,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
+    // Không dùng collectIsFocusedAsState: nó bỏ lỡ focus được đặt ngay khi màn hình mở.
+    var focused by remember { mutableStateOf(false) }
     val look = when {
         !enabled -> Modifier.background(TvColors.CardBorder, CircleShape)
         primary -> Modifier.background(TvColors.Yellow, CircleShape)
@@ -49,6 +52,7 @@ fun PillButton(
     Box(
         modifier
             .defaultMinSize(minHeight = 84.dp)
+            .onFocusChanged { focused = it.isFocused }
             .focusFrame(focused, CircleShape)
             .then(look)
             // Không dùng clickable(enabled = false): nó gỡ luôn khả năng nhận focus.
