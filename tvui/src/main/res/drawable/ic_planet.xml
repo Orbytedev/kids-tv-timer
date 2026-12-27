@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chuyển từ SVG trong tv-giao-dien/ui/source/Main.dc.html. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="148dp"
+    android:height="100dp"
+    android:viewportWidth="148"
+    android:viewportHeight="100">
+    <group android:translateX="-1106" android:translateY="-26">
+        <path
+            android:pathData="M1138,76a42,42 0 1,0 84,0a42,42 0 1,0 -84,0Z"
+            android:fillColor="#B9B4F0" />
+        <group android:rotation="-18" android:pivotX="1180" android:pivotY="76">
+            <path
+                android:pathData="M1112,76a68,14 0 1,0 136,0a68,14 0 1,0 -136,0Z"
+                android:strokeColor="#FF9F7F"
+                android:strokeWidth="7" />
+        </group>
+    </group>
+</vector>
