@@ -1,0 +1,38 @@
+# Kết quả thử trên TV Sony (issue #2)
+
+- Model: BRAVIA 4K GB ATV3
+- Android: 9 (API 28)
+- Ngày thử: 2026-12-27
+- App thử: module `:probe` (xoá sau khi có kết luận)
+
+## Cách thử
+
+1. `adb connect <ip-tv>:5555`, `adb install probe-v1.apk`.
+2. Bật dịch vụ TV Probe (Trợ năng, hoặc ghi nối vào `enabled_accessibility_services`).
+3. Trên điện thoại cùng Wi-Fi mở `http://<ip-tv>:8080`: **Phủ màn hình**, **Về Home rồi phủ**, **Gỡ lớp phủ**. Lớp phủ tự gỡ sau 60 giây.
+4. `http://<ip-tv>:8080/log` ghi các phím đã nhận và các app vừa mở. `+Ns` là số giây từ lúc TV khởi động.
+
+## Đã thử trên máy ảo Android TV 9 (không thay cho TV thật)
+
+Dịch vụ bật được bằng `adb shell settings put`, máy chủ trả trang, lớp phủ hiện và tự gỡ sau 60 giây, dịch vụ chạy lại sau khi khởi động lại (khoảng 9 giây sau khi máy lên).
+Máy ảo không có HDMI, truyền hình hay remote thật.
+
+## Kết quả trên TV
+
+| # | Câu hỏi | Đạt / Không | Ghi chú |
+|---|---|---|---|
+| 1 | Lớp phủ che được YouTube | | |
+| 1 | Lớp phủ che được Netflix | | |
+| 1 | Lớp phủ che được truyền hình | | |
+| 1 | Lớp phủ che được HDMI | | |
+| 2 | `/show`: tiếng còn phát? `/home-show`: tiếng dừng? | | |
+| 3 | Phím lọt: Home, Back, Input, Cài đặt, Netflix, YouTube, trợ lý giọng nói, Nguồn | | |
+| 4 | Service còn chạy sau khi tắt mở bằng remote | | |
+| 4 | Service còn chạy sau khi rút điện (mất bao lâu) | | |
+| 4 | Service còn chạy sau khi cập nhật app | | |
+| 5 | Package của Cài đặt, cài đặt nhanh, Google Play, màn hình gỡ app | | |
+| 6 | Điện thoại mở được trang khi TV vừa bật lại, và khi đang chờ | | |
+
+## Kết luận
+
+Chưa có (Làm tiếp / Thiết kế lại). Mục 1 hoặc mục 4 không đạt thì là Thiết kế lại.
