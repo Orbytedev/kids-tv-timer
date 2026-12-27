@@ -1,0 +1,131 @@
+package com.orbytedev.tvtimer.server
+
+import com.orbytedev.tvtimer.core.CodeAuth
+import com.orbytedev.tvtimer.core.CommandResult
+import com.orbytedev.tvtimer.core.LoginResult
+import com.orbytedev.tvtimer.core.PinAuth
+import com.orbytedev.tvtimer.core.TimerController
+import io.ktor.http.ContentType
+import io.ktor.http.CookieEncoding
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.createApplicationPlugin
+import io.ktor.server.application.install
+import io.ktor.server.http.content.staticResources
+import io.ktor.server.request.httpMethod
+import io.ktor.server.request.receiveChannel
+import io.ktor.server.response.respond
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.RoutingContext
+import io.ktor.server.routing.get
+import io.ktor.server.routing.post
+import io.ktor.server.routing.routing
+import io.ktor.utils.io.readRemaining
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.io.readByteArray
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+private const val COOKIE = "kt_session"
+private const val COOKIE_MAX_AGE_SEC = 365L * 24 * 60 * 60
+private const val MAX_BODY_BYTES = 4 * 1024
+
+/** A browser sends Origin with every cross-site POST, so a page elsewhere cannot command the TV. */
+private val SameOriginPosts = createApplicationPlugin("SameOriginPosts") {
+    onCall { call ->
+        if (call.request.httpMethod != HttpMethod.Post) return@onCall
+        val origin = call.request.headers[HttpHeaders.Origin] ?: return@onCall
+        val host = call.request.headers[HttpHeaders.Host]
+        if (!origin.substringAfter("://").equals(host, ignoreCase = true)) call.respond(HttpStatusCode.Forbidden)
+    }
+}
+
+/** The phone page and its API. The page itself is in the `web` resource directory. */
+fun Application.parentApi(controller: TimerController, pin: PinAuth, code: CodeAuth) {
+    install(SameOriginPosts)
+    routing {
+        get("/api/status") {
+            call.respondJson(StatusDto(withContext(Dispatchers.IO) { pin.isPinSet() }))
+        }
+        post("/api/setup") {
+            val body = receiveJson<SetupDto>() ?: return@post
+            call.respondLogin(withContext(Dispatchers.IO) { pin.setUp(body.code, body.pin) })
+        }
+        post("/api/login") {
+            val body = receiveJson<LoginDto>() ?: return@post
+            call.respondLogin(withContext(Dispatchers.IO) { pin.login(body.pin) })
+        }
+        get("/api/state") {
+            if (!authorized(pin)) return@get
+            call.respondJson(controller.state.value.toDto())
+        }
+        post("/api/command") {
+            if (!authorized(pin)) return@post
+            val dto = receiveJson<CommandDto>() ?: return@post
+            val command = dto.toCommand() ?: return@post call.respond(HttpStatusCode.BadRequest)
+            when (val result = controller.dispatch(command)) {
+                CommandResult.Ok -> call.respondJson(controller.state.value.toDto())
+                is CommandResult.Rejected ->
+                    call.respondJson(RejectedDto(result.reason.name), HttpStatusCode.Conflict)
+            }
+        }
+        get("/api/totp") {
+            if (!authorized(pin)) return@get
+            val uri = withContext(Dispatchers.IO) { code.enrollmentUri() }
+            call.respondJson(TotpDto(uri, secret = uri.substringAfter("secret=").substringBefore('&')))
+        }
+        staticResources("/", "web")
+    }
+}
+
+/** Answers 401 and returns false without a valid session cookie. */
+private suspend fun RoutingContext.authorized(pin: PinAuth): Boolean {
+    val token = call.request.cookies[COOKIE, CookieEncoding.RAW]
+    val valid = token != null && withContext(Dispatchers.IO) { pin.isValidToken(token) }
+    if (!valid) call.respond(HttpStatusCode.Unauthorized)
+    return valid
+}
+
+/** Answers 400 or 413 and returns null when the body is not a [T] of reasonable size. */
+private suspend inline fun <reified T : Any> RoutingContext.receiveJson(): T? {
+    // Read with a ceiling: anyone on the Wi-Fi can post here, and the app runs on a TV with little memory.
+    val bytes = call.receiveChannel().readRemaining(MAX_BODY_BYTES + 1L).readByteArray()
+    if (bytes.size > MAX_BODY_BYTES) {
+        call.respond(HttpStatusCode.PayloadTooLarge)
+        return null
+    }
+    return try {
+        Json.decodeFromString<T>(bytes.decodeToString())
+    } catch (_: SerializationException) {
+        call.respond(HttpStatusCode.BadRequest)
+        null
+    }
+}
+
+private suspend inline fun <reified T> ApplicationCall.respondJson(
+    value: T,
+    status: HttpStatusCode = HttpStatusCode.OK,
+) = respondText(Json.encodeToString(value), ContentType.Application.Json, status)
+
+private suspend fun ApplicationCall.respondLogin(result: LoginResult) = when (result) {
+    is LoginResult.Ok -> {
+        // Not Secure: the TV serves plain HTTP on the home network.
+        response.cookies.append(
+            name = COOKIE,
+            value = result.token,
+            encoding = CookieEncoding.RAW,
+            maxAge = COOKIE_MAX_AGE_SEC,
+            path = "/",
+            httpOnly = true,
+            extensions = mapOf("SameSite" to "Strict"),
+        )
+        respond(HttpStatusCode.NoContent)
+    }
+    LoginResult.Wrong -> respond(HttpStatusCode.Unauthorized)
+    is LoginResult.LockedOut -> respondJson(RetryDto(result.seconds), HttpStatusCode.TooManyRequests)
+}

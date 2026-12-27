@@ -1,0 +1,246 @@
+package com.orbytedev.tvtimer.server
+
+import com.orbytedev.tvtimer.core.ChildId
+import com.orbytedev.tvtimer.core.Command
+import com.orbytedev.tvtimer.core.CommandResult
+import com.orbytedev.tvtimer.core.DailyLimit
+import com.orbytedev.tvtimer.core.RejectReason
+import com.orbytedev.tvtimer.core.Session
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.cookies.HttpCookies
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.testing.testApplication
+import java.net.HttpURLConnection
+import java.net.ServerSocket
+import java.net.URI
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ApiTest {
+    private val controller = FakeController()
+    private val pin = FakePinAuth()
+
+    private fun api(block: suspend (HttpClient) -> Unit) = testApplication {
+        application { parentApi(controller, pin, FakeCodeAuth()) }
+        block(createClient { install(HttpCookies) })
+    }
+
+    private suspend fun HttpClient.send(path: String, body: String, origin: String? = null): HttpResponse =
+        post(path) {
+            origin?.let { header(HttpHeaders.Origin, it) }
+            setBody(body)
+        }
+
+    private suspend fun HttpClient.logIn() {
+        assertEquals(HttpStatusCode.NoContent, send("/api/login", """{"pin":"2468"}""").status)
+    }
+
+    private suspend fun assertJson(expected: String, response: HttpResponse) =
+        assertEquals(Json.parseToJsonElement(expected), Json.parseToJsonElement(response.bodyAsText()))
+
+    @Test
+    fun `protected paths need a session`() = api { client ->
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/state").status)
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/totp").status)
+        assertEquals(HttpStatusCode.Unauthorized, client.send("/api/command", """{"type":"APPROVE"}""").status)
+        val forged = client.get("/api/state") { header(HttpHeaders.Cookie, "kt_session=forged") }
+        assertEquals(HttpStatusCode.Unauthorized, forged.status)
+        assertTrue(controller.commands.isEmpty())
+    }
+
+    @Test
+    fun `state after logging in`() = api { client ->
+        client.logIn()
+        val response = client.get("/api/state")
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertJson(
+            """{"session":"WATCHING","viewers":["CHI"],"approvalRequired":false,"clockBehind":false,"kids":[
+            {"id":"CHI","name":"Chị","remainingSec":2700,"limitTodayMin":60,"weekdayMin":60,"weekendMin":90},
+            {"id":"EM","name":"Em","remainingSec":1800,"limitTodayMin":30,"weekdayMin":30,"weekendMin":45}]}""",
+            response,
+        )
+    }
+
+    @Test
+    fun `every session has a name and its viewers`() = api { client ->
+        client.logIn()
+        val both = setOf(ChildId.CHI, ChildId.EM)
+        val cases = listOf(
+            Session.Choosing to ("CHOOSING" to "[]"),
+            Session.WaitingApproval(both) to ("WAITING_APPROVAL" to """["CHI","EM"]"""),
+            Session.Watching(setOf(ChildId.EM)) to ("WATCHING" to """["EM"]"""),
+            Session.TimeUp(setOf(ChildId.EM), setOf(ChildId.CHI)) to ("TIME_UP" to """["CHI","EM"]"""),
+            Session.Locked to ("LOCKED" to "[]"),
+            Session.ParentMode() to ("PARENT_MODE" to "[]"),
+        )
+        for ((session, expected) in cases) {
+            controller.state.value = controller.state.value.copy(session = session)
+            val body = client.get("/api/state").bodyAsText()
+            assertTrue(body, body.startsWith("""{"session":"${expected.first}","viewers":${expected.second},"""))
+        }
+    }
+
+    @Test
+    fun `each command type reaches the controller`() = api { client ->
+        client.logIn()
+        val cases = listOf(
+            """{"type":"APPROVE"}""" to Command.Approve,
+            """{"type":"DENY"}""" to Command.Deny,
+            """{"type":"LOCK_NOW"}""" to Command.LockNow,
+            """{"type":"UNLOCK"}""" to Command.Unlock,
+            """{"type":"ENTER_PARENT_MODE"}""" to Command.EnterParentMode,
+            """{"type":"EXIT_PARENT_MODE"}""" to Command.ExitParentMode,
+            """{"type":"ADJUST_TIME","child":"CHI","deltaMin":15}""" to Command.AdjustTime(ChildId.CHI, 15),
+            """{"type":"ADJUST_TIME","child":"EM","deltaMin":-240}""" to Command.AdjustTime(ChildId.EM, -240),
+            """{"type":"ADJUST_TIME","child":"EM","deltaMin":240}""" to Command.AdjustTime(ChildId.EM, 240),
+            """{"type":"TRANSFER_USED","from":"CHI","to":"EM","minutes":15}""" to
+                Command.TransferUsed(ChildId.CHI, ChildId.EM, 15),
+            """{"type":"SET_LIMIT","child":"EM","weekdayMin":0,"weekendMin":1440}""" to
+                Command.SetLimit(ChildId.EM, DailyLimit(0, 1440)),
+            """{"type":"SET_APPROVAL_REQUIRED","on":true}""" to Command.SetApprovalRequired(true),
+            """{"type":"RESET_DAY"}""" to Command.ResetDay,
+        )
+        for ((body, _) in cases) {
+            val response = client.send("/api/command", body)
+            assertEquals(body, HttpStatusCode.OK, response.status)
+            assertTrue(response.bodyAsText().startsWith("""{"session":"WATCHING""""))
+        }
+        assertEquals(cases.map { it.second }, controller.commands)
+    }
+
+    @Test
+    fun `bad commands are refused`() = api { client ->
+        client.logIn()
+        val bad = listOf(
+            "", "nonsense", "[]", "{}",
+            """{"type":"FORMAT_TV"}""",
+            """{"type":"SELECT"}""",
+            """{"type":"SCREEN_OFF"}""",
+            """{"type":"ADJUST_TIME","child":"CHI"}""",
+            """{"type":"ADJUST_TIME","deltaMin":15}""",
+            """{"type":"ADJUST_TIME","child":"BO","deltaMin":15}""",
+            """{"type":"ADJUST_TIME","child":"CHI","deltaMin":241}""",
+            """{"type":"ADJUST_TIME","child":"CHI","deltaMin":-241}""",
+            """{"type":"SET_LIMIT","child":"CHI","weekdayMin":-1,"weekendMin":90}""",
+            """{"type":"SET_LIMIT","child":"CHI","weekdayMin":60,"weekendMin":1441}""",
+            """{"type":"SET_APPROVAL_REQUIRED"}""",
+            """{"type":"TRANSFER_USED","from":"CHI","minutes":15}""",
+        )
+        for (body in bad) assertEquals(body, HttpStatusCode.BadRequest, client.send("/api/command", body).status)
+        assertTrue(controller.commands.isEmpty())
+    }
+
+    @Test
+    fun `rejected command returns its reason`() = api { client ->
+        client.logIn()
+        controller.result = CommandResult.Rejected(RejectReason.RECEIVER_NOT_ENOUGH)
+        val response = client.send("/api/command", """{"type":"TRANSFER_USED","from":"CHI","to":"EM","minutes":15}""")
+        assertEquals(HttpStatusCode.Conflict, response.status)
+        assertJson("""{"reason":"RECEIVER_NOT_ENOUGH"}""", response)
+    }
+
+    @Test
+    fun `status and first setup`() {
+        pin.pinSet = false
+        api { client ->
+            assertJson("""{"pinSet":false}""", client.get("/api/status"))
+            assertEquals(
+                HttpStatusCode.Unauthorized,
+                client.send("/api/setup", """{"code":"000000","pin":"2468"}""").status,
+            )
+            val response = client.send("/api/setup", """{"code":"123456","pin":"2468"}""")
+            assertEquals(HttpStatusCode.NoContent, response.status)
+            assertJson("""{"pinSet":true}""", client.get("/api/status"))
+            assertEquals(HttpStatusCode.OK, client.get("/api/state").status)
+        }
+    }
+
+    @Test
+    fun `session cookie attributes`() = api { client ->
+        val cookie = client.send("/api/login", """{"pin":"2468"}""").headers[HttpHeaders.SetCookie].orEmpty()
+        val parts = cookie.split(";").map { it.trim() }
+        for (expected in listOf("kt_session=${FakePinAuth.TOKEN}", "Max-Age=31536000", "Path=/", "HttpOnly", "SameSite=Strict")) {
+            assertTrue("$expected missing in $cookie", expected in parts)
+        }
+        assertTrue(cookie, parts.none { it.equals("Secure", ignoreCase = true) })
+    }
+
+    @Test
+    fun `wrong pin and lockout`() = api { client ->
+        val wrong = client.send("/api/login", """{"pin":"0000"}""")
+        assertEquals(HttpStatusCode.Unauthorized, wrong.status)
+        assertEquals(null, wrong.headers[HttpHeaders.SetCookie])
+        assertEquals(HttpStatusCode.BadRequest, client.send("/api/login", "{}").status)
+        pin.lockedSec = 300
+        for ((path, body) in listOf("/api/login" to """{"pin":"2468"}""", "/api/setup" to """{"code":"123456","pin":"2468"}""")) {
+            val response = client.send(path, body)
+            assertEquals(HttpStatusCode.TooManyRequests, response.status)
+            assertJson("""{"retryAfterSec":300}""", response)
+        }
+    }
+
+    @Test
+    fun `posts from another origin are refused`() = api { client ->
+        client.logIn()
+        for (origin in listOf("http://evil.example", "http://localhost:9999", "null")) {
+            for (path in listOf("/api/command", "/api/login", "/api/setup")) {
+                val response = client.send(path, """{"type":"LOCK_NOW","pin":"2468"}""", origin)
+                assertEquals("$origin $path", HttpStatusCode.Forbidden, response.status)
+                assertEquals(null, response.headers[HttpHeaders.SetCookie])
+            }
+        }
+        assertTrue(controller.commands.isEmpty())
+        val same = client.post("/api/command") {
+            header(HttpHeaders.Host, "192.168.1.20:8080")
+            header(HttpHeaders.Origin, "http://192.168.1.20:8080")
+            header(HttpHeaders.Cookie, "kt_session=${FakePinAuth.TOKEN}")
+            setBody("""{"type":"LOCK_NOW"}""")
+        }
+        assertEquals(HttpStatusCode.OK, same.status)
+    }
+
+    @Test
+    fun `oversized body is refused`() = api { client ->
+        val response = client.send("/api/login", """{"pin":"${"1".repeat(10_000)}"}""")
+        assertEquals(HttpStatusCode.PayloadTooLarge, response.status)
+    }
+
+    @Test
+    fun `authenticator enrollment`() = api { client ->
+        client.logIn()
+        assertJson(
+            """{"uri":"${FakeCodeAuth().enrollmentUri()}","secret":"JBSWY3DPEHPK3PXP"}""",
+            client.get("/api/totp"),
+        )
+    }
+
+    @Test
+    fun `static files are public`() = api { client ->
+        assertEquals("ok", client.get("/static-probe.txt").bodyAsText().trim())
+        assertEquals(HttpStatusCode.NotFound, client.get("/nothing-here").status)
+    }
+
+    @Test
+    fun `real server starts, answers and stops`() {
+        val port = ServerSocket(0).use { it.localPort }
+        val server = ParentServer(controller, pin, FakeCodeAuth(), port)
+        fun status() = (URI("http://127.0.0.1:$port/api/status").toURL().openConnection(java.net.Proxy.NO_PROXY) as HttpURLConnection)
+        repeat(2) { // tắt rồi bật lại được trên cùng cổng
+            server.start()
+            try {
+                assertEquals("""{"pinSet":true}""", status().inputStream.reader().readText())
+            } finally {
+                server.stop()
+            }
+        }
+    }
+}

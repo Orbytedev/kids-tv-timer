@@ -10,6 +10,13 @@ private const val MAX_STARS = 8
 fun remainingSec(settings: Settings, budget: Budget, child: ChildId): Long =
     (quotaSec(settings, budget, child) - budget.used(child)).coerceAtLeast(0)
 
+/** The daily limit that applies on the day of [budget], in minutes. */
+fun limitTodayMin(settings: Settings, budget: Budget, child: ChildId): Int {
+    val limit = settings.limits.getValue(child)
+    val weekend = LocalDate.parse(budget.day).dayOfWeek in setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
+    return if (weekend) limit.weekendMin else limit.weekdayMin
+}
+
 /** Records watching time, never more than what each viewer has left. */
 fun charge(settings: Settings, budget: Budget, viewers: Set<ChildId>, elapsedSec: Long): Budget {
     val used = viewers.associateWith { child ->
@@ -71,11 +78,8 @@ private fun starsCovering(seconds: Long): Int =
 
 private fun Budget.used(child: ChildId): Long = usedSec[child] ?: 0
 
-private fun limitSec(settings: Settings, budget: Budget, child: ChildId): Long {
-    val limit = settings.limits.getValue(child)
-    val weekend = LocalDate.parse(budget.day).dayOfWeek in setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
-    return (if (weekend) limit.weekendMin else limit.weekdayMin) * 60L
-}
+private fun limitSec(settings: Settings, budget: Budget, child: ChildId): Long =
+    limitTodayMin(settings, budget, child) * 60L
 
 private fun quotaSec(settings: Settings, budget: Budget, child: ChildId): Long =
     limitSec(settings, budget, child) + (budget.bonusSec[child] ?: 0)
