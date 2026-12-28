@@ -29,14 +29,33 @@ fun reduce(state: TimerState, command: Command, today: LocalDate): Reduction {
 
         Command.ChangeViewer -> current.moveTo(Session.Choosing.takeIf { session != Session.Locked })
 
-        Command.LockNow -> current.moveTo(Session.Locked)
-        Command.Unlock -> current.moveTo(Session.Choosing.takeIf { session == Session.Locked })
+        Command.LockNow -> current.moveTo(Session.Locked)?.copy(
+            lockedViewers = when (session) {
+                is Session.Watching -> session.viewers
+                Session.Locked -> current.lockedViewers
+                else -> emptySet()
+            },
+        )
+
+        // Straight back to whoever was watching. The parent unlocking is approval enough.
+        Command.Unlock -> current.moveTo(
+            if (session != Session.Locked) {
+                null
+            } else if (current.lockedViewers.isEmpty()) {
+                Session.Choosing
+            } else {
+                current.watchOrTimeUp(current.lockedViewers)
+            },
+        )
+
         Command.EnterParentMode -> current.moveTo(Session.ParentMode())
         Command.ExitParentMode -> current.moveTo(Session.Choosing.takeIf { session is Session.ParentMode })
         Command.ParentActivity -> current.moveTo(Session.ParentMode().takeIf { session is Session.ParentMode })
 
         Command.ScreenOff, Command.ScreenOn ->
             current.moveTo(if (session == Session.Locked) Session.Locked else Session.Choosing)
+                // Someone else may be in front of the TV by the time it is back on.
+                ?.copy(lockedViewers = emptySet())
 
         is Command.AdjustTime ->
             current.copy(budget = adjust(current.settings, current.budget, command.child, command.deltaMin))

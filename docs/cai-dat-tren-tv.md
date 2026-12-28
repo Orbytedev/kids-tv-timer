@@ -34,3 +34,7 @@ Cài đặt, Google Play và màn hình gỡ app chỉ mở được ở chế �
 - Tắt app, giữ nguyên dữ liệu: `adb shell settings delete secure enabled_accessibility_services` (TV còn dùng dịch vụ khác thì ghi lại danh sách không có app này). Đặt `accessibility_enabled 0` không đủ trên Android 9.
 - Gỡ app: `adb uninstall com.orbytedev.tvtimer`
 - Quên PIN: `adb shell pm clear com.orbytedev.tvtimer`. Mất cả cài đặt; chạy lại hai lệnh bật dịch vụ ở trên rồi thiết lập lại từ đầu.
+
+## Cập nhật app trên TV
+
+Google Play bị chặn ("Phần này của bố mẹ") khi không ở chế độ bố mẹ. Trên điện thoại bấm "Chế độ bố mẹ", cập nhật app trên TV, rồi bấm "Thoát bố mẹ". Thời gian trong chế độ bố mẹ không tính vào giờ của bé.

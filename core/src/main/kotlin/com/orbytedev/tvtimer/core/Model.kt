@@ -43,6 +43,8 @@ data class TimerState(
     val session: Session,
     val notice: Notice? = null,
     val clockBehind: Boolean = false,
+    /** Who was watching when the TV was locked, for unlocking to resume. Not saved. */
+    val lockedViewers: Set<ChildId> = emptySet(),
 )
 
 fun defaultSettings(): Settings = Settings(
