@@ -62,7 +62,7 @@ class AppWalkthroughTest {
         assertTrue(request("GET", "/").second.contains("<html", ignoreCase = true))
         await("the TV's address") { graph.lan.url.value != null }
 
-        // Đưa về màn hình chọn, Chị còn 30 phút.
+        // Đưa về màn hình chọn, Coca còn 30 phút.
         command("ENTER_PARENT_MODE")
         command("EXIT_PARENT_MODE")
         command("SET_APPROVAL_REQUIRED", "on" to false)
@@ -83,9 +83,8 @@ class AppWalkthroughTest {
         covered()
         assertTrue(session is Session.TimeUp)
 
+        // Cộng giờ từ điện thoại thì màn hình hết giờ tự về màn hình chọn.
         adjustChi(15)
-        look()
-        press(KeyEvent.KEYCODE_DPAD_CENTER) // "Đổi người xem"
         await("the pick screen") { session == Session.Choosing }
         covered()
         pickChi()
@@ -117,10 +116,8 @@ class AppWalkthroughTest {
     }
 
     private fun pickChi() {
-        press(KeyEvent.KEYCODE_DPAD_CENTER) // thẻ Chị đang được focus
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
-        press(KeyEvent.KEYCODE_DPAD_CENTER)
-        await("Chị to be watching") { session == Session.Watching(setOf(ChildId.CHI)) }
+        press(KeyEvent.KEYCODE_DPAD_CENTER) // thẻ Coca đang được focus
+        await("Coca to be watching") { session == Session.Watching(setOf(ChildId.CHI)) }
         look()
     }
 

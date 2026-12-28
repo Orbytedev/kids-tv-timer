@@ -83,7 +83,7 @@ class StatusScreensTest {
     fun waitingForOneChildNamesThatChild() {
         waiting(ChildId.CHI)
         text("Chờ bố mẹ một chút nhé!").assertIsDisplayed()
-        text("Chị đã sẵn sàng cất cánh.").assertIsDisplayed()
+        text("Coca đã sẵn sàng cất cánh.").assertIsDisplayed()
         screen().assertColor(10, 10, 0x17163A)
         shot("status-03-waiting")
     }
@@ -91,7 +91,7 @@ class StatusScreensTest {
     @Test
     fun waitingForTheYoungerChildNamesEm() {
         waiting(ChildId.EM)
-        text("Em đã sẵn sàng cất cánh.").assertIsDisplayed()
+        text("Sóc đã sẵn sàng cất cánh.").assertIsDisplayed()
     }
 
     @Test
@@ -167,8 +167,8 @@ class StatusScreensTest {
     @Test
     fun emRunsOutWhileChiStillHasTime() {
         timeUp(expired = setOf(ChildId.EM), canContinue = setOf(ChildId.CHI))
-        text("Em hết giờ rồi").assertIsDisplayed()
-        text("Chị vẫn còn giờ. Chọn lại để xem tiếp nhé.").assertIsDisplayed()
+        text("Sóc hết giờ rồi").assertIsDisplayed()
+        text("Coca vẫn còn giờ. Chọn lại để xem tiếp nhé.").assertIsDisplayed()
         screen().assertColor(640, 150, 0x5CC98B)
         shot("status-08-em-first")
         text("Chọn lại").assertIsFocused().performClick()
@@ -178,8 +178,8 @@ class StatusScreensTest {
     @Test
     fun chiRunsOutWhileEmStillHasTime() {
         timeUp(expired = setOf(ChildId.CHI), canContinue = setOf(ChildId.EM))
-        text("Chị hết giờ rồi").assertIsDisplayed()
-        text("Em vẫn còn giờ. Chọn lại để xem tiếp nhé.").assertIsDisplayed()
+        text("Coca hết giờ rồi").assertIsDisplayed()
+        text("Sóc vẫn còn giờ. Chọn lại để xem tiếp nhé.").assertIsDisplayed()
         screen().assertColor(640, 150, 0xFFF8EC)
         shot("status-chi-first")
     }

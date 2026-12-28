@@ -34,10 +34,9 @@ Giới hạn giờ xem TV (Sony) cho hai bé, mỗi bé một quỹ giờ, bố 
 ## 4. Hành vi
 
 ### Mở TV
-TV hiện "Ai đang xem?": Bé 1, Bé 2 (chọn được cả hai), Bố mẹ. Màn hình này che hết cho tới khi chọn xong.
+TV hiện "Ai đang xem?": Coca, Sóc, Bố mẹ. Chỉ chọn một bé, bấm một lần là vào và tính giờ cho bé đó (issue #43). Màn hình này che hết cho tới khi chọn xong.
 
 ### Tính giờ
-- Xem chung thì mỗi bé đều bị trừ.
 - Tính mọi thứ trên màn hình: app, truyền hình, HDMI. **(đề xuất)**
 - TV tắt hoặc ngủ thì không tính. TV bật lại thì hỏi lại "Ai đang xem?".
 - Đổi người giữa chừng bằng một phím tắt hoặc biểu tượng app. **(đề xuất)**
@@ -46,7 +45,7 @@ TV hiện "Ai đang xem?": Bé 1, Bé 2 (chọn được cả hai), Bố mẹ. M
 
 ### Hết giờ
 - Báo trước khi còn 5 phút và 1 phút. **(đề xuất)**
-- Hết giờ thì màn hình khoá. Xem chung mà một bé hết trước thì khoá, chọn lại để bé còn giờ xem tiếp. **(đề xuất)**
+- Hết giờ thì màn hình khoá. Bé kia còn giờ thì TV báo, chọn lại để bé còn giờ xem tiếp. **(đề xuất)**
 
 ### Bố mẹ
 - Trang web trên điện thoại: xem ai đang được tính và còn bao nhiêu, thêm hoặc bớt giờ, khoá ngay, chuyển thời gian đã tính sang bé khác, đổi mức hằng ngày.
@@ -87,7 +86,7 @@ Thư viện giao diện và web server, cách lưu dữ liệu, giao diện chi 
 
 ## 8. Giao diện (mockup đã dựng)
 
-Người dùng trên TV: **Chị** (bé gái, 6 tuổi, thỏ) và **Em** (bé trai, 2 tuổi, khủng long). Chủ đề phi hành gia vũ trụ.
+Người dùng trên TV: **Coca** (chị, bé gái, 6 tuổi, thỏ) và **Sóc** (em, bé trai, 2 tuổi, khủng long). Chủ đề phi hành gia vũ trụ. Phần còn lại của tài liệu và các ảnh khác `01` còn ghi "Chị" là Coca, "Em" là Sóc.
 
 Bản tương tác (riêng tư, có thể cần đăng nhập): https://claude.ai/artifact/7Gwr7PkB2bnZuWNA2xb62U
 
@@ -95,10 +94,9 @@ Bản tương tác (riêng tư, có thể cần đăng nhập): https://claude.a
 
 ### 8.1 Trên TV (khung 1280×720)
 
-**Ai đang xem?** Chọn Chị, Em hoặc cả hai. Chọn "Bố mẹ" thì bỏ chọn các bé. Mục đang chọn có viền vàng và dấu ✓.
+**Ai đang xem?** Bấm thẻ Coca hoặc Sóc là vào luôn. Bấm "Bố mẹ" là sang màn hình nhập mã. Không có nút xác nhận.
 
 ![Ai đang xem](ui/01-tv-ai-dang-xem.png)
-![Cả hai cùng xem](ui/02-tv-ca-hai-cung-xem.png)
 
 **Chờ duyệt** (khi bật "Cần bố mẹ duyệt") và **nhập mã một lần**
 
@@ -110,7 +108,7 @@ Bản tương tác (riêng tư, có thể cần đăng nhập): https://claude.a
 ![Còn 5 phút](ui/05-tv-con-5-phut.png)
 ![Còn 1 phút](ui/06-tv-con-1-phut.png)
 
-**Hết giờ** (khoá màn hình) và **xem chung mà Em hết trước**
+**Hết giờ** (khoá màn hình) và **một bé hết giờ trong khi bé kia còn giờ**
 
 ![Hết giờ](ui/07-tv-het-gio.png)
 ![Em hết trước](ui/08-tv-em-het-truoc.png)
@@ -123,14 +121,14 @@ Bản tương tác (riêng tư, có thể cần đăng nhập): https://claude.a
 ### 8.3 Quy ước giao diện
 
 - Phông: Baloo 2 (đóng gói kèm app).
-- Màu: nền TV `#17163A`, nền hết giờ `#0F0E2B`, thẻ `#2A2866`, thẻ đang chọn `#4A3F8F`, chữ `#FFF8EC`, vàng (chọn, nút chính) `#FFD23F`.
-- Điều khiển bằng remote: mục đang focus phải có viền vàng rõ, khác được với mục đã chọn (mockup chưa vẽ riêng hai trạng thái này).
+- Màu: nền TV `#17163A`, nền hết giờ `#0F0E2B`, thẻ `#2A2866`, chữ `#FFF8EC`, vàng (focus, nút chính) `#FFD23F`.
+- Điều khiển bằng remote: mục đang focus phải có viền vàng rõ.
 - Giờ còn lại: 1 sao = 15 phút, kèm chữ.
 - Giờ mẫu (ngày thường / cuối tuần): Chị 60 / 90 phút, Em 30 / 45 phút.
 
 ### 8.4 Giới hạn đã biết và câu hỏi còn mở (chưa quyết, người lập kế hoạch hãy hỏi lại)
 
 1. Bé có thể chọn hồ sơ của bé kia để xem tiếp. Cân nhắc mật khẩu hình hoặc bắt bố mẹ duyệt.
-2. Em 2 tuổi khó tự chọn; bố mẹ hoặc Chị chọn giúp. Nếu chỉ chọn Chị mà Em ngồi xem cùng thì giờ của Em không bị tính.
+2. Em 2 tuổi khó tự chọn; bố mẹ hoặc Chị chọn giúp. Chỉ chọn được một bé, nên bé kia ngồi xem cùng thì không bị tính giờ.
 3. Sao khi còn lẻ phút, hoặc khi được cộng vượt mức ngày, thì hiển thị thế nào?
 4. Chưa vẽ: thao tác đổi người giữa chừng, mã nhập sai hoặc đã dùng, bị từ chối duyệt, PIN sai.

@@ -3,6 +3,7 @@ package com.orbytedev.tvtimer.app.overlay
 import android.accessibilityservice.AccessibilityService
 import android.media.AudioManager
 import android.os.Looper
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -159,6 +160,63 @@ class OverlayHostRobolectricTest {
         listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
 
         assertEquals(1, homeCount)
+    }
+
+    private val sent = mutableListOf<Pair<Int, Int>>()
+    private var playing = false
+
+    private fun hostOver(app: String) = OverlayHost(
+        service,
+        frontApp = { app },
+        sendMediaKey = { sent += it.action to it.keyCode },
+        isMusicActive = { playing },
+    )
+
+    private fun waitForTheSoundToStop() = shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2))
+
+    @Test
+    fun coveringYouTubePausesItAndStaysInTheApp() {
+        hostOver("com.google.android.youtube.tv").showBlocking { }
+        waitForTheSoundToStop()
+
+        assertEquals(
+            listOf(
+                KeyEvent.ACTION_DOWN to KeyEvent.KEYCODE_MEDIA_PAUSE,
+                KeyEvent.ACTION_UP to KeyEvent.KEYCODE_MEDIA_PAUSE,
+            ),
+            sent,
+        )
+        assertEquals(0, homeCount)
+        assertEquals(AudioManager.AUDIOFOCUS_GAIN, audio.lastAudioFocusRequest.durationHint)
+    }
+
+    @Test
+    fun soundThatKeepsPlayingAfterPauseSendsTheAppHome() {
+        playing = true
+        hostOver("com.google.android.youtube.tv").showBlocking { }
+        waitForTheSoundToStop()
+
+        assertEquals(1, homeCount)
+    }
+
+    @Test
+    fun uncoveringBeforeTheSoundIsCheckedDoesNotGoHome() {
+        playing = true
+        val youtube = hostOver("com.google.android.youtube.tv")
+        youtube.showBlocking { }
+        youtube.hideBlocking()
+        waitForTheSoundToStop()
+
+        assertEquals(0, homeCount)
+    }
+
+    @Test
+    fun liveTvIsLeftForHomeWithoutPausing() {
+        hostOver("com.sony.dtv.tvx").showBlocking { }
+        waitForTheSoundToStop()
+
+        assertEquals(1, homeCount)
+        assertTrue(sent.isEmpty())
     }
 
     @Test

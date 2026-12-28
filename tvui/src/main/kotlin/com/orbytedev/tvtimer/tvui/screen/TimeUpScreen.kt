@@ -33,7 +33,7 @@ import com.orbytedev.tvtimer.tvui.theme.TvTheme
 fun TimeUpScreen(screen: TvScreen.TimeUp, onAction: (TvAction) -> Unit) {
     val pickAgain = remember { FocusRequester() }
     val someoneCanContinue = screen.canContinue.isNotEmpty()
-    // Khủng long là của Em; chỉ hiện khi một mình Em hết giờ.
+    // Khủng long là của Sóc; chỉ hiện khi một mình Sóc hết giờ.
     val art = if (screen.expired == setOf(ChildId.EM)) R.drawable.ic_dino_sleep else R.drawable.ic_rabbit_sleep
     SleepLayout(art) {
         if (someoneCanContinue) {

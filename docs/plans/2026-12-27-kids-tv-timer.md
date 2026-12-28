@@ -261,7 +261,7 @@ fun restore(saved: PersistedState?, today: LocalDate): TimerState             //
 | Select(v) | Choosing, v khác rỗng | có bé hết giờ: TimeUp; cần duyệt: WaitingApproval(v); còn lại: Watching(v) |
 | Approve / Deny | WaitingApproval | Watching / Choosing kèm `Notice.DENIED` |
 | ChangeViewer | mọi lúc trừ Locked | Choosing |
-| LockNow / Unlock | mọi lúc / Locked | Locked / Choosing |
+| LockNow / Unlock | mọi lúc / Locked | Locked / người đang xem lúc khoá (Choosing nếu lúc đó không ai xem, hoặc TV đã tắt) |
 | EnterParentMode / ExitParentMode | mọi lúc / ParentMode | ParentMode(0) / Choosing |
 | ParentActivity | ParentMode | idleSec về 0 |
 | ScreenOff, ScreenOn | mọi lúc | Choosing; riêng Locked giữ nguyên |
@@ -392,6 +392,8 @@ fun restore(saved: PersistedState?, today: LocalDate): TimerState             //
 **Xong khi:** ảnh chụp trong test khớp màu và hình của mockup; bốn trạng thái phân biệt được bằng mắt.
 
 ### Task 10: Màn hình "Ai đang xem nào?"
+
+> Đã đổi theo issue #43: chỉ chọn một bé, bấm thẻ là vào luôn, không còn nút xác nhận, dấu ✓ và "cả hai cùng xem". Tên hiển thị là Coca (Chị) và Sóc (Em). Các bước bên dưới là bản gốc.
 
 **Đợt:** M1 · **Phụ thuộc:** Task 9 · **Nhãn:** tvui
 

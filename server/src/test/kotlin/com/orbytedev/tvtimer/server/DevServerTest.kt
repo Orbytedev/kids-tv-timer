@@ -53,8 +53,8 @@ class DevServerTest {
         login()
         assertEquals(
             """{"session":"WAITING_APPROVAL","viewers":["CHI"],"approvalRequired":true,"clockBehind":false,"kids":[""" +
-                """{"id":"CHI","name":"Chị","remainingSec":2700,"limitTodayMin":60,"weekdayMin":60,"weekendMin":90},""" +
-                """{"id":"EM","name":"Em","remainingSec":900,"limitTodayMin":30,"weekdayMin":30,"weekendMin":45}]}""",
+                """{"id":"CHI","name":"Coca","remainingSec":2700,"limitTodayMin":60,"weekdayMin":60,"weekendMin":90},""" +
+                """{"id":"EM","name":"Sóc","remainingSec":900,"limitTodayMin":30,"weekdayMin":30,"weekendMin":45}]}""",
             request("/api/state").body(),
         )
     }

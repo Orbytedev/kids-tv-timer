@@ -39,8 +39,8 @@ class DevServer(
     private var viewers = listOf("CHI")
     private var approvalRequired = true
     private val kids = listOf(
-        Kid("CHI", "Chị", weekdayMin = 60, weekendMinStart = 90, usedSec = STEP_SEC),
-        Kid("EM", "Em", weekdayMin = 30, weekendMinStart = 45, usedSec = STEP_SEC),
+        Kid("CHI", "Coca", weekdayMin = 60, weekendMinStart = 90, usedSec = STEP_SEC),
+        Kid("EM", "Sóc", weekdayMin = 30, weekendMinStart = 45, usedSec = STEP_SEC),
     )
     private val http = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0)
 

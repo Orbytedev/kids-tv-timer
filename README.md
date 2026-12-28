@@ -16,6 +16,8 @@ Dán vào [Settings > Secrets > Actions](https://github.com/Orbytedev/kids-tv-ti
 
 ## Cài lên TV
 
+Hướng dẫn đầy đủ (bật gỡ lỗi, IP cố định, PIN, gỡ khi bị kẹt): [docs/cai-dat-tren-tv.md](docs/cai-dat-tren-tv.md).
+
 Tải `app-debug.apk` từ lần chạy CI, bật gỡ lỗi ADB trên TV, rồi:
 
 ```sh

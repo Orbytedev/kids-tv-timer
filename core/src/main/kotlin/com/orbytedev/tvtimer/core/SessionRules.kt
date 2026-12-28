@@ -29,34 +29,54 @@ fun reduce(state: TimerState, command: Command, today: LocalDate): Reduction {
 
         Command.ChangeViewer -> current.moveTo(Session.Choosing.takeIf { session != Session.Locked })
 
-        Command.LockNow -> current.moveTo(Session.Locked)
-        Command.Unlock -> current.moveTo(Session.Choosing.takeIf { session == Session.Locked })
+        Command.LockNow -> current.moveTo(Session.Locked)?.copy(
+            lockedViewers = when (session) {
+                is Session.Watching -> session.viewers
+                Session.Locked -> current.lockedViewers
+                else -> emptySet()
+            },
+        )
+
+        // Straight back to whoever was watching. The parent unlocking is approval enough.
+        Command.Unlock -> current.moveTo(
+            if (session != Session.Locked) {
+                null
+            } else if (current.lockedViewers.isEmpty()) {
+                Session.Choosing
+            } else {
+                current.watchOrTimeUp(current.lockedViewers)
+            },
+        )
+
         Command.EnterParentMode -> current.moveTo(Session.ParentMode())
         Command.ExitParentMode -> current.moveTo(Session.Choosing.takeIf { session is Session.ParentMode })
         Command.ParentActivity -> current.moveTo(Session.ParentMode().takeIf { session is Session.ParentMode })
 
         Command.ScreenOff, Command.ScreenOn ->
             current.moveTo(if (session == Session.Locked) Session.Locked else Session.Choosing)
+                // Someone else may be in front of the TV by the time it is back on.
+                ?.copy(lockedViewers = emptySet())
 
         is Command.AdjustTime ->
             current.copy(budget = adjust(current.settings, current.budget, command.child, command.deltaMin))
+                .refreshTimeUp()
 
         is Command.TransferUsed -> {
             val (budget, result) =
                 transferUsed(current.settings, current.budget, command.from, command.to, command.minutes)
             if (result is CommandResult.Rejected) return Reduction(state, result)
-            current.copy(budget = budget)
+            current.copy(budget = budget).refreshTimeUp()
         }
 
         is Command.SetLimit -> current.copy(
             settings = current.settings.copy(limits = current.settings.limits + (command.child to command.limit)),
-        )
+        ).refreshTimeUp()
 
         is Command.SetApprovalRequired -> current.copy(settings = current.settings.copy(approvalRequired = command.on))
 
         Command.ResetDay ->
             if (current.clockBehind && today.year >= EARLIEST_SYNCED_YEAR) {
-                current.copy(budget = freshBudget(today), clockBehind = false)
+                current.copy(budget = freshBudget(today), clockBehind = false).refreshTimeUp()
             } else {
                 null
             }
@@ -110,7 +130,7 @@ private fun TimerState.watchOrTimeUp(viewers: Set<ChildId>): Session {
     return if (expired.isEmpty()) {
         Session.Watching(viewers)
     } else {
-        Session.TimeUp(expired, canContinue = viewers - expired)
+        timeUp(expired)
     }
 }
 
@@ -129,13 +149,26 @@ private fun marksPassed(beforeSec: Long, afterSec: Long): List<Int> =
 private fun TimerState.expiredAmong(viewers: Set<ChildId>): Set<ChildId> =
     viewers.filterTo(mutableSetOf()) { remainingSec(settings, budget, it) == 0L }
 
+/** Any child with time left can carry on by being picked again, whether or not they were watching. */
+private fun TimerState.timeUp(expired: Set<ChildId>): Session =
+    Session.TimeUp(expired, canContinue = ChildId.entries.toSet() - expiredAmong(ChildId.entries.toSet()))
+
+/**
+ * For commands that change the time left, which can arrive from the phone while the time-up screen is showing.
+ * Back to the choice once nobody on that screen is out of time any more.
+ */
+private fun TimerState.refreshTimeUp(): TimerState {
+    val shown = session as? Session.TimeUp ?: return this
+    val expired = expiredAmong(shown.expired)
+    return copy(session = if (expired.isEmpty()) Session.Choosing else timeUp(expired))
+}
+
 private fun TimerState.watch(viewers: Set<ChildId>, elapsedSec: Long): TickResult {
     val before = leastRemainingSec(viewers)
     val charged = copy(budget = charge(settings, budget, viewers, elapsedSec))
     val expired = charged.expiredAmong(viewers)
     if (expired.isNotEmpty()) {
-        val timeUp = Session.TimeUp(expired, canContinue = viewers - expired)
-        return TickResult(charged.copy(session = timeUp), emptyList())
+        return TickResult(charged.copy(session = charged.timeUp(expired)), emptyList())
     }
     return TickResult(charged, marksPassed(before, charged.leastRemainingSec(viewers)))
 }

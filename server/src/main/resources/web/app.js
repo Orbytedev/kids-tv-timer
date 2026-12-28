@@ -5,7 +5,7 @@ const TIMEOUT_MS = 5000;
 const STEP_MIN = 15;
 const MAX_LIMIT_MIN = 1440;
 
-const KIDS = { CHI: { name: 'Chị', label: 'Chị (6 tuổi)' }, EM: { name: 'Em', label: 'Em (2 tuổi)' } };
+const KIDS = { CHI: { name: 'Coca', label: 'Coca (6 tuổi)' }, EM: { name: 'Sóc', label: 'Sóc (2 tuổi)' } };
 const REJECTIONS = {
   RECEIVER_NOT_ENOUGH: 'Bé nhận không đủ 15 phút',
   NOT_ENOUGH_USED: 'Bé này chưa xem đủ 15 phút',

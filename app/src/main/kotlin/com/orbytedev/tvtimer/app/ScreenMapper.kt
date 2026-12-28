@@ -48,8 +48,8 @@ private fun kidCards(state: TimerState, today: LocalDate): List<KidCard> {
         val remaining = remainingSec(state.settings, budget, child)
         val (lit, total) = starsFor(remaining, limitTodayMin(state.settings, budget, child))
         val name = when (child) {
-            ChildId.CHI -> "Chị"
-            ChildId.EM -> "Em"
+            ChildId.CHI -> "Coca"
+            ChildId.EM -> "Sóc"
         }
         KidCard(child, name, minutesLeft = ((remaining + 59) / 60).toInt(), litStars = lit, totalStars = total)
     }
