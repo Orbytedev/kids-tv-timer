@@ -6,7 +6,7 @@ mode=$1
 if [ "$mode" = load ]; then
   for c in 1 2 3; do adb shell 'while :; do :; done' & done
 fi
-for i in $(seq 1 100); do
+for i in $(seq 1 ${RUNS:-100}); do
   if [ "$mode" = reinstall ]; then
     adb uninstall com.orbytedev.tvtimer.test >/dev/null
     adb uninstall com.orbytedev.tvtimer >/dev/null

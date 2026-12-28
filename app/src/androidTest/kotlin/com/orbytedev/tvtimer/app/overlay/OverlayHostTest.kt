@@ -2,6 +2,8 @@ package com.orbytedev.tvtimer.app.overlay
 
 import android.app.UiAutomation
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyCharacterMap
@@ -105,6 +107,17 @@ class OverlayHostTest {
     }
 
     @Test
+    fun aSlowAppStillGetsKeysRightAfterCovering() {
+        cover()
+        // Busy past Android's app switch deadline, so the second key has to wait in the system.
+        Handler(Looper.getMainLooper()).post { SystemClock.sleep(1000) }
+        val downTime = SystemClock.uptimeMillis()
+        inject(downTime, KeyEvent.ACTION_DOWN, repeat = 0, sync = false)
+
+        inject(downTime, KeyEvent.ACTION_UP, repeat = 0)
+    }
+
+    @Test
     fun showingTwiceMakesOneWindow() {
         cover()
         val shown = AtomicBoolean(false)
@@ -134,20 +147,12 @@ class OverlayHostTest {
         instrumentation.waitForIdleSync()
     }
 
-    private fun inject(downTime: Long, action: Int, repeat: Int, code: Int = KeyEvent.KEYCODE_DPAD_CENTER) {
+    private fun inject(downTime: Long, action: Int, repeat: Int, code: Int = KeyEvent.KEYCODE_DPAD_CENTER, sync: Boolean = true) {
         val event = KeyEvent(
             downTime, SystemClock.uptimeMillis(), action, code, repeat, 0,
             KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD,
         )
-        val started = SystemClock.uptimeMillis()
-        val injected = automation.injectInputEvent(event, true)
-        if (!injected) {
-            val window = shell("dumpsys window windows").lines().filter { "mCurrentFocus" in it || "mFocusedApp" in it }
-            val input = shell("dumpsys input").substringAfter("Input Dispatcher State").take(5000)
-            android.util.Log.e("FLAKE", "inject failed after ${SystemClock.uptimeMillis() - started}ms $event\n$window")
-            input.lines().forEach { android.util.Log.e("FLAKE", it) }
-        }
-        assertTrue(injected)
+        assertTrue(automation.injectInputEvent(event, sync))
     }
 
     private fun shell(command: String) = EmulatorDevice.shell(command)
