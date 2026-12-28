@@ -23,6 +23,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.atomic.AtomicBoolean
 
+/**
+ * For 500ms after a Home press, Android drops a key that is still waiting to be delivered when that
+ * time runs out, and injecting it returns false. So wait that long, with room to spare, after Home.
+ */
+private const val APP_SWITCH_MS = 1000L
+
 @RunWith(AndroidJUnit4::class)
 class OverlayHostTest {
     companion object {
@@ -45,7 +51,7 @@ class OverlayHostTest {
         EmulatorDevice.enableService()
         overlay = TimerAccessibilityService.instance!!.overlay
         EmulatorDevice.uncoverTheApp()
-        SystemClock.sleep(500)
+        waitOutTheAppSwitch() // tearDown of the test before pressed Home
         await("the app to uncover the screen") { onMain { !overlay.isBlocking } }
     }
 
@@ -131,7 +137,10 @@ class OverlayHostTest {
     private fun cover() {
         onMain { overlay.showBlocking { } }
         await("the overlay to have focus") { onMain { overlay.blockingHasFocus } }
+        waitOutTheAppSwitch() // covering presses Home
     }
+
+    private fun waitOutTheAppSwitch() = SystemClock.sleep(APP_SWITCH_MS)
 
     private fun startRecorder() {
         // From the shell, because the system delays other app switches for 5s after Home.
