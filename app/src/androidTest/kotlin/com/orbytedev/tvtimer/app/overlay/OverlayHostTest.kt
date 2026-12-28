@@ -27,7 +27,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * For 500ms after a Home press, Android drops a key that is still waiting to be delivered when that
  * time runs out, and injecting it returns false. So wait that long, with room to spare, after Home.
  */
-private const val APP_SWITCH_MS = 0L
+private const val APP_SWITCH_MS = 1000L
 
 @RunWith(AndroidJUnit4::class)
 class OverlayHostTest {
