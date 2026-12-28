@@ -13,13 +13,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -40,7 +36,6 @@ import com.orbytedev.tvtimer.tvui.R
 import com.orbytedev.tvtimer.tvui.TvAction
 import com.orbytedev.tvtimer.tvui.TvScreen
 import com.orbytedev.tvtimer.tvui.component.PickCard
-import com.orbytedev.tvtimer.tvui.component.PillButton
 import com.orbytedev.tvtimer.tvui.component.QrCode
 import com.orbytedev.tvtimer.tvui.component.SpaceBackground
 import com.orbytedev.tvtimer.tvui.component.StarRow
@@ -51,13 +46,11 @@ import com.orbytedev.tvtimer.tvui.theme.TvTheme
 private val CardHeight = 420.dp
 
 /**
- * "Ai đang xem nào?": chọn một bé, cả hai, hoặc "Bố mẹ". Chỉ việc đang chọn ai là nằm trong
- * màn hình; bấm nút mới báo ra ngoài qua [onAction]. Dùng trong [TvTheme].
+ * "Ai đang xem nào?": bấm thẻ một bé là bé đó xem luôn, bấm "Bố mẹ" là sang nhập mã.
+ * Việc đã chọn báo ra ngoài qua [onAction]. Dùng trong [TvTheme].
  */
 @Composable
 fun PickScreen(screen: TvScreen.Pick, onAction: (TvAction) -> Unit) {
-    var viewers by remember { mutableStateOf(emptySet<ChildId>()) }
-    var parent by remember { mutableStateOf(false) }
     val firstCard = remember { FocusRequester() }
     val inputMode = LocalInputModeManager.current
     LaunchedEffect(Unit) {
@@ -75,7 +68,7 @@ fun PickScreen(screen: TvScreen.Pick, onAction: (TvAction) -> Unit) {
         // Có dòng báo thì dồn lên trên, và chừa chỗ cho viền focus của thẻ dưới dòng đó.
         val hasNotice = screen.notice != null
         Column(
-            Modifier.fillMaxWidth().padding(top = if (hasNotice) 20.dp else 36.dp),
+            Modifier.fillMaxWidth().padding(top = if (hasNotice) 30.dp else 72.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             TvText("Ai đang xem nào?", 60)
@@ -83,44 +76,23 @@ fun PickScreen(screen: TvScreen.Pick, onAction: (TvAction) -> Unit) {
                 TvText(it, 26, Modifier.padding(top = 8.dp), FontWeight.Bold, TvColors.Yellow)
             }
             Row(
-                Modifier.padding(top = if (hasNotice) 30.dp else 24.dp),
+                Modifier.padding(top = if (hasNotice) 30.dp else 36.dp),
                 horizontalArrangement = Arrangement.spacedBy(40.dp),
             ) {
                 screen.kids.forEachIndexed { index, kid ->
                     val focus = if (index == 0) Modifier.focusRequester(firstCard) else Modifier
-                    KidPickCard(kid, selected = kid.id in viewers, focus) {
-                        viewers = if (kid.id in viewers) viewers - kid.id else viewers + kid.id
-                        parent = false
-                    }
+                    KidPickCard(kid, focus) { onAction(TvAction.Start(setOf(kid.id))) }
                 }
-                ParentPickCard(selected = parent) {
-                    parent = !parent
-                    viewers = emptySet()
-                }
+                ParentPickCard { onAction(TvAction.OpenParentCode) }
             }
-            PillButton(
-                text = when {
-                    parent -> "Nhập mã bố mẹ"
-                    viewers.size > 1 -> "Hai chị em cùng xem!"
-                    viewers.isNotEmpty() -> "Xem thôi!"
-                    else -> "Chọn bạn đã nhé"
-                },
-                primary = true,
-                onClick = { onAction(if (parent) TvAction.OpenParentCode else TvAction.Start(viewers)) },
-                modifier = Modifier
-                    .padding(top = 24.dp)
-                    .sizeIn(minWidth = 420.dp, minHeight = 88.dp),
-                enabled = parent || viewers.isNotEmpty(),
-                textSize = 38,
-            )
         }
         PhoneAddress(screen.url, Modifier.align(Alignment.BottomEnd).padding(end = 36.dp, bottom = 24.dp))
     }
 }
 
 @Composable
-private fun KidPickCard(kid: KidCard, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    PickCard(selected, onClick, modifier.size(330.dp, CardHeight)) {
+private fun KidPickCard(kid: KidCard, modifier: Modifier, onClick: () -> Unit) {
+    PickCard(onClick, modifier.size(330.dp, CardHeight)) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             val avatar = when (kid.id) {
                 ChildId.CHI -> R.drawable.ic_rabbit
@@ -138,8 +110,8 @@ private fun KidPickCard(kid: KidCard, selected: Boolean, modifier: Modifier, onC
 }
 
 @Composable
-private fun ParentPickCard(selected: Boolean, onClick: () -> Unit) {
-    PickCard(selected, onClick, Modifier.size(220.dp, CardHeight)) {
+private fun ParentPickCard(onClick: () -> Unit) {
+    PickCard(onClick, Modifier.size(220.dp, CardHeight)) {
         Column(
             Modifier.align(Alignment.Center),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -181,7 +153,7 @@ private fun PhoneAddress(url: String?, modifier: Modifier) {
 private fun PickScreenPreview() = TvTheme {
     PickScreen(
         TvScreen.Pick(
-            listOf(KidCard(ChildId.CHI, "Chị", 45, 3, 4), KidCard(ChildId.EM, "Em", 15, 1, 2)),
+            listOf(KidCard(ChildId.CHI, "Coca", 45, 3, 4), KidCard(ChildId.EM, "Sóc", 15, 1, 2)),
             url = "http://192.168.1.20:8080",
         ),
         onAction = {},

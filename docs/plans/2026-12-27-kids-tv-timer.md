@@ -392,6 +392,8 @@ fun restore(saved: PersistedState?, today: LocalDate): TimerState             //
 
 ### Task 10: Màn hình "Ai đang xem nào?"
 
+> Đã đổi theo issue #43: chỉ chọn một bé, bấm thẻ là vào luôn, không còn nút xác nhận, dấu ✓ và "cả hai cùng xem". Tên hiển thị là Coca (Chị) và Sóc (Em). Các bước bên dưới là bản gốc.
+
 **Đợt:** M1 · **Phụ thuộc:** Task 9 · **Nhãn:** tvui
 
 **Files:** Create `tvui/.../tvui/screen/PickScreen.kt`, `tvui/.../tvui/component/QrCode.kt`; Test `PickScreenTest.kt`

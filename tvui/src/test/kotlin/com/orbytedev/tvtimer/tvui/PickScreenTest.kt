@@ -13,11 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -48,8 +44,8 @@ private const val URL = "http://192.168.1.20:8080"
 private const val DENIED = "Bố mẹ bảo chưa được, lát nữa mình thử lại nhé"
 
 private val Kids = listOf(
-    KidCard(ChildId.CHI, "Chị", minutesLeft = 45, litStars = 3, totalStars = 4),
-    KidCard(ChildId.EM, "Em", minutesLeft = 15, litStars = 1, totalStars = 2),
+    KidCard(ChildId.CHI, "Coca", minutesLeft = 45, litStars = 3, totalStars = 4),
+    KidCard(ChildId.EM, "Sóc", minutesLeft = 15, litStars = 1, totalStars = 2),
 )
 
 /** Khung 1280×720 px, nên 1 đơn vị của mockup = 1 px trong ảnh chụp. */
@@ -80,107 +76,63 @@ class PickScreenTest {
 
     private fun node(text: String) = compose.onNodeWithText(text)
 
-    // Từ thẻ Chị: chọn Chị, sang Em chọn Em.
-    private fun pickBoth() = press(listOf(Key.DirectionCenter, Key.DirectionRight, Key.DirectionCenter))
-
     @Test
-    fun opensWithFocusOnTheFirstKidAndNobodyPicked() {
+    fun opensWithFocusOnTheFirstKidAndNoStartButton() {
         show()
         node("Ai đang xem nào?").assertExists()
-        node("Chị").assertIsFocused().assertIsOff()
-        node("Em").assertIsOff()
-        node("Bố mẹ").assertIsOff()
-        node("Chọn bạn đã nhé").assertIsNotEnabled()
+        node("Coca").assertIsFocused()
         node("Còn 45 phút").assertExists()
         node("Còn 15 phút").assertExists()
+        node("Xem thôi!").assertDoesNotExist()
+        node("Chọn bạn đã nhé").assertDoesNotExist()
+        assertEquals(emptyList<TvAction>(), actions)
     }
 
     // Focus được đặt ngay khi mở: viền vàng phải hiện luôn, không đợi bấm phím.
     @Test
     fun theFocusRingShowsAsSoonAsTheScreenOpens() {
         show()
-        assertEquals(0xFFFFD23F.toInt(), bitmap().getPixel(325, 111))
+        val card = node("Coca").getBoundsInRoot()
+        assertEquals(0xFFFFD23F.toInt(), bitmap().getPixel(325, card.top.value.toInt() - 12))
     }
 
     @Test
-    fun theButtonDoesNothingUntilSomeoneIsPicked() {
+    fun onePressOnCocaStartsCoca() {
         show()
-        press(listOf(Key.DirectionDown))
-        node("Chọn bạn đã nhé").assertIsFocused()
-        press(listOf(Key.DirectionCenter))
-        assertEquals(emptyList<TvAction>(), actions)
-    }
-
-    @Test
-    fun onePickedKidStartsAlone() {
-        show()
-        press(listOf(Key.DirectionCenter))
-        node("Chị").assertIsOn()
-        press(listOf(Key.DirectionDown))
-        node("Xem thôi!").assertIsFocused().assertIsEnabled()
         press(listOf(Key.DirectionCenter))
         assertEquals(listOf<TvAction>(TvAction.Start(setOf(ChildId.CHI))), actions)
     }
 
     @Test
-    fun bothKidsStartTogether() {
+    fun onePressOnSocStartsSocAlone() {
         show()
-        pickBoth()
-        press(listOf(Key.DirectionDown))
-        node("Hai chị em cùng xem!").assertIsFocused()
-        press(listOf(Key.DirectionCenter))
-        assertEquals(listOf<TvAction>(TvAction.Start(setOf(ChildId.CHI, ChildId.EM))), actions)
-    }
-
-    @Test
-    fun pressingAPickedKidAgainUnpicksThem() {
-        show()
-        press(listOf(Key.DirectionCenter, Key.DirectionCenter))
-        node("Chị").assertIsOff()
-        node("Chọn bạn đã nhé").assertIsNotEnabled()
-    }
-
-    @Test
-    fun parentUnpicksTheKidsAndAsksForTheCode() {
-        show()
-        pickBoth()
         press(listOf(Key.DirectionRight, Key.DirectionCenter))
-        node("Bố mẹ").assertIsOn()
-        node("Chị").assertIsOff()
-        node("Em").assertIsOff()
-        press(listOf(Key.DirectionDown))
-        node("Nhập mã bố mẹ").assertIsFocused()
-        press(listOf(Key.DirectionCenter))
-        assertEquals(listOf<TvAction>(TvAction.OpenParentCode), actions)
+        assertEquals(listOf<TvAction>(TvAction.Start(setOf(ChildId.EM))), actions)
     }
 
     @Test
-    fun pickingAKidUnpicksTheParent() {
+    fun onePressOnParentAsksForTheCode() {
         show()
-        press(listOf(Key.DirectionRight, Key.DirectionRight, Key.DirectionCenter, Key.DirectionLeft, Key.DirectionCenter))
-        node("Bố mẹ").assertIsOff()
-        node("Em").assertIsOn()
-        node("Xem thôi!").assertExists()
+        press(listOf(Key.DirectionRight, Key.DirectionRight, Key.DirectionCenter))
+        assertEquals(listOf<TvAction>(TvAction.OpenParentCode), actions)
     }
 
     @Test
     fun everyItemIsReachableWithTheDpad() {
         show()
         press(listOf(Key.DirectionRight))
-        node("Em").assertIsFocused()
+        node("Sóc").assertIsFocused()
         press(listOf(Key.DirectionRight))
         node("Bố mẹ").assertIsFocused()
-        press(listOf(Key.DirectionDown))
-        node("Chọn bạn đã nhé").assertIsFocused()
-        press(listOf(Key.DirectionUp, Key.DirectionLeft, Key.DirectionLeft))
-        node("Chị").assertIsFocused()
+        press(listOf(Key.DirectionLeft, Key.DirectionLeft))
+        node("Coca").assertIsFocused()
     }
 
     @Test
     fun backDoesNothing() {
         show()
-        press(listOf(Key.DirectionCenter, Key.Back))
-        node("Chị").assertIsFocused().assertIsOn()
+        press(listOf(Key.Back))
+        node("Coca").assertIsFocused()
         assertEquals(emptyList<TvAction>(), actions)
     }
 
@@ -213,14 +165,13 @@ class PickScreenTest {
     }
 
     @Test
-    fun newMinutesKeepThePickAndTheFocus() {
+    fun newMinutesKeepTheFocus() {
         show()
-        pickBoth()
+        press(listOf(Key.DirectionRight))
         screen = screen.copy(kids = Kids.map { it.copy(minutesLeft = it.minutesLeft - 1) })
         compose.waitForIdle()
         node("Còn 44 phút").assertExists()
-        node("Chị").assertIsOn()
-        node("Em").assertIsOn().assertIsFocused()
+        node("Sóc").assertIsFocused()
     }
 
     @Test
@@ -246,9 +197,9 @@ class PickScreenTest {
         val notice = centerY(DENIED)
         assertTrue(notice > centerY("Ai đang xem nào?") + 40)
         // Viền focus nhô lên khỏi thẻ khoảng 15: không được đè lên dòng báo (cao 31).
-        assertTrue(notice + 16 <= node("Chị").getBoundsInRoot().top.value - 14)
-        // Màn hình vẫn đủ chỗ cho nút.
-        assertTrue(node("Chọn bạn đã nhé").getBoundsInRoot().bottom.value <= 720f)
+        assertTrue(notice + 16 <= node("Coca").getBoundsInRoot().top.value - 14)
+        // Thẻ không được đè lên mã QR ở góc dưới.
+        assertTrue(node("Coca").getBoundsInRoot().bottom.value <= 604f)
         shot("pick-notice")
     }
 
@@ -291,18 +242,9 @@ class PickScreenTest {
     private fun shot(name: String) = compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
 
     @Test
-    fun screenshotOnePicked() {
+    fun screenshotPick() {
         show()
-        press(listOf(Key.DirectionCenter))
-        shot("pick-one")
-    }
-
-    @Test
-    fun screenshotBothPicked() {
-        show()
-        pickBoth()
-        press(listOf(Key.DirectionDown))
-        shot("pick-both")
+        shot("pick")
     }
 
     @Test

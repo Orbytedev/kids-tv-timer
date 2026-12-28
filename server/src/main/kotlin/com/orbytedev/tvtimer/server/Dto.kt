@@ -123,6 +123,6 @@ fun TimerState.toDto(): StateDto {
 
 private val ChildId.displayName: String
     get() = when (this) {
-        ChildId.CHI -> "Chị"
-        ChildId.EM -> "Em"
+        ChildId.CHI -> "Coca"
+        ChildId.EM -> "Sóc"
     }

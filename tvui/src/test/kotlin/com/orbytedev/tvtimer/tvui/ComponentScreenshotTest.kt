@@ -55,7 +55,6 @@ private const val PX = 1.5f
 
 private val TvBg = Color(0xFF17163A)
 private val Card = Color(0xFF2A2866)
-private val CardSelected = Color(0xFF4A3F8F)
 private val CardBorder = Color(0xFF3B3885)
 private val Yellow = Color(0xFFFFD23F)
 private val StarOff = Color(0xFF77739F)
@@ -98,9 +97,9 @@ class ComponentScreenshotTest {
     }
 
     // Thẻ 200×200 đặt tại (100, 100).
-    private fun showCard(selected: Boolean, focused: Boolean): Bitmap {
+    private fun showCard(focused: Boolean): Bitmap {
         show {
-            PickCard(selected, onClick = {}, Modifier.offset(100.dp, 100.dp).size(200.dp).testTag("card")) {}
+            PickCard(onClick = {}, Modifier.offset(100.dp, 100.dp).size(200.dp).testTag("card")) {}
         }
         if (focused) focus("card")
         return screen()
@@ -133,41 +132,21 @@ class ComponentScreenshotTest {
 
     @Test
     fun normalCard() {
-        val s = showCard(selected = false, focused = false)
+        val s = showCard(focused = false)
         s.assertColor(200f, 104f, CardBorder)
         s.assertColor(200f, 200f, Card)
         s.assertColor(200f, 90f, TvBg)
         shot("card-normal")
     }
 
-    @Test
-    fun selectedCardHasYellowBorderAndCheckButNoFocusRing() {
-        val s = showCard(selected = true, focused = false)
-        s.assertColor(200f, 104f, Yellow)
-        s.assertColor(200f, 200f, CardSelected)
-        s.assertColor(264f, 114f, Yellow) // nền tròn của dấu ✓ ở góc trên phải
-        s.assertColor(200f, 90f, TvBg)
-        shot("card-selected")
-    }
-
     // Phóng 1,05 quanh tâm (200, 200): cạnh trên ở 95, viền focus 8 nằm cách 6, tức y ≈ 80..89.
     @Test
     fun focusedCardHasSecondRingOutside() {
-        val s = showCard(selected = false, focused = true)
+        val s = showCard(focused = true)
         s.assertColor(200f, 84.5f, Yellow)
         s.assertColor(200f, 92f, TvBg)
         s.assertColor(200f, 99f, CardBorder)
         shot("card-focused")
-    }
-
-    @Test
-    fun selectedAndFocusedCardShowsBothRings() {
-        val s = showCard(selected = true, focused = true)
-        s.assertColor(200f, 84.5f, Yellow)
-        s.assertColor(200f, 92f, TvBg)
-        s.assertColor(200f, 99f, Yellow)
-        s.assertColor(200f, 200f, CardSelected)
-        shot("card-selected-focused")
     }
 
     // Sao rộng 40, cách nhau 6, nên tâm sao thứ i nằm ở 20 + 46 × i.
@@ -269,20 +248,6 @@ class ComponentScreenshotTest {
         enabled = false
         compose.waitForIdle()
         compose.onNodeWithTag("button").assertIsFocused()
-    }
-
-    // Đầu nét dài của dấu ✓ chạm mép phải của thẻ, đúng chỗ viền focus đi qua.
-    @Test
-    fun focusRingStaysUnderTheCheckBadge() {
-        showCard(selected = true, focused = true).assertColor(303f, 102.5f, TvBg)
-    }
-
-    @Test
-    fun checkBadgeStaysTopRightOnAContentSizedCard() {
-        show {
-            PickCard(selected = true, onClick = {}, Modifier.offset(100.dp, 100.dp)) { Box(Modifier.size(140.dp)) }
-        }
-        screen().assertColor(264f, 114f, Yellow)
     }
 
     @Test

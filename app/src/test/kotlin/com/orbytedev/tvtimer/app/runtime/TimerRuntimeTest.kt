@@ -29,7 +29,7 @@ import org.junit.Test
 import java.io.IOException
 import java.time.LocalDate
 
-/** Thứ Sáu: Chị 60 phút, Em 30 phút. */
+/** Thứ Sáu: Coca 60 phút, Sóc 30 phút. */
 private val FRIDAY = LocalDate.of(2027, 1, 1)
 private const val CHI_SEC = 60 * 60L
 
