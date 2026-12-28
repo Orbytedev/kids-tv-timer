@@ -63,31 +63,4 @@ jobs:
           # Không có profile thì máy ảo có màn hình dọc nhỏ như điện thoại.
           profile: tv_1080p
           # Mỗi dòng của script chạy trong một shell riêng, nên gộp một dòng để giữ mã thoát của test.
-          script: ./gradlew :app:connectedDebugAndroidTest; code=$?; adb pull /sdcard/walkthrough.mp4 walkthrough.mp4; exit $code
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: emulator-walkthrough
-          path: walkthrough.mp4
-          if-no-files-found: warn
-      # Gradle không in số test đã chạy, nên ghi ra để thấy job không xanh với 0 test.
-      - name: Count emulator tests
-        run: |
-          python3 - <<'EOF'
-          import glob, sys, xml.etree.ElementTree as ET
-          names = [c.get("name") for p in glob.glob("app/build/outputs/androidTest-results/**/*.xml", recursive=True)
-                   for c in ET.parse(p).iter("testcase")]
-          print(f"::notice title=Emulator tests::{len(names)} ran: {', '.join(names)}")
-          sys.exit(0 if names else 1)
-          EOF
-      - name: Show failed emulator tests
-        if: failure()
-        run: |
-          python3 - <<'EOF'
-          import glob, xml.etree.ElementTree as ET
-          for path in glob.glob("app/build/outputs/androidTest-results/**/*.xml", recursive=True):
-              for case in ET.parse(path).iter("testcase"):
-                  for failure in case.findall("failure"):
-                      text = "%0A".join((failure.text or "").splitlines()[:8]).replace("\r", "")
-                      print(f"::error title={case.get('name')}::{text}")
-          EOF
+          script: ./gradlew :app:installDebug :app:installDebugAndroidTest && bash flake.sh

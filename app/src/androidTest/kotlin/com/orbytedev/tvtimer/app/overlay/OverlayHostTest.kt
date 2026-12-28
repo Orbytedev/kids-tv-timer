@@ -139,7 +139,15 @@ class OverlayHostTest {
             downTime, SystemClock.uptimeMillis(), action, code, repeat, 0,
             KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD,
         )
-        assertTrue(automation.injectInputEvent(event, true))
+        val started = SystemClock.uptimeMillis()
+        val injected = automation.injectInputEvent(event, true)
+        if (!injected) {
+            val window = shell("dumpsys window windows").lines().filter { "mCurrentFocus" in it || "mFocusedApp" in it }
+            val input = shell("dumpsys input").substringAfter("Input Dispatcher State").take(5000)
+            android.util.Log.e("FLAKE", "inject failed after ${SystemClock.uptimeMillis() - started}ms $event\n$window")
+            input.lines().forEach { android.util.Log.e("FLAKE", it) }
+        }
+        assertTrue(injected)
     }
 
     private fun shell(command: String) = EmulatorDevice.shell(command)
