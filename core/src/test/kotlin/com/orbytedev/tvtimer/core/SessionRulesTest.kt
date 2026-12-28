@@ -30,6 +30,9 @@ class SessionRulesTest {
         ParentMode(100),
     )
 
+    /** The time-up screen follows the time left, so a command that changes it can move on. Tested further down. */
+    private val sessionsThatIgnoreTime = everySession.filterNot { it is TimeUp }
+
     /** A Friday, with the seconds each child still has: at most 3600 for Chi and 1800 for Em. */
     private fun state(
         session: Session = Choosing,
@@ -258,7 +261,7 @@ class SessionRulesTest {
 
     @Test
     fun adjustingTimeKeepsTheSession() {
-        everySession.forEach {
+        sessionsThatIgnoreTime.forEach {
             val after = state(it, chiLeft = 600).after(Command.AdjustTime(CHI, 15))
 
             assertEquals(1500, after.left(CHI))
@@ -268,7 +271,7 @@ class SessionRulesTest {
 
     @Test
     fun transferringUsedTimeKeepsTheSession() {
-        everySession.forEach {
+        sessionsThatIgnoreTime.forEach {
             val after = state(it, chiLeft = 2400).after(Command.TransferUsed(CHI, EM, 15))
 
             assertEquals(3300, after.left(CHI))
@@ -288,7 +291,7 @@ class SessionRulesTest {
 
     @Test
     fun settingALimitKeepsTheSession() {
-        everySession.forEach {
+        sessionsThatIgnoreTime.forEach {
             val after = state(it).after(Command.SetLimit(EM, DailyLimit(45, 60)))
 
             assertEquals(DailyLimit(45, 60), after.settings.limits[EM])
@@ -312,6 +315,48 @@ class SessionRulesTest {
         val after = state(chiLeft = 0).after(Command.AdjustTime(CHI, 15), saturday)
 
         assertEquals(5400 + 900L, after.left(CHI))
+    }
+
+    // Time changed from the phone while the time-up screen is showing
+
+    private val chiOut = TimeUp(expired = setOf(CHI), canContinue = setOf(EM))
+
+    @Test
+    fun takingTheOtherChildsTimeLeavesNobodyToContinue() {
+        val after = state(chiOut, chiLeft = 0).after(Command.AdjustTime(EM, -30))
+
+        assertEquals(TimeUp(expired = setOf(CHI), canContinue = emptySet()), after.session)
+    }
+
+    @Test
+    fun givingTimeToTheOtherChildLetsThemContinue() {
+        val bothOut = state(TimeUp(setOf(CHI), emptySet()), chiLeft = 0, emLeft = 0)
+
+        assertEquals(chiOut, bothOut.after(Command.AdjustTime(EM, 15)).session)
+    }
+
+    @Test
+    fun givingTimeBackToTheChildWhoRanOutReturnsToTheChoice() {
+        val after = state(chiOut, chiLeft = 0).after(Command.AdjustTime(CHI, 15))
+
+        assertEquals(Choosing, after.session)
+    }
+
+    @Test
+    fun raisingTheLimitOfTheChildWhoRanOutReturnsToTheChoice() {
+        val after = state(chiOut, chiLeft = 0).after(Command.SetLimit(CHI, DailyLimit(120, 120)))
+
+        assertEquals(Choosing, after.session)
+    }
+
+    @Test
+    fun movingWatchedTimeUpdatesWhoCanContinue() {
+        val emOut = state(TimeUp(setOf(EM), setOf(CHI)), chiLeft = 900, emLeft = 0)
+
+        // Moves 15 of Em's watched minutes onto Chi, who had exactly that much left.
+        val after = emOut.after(Command.TransferUsed(from = EM, to = CHI, minutes = 15))
+
+        assertEquals(Choosing, after.session)
     }
 
     // Clock

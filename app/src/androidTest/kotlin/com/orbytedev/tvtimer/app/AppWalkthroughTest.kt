@@ -83,9 +83,8 @@ class AppWalkthroughTest {
         covered()
         assertTrue(session is Session.TimeUp)
 
+        // Cộng giờ từ điện thoại thì màn hình hết giờ tự về màn hình chọn.
         adjustChi(15)
-        look()
-        press(KeyEvent.KEYCODE_DPAD_CENTER) // "Đổi người xem"
         await("the pick screen") { session == Session.Choosing }
         covered()
         pickChi()

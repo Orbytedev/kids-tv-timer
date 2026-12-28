@@ -78,7 +78,7 @@ class ApiTest {
             Session.Choosing to ("CHOOSING" to "[]"),
             Session.WaitingApproval(both) to ("WAITING_APPROVAL" to """["CHI","EM"]"""),
             Session.Watching(setOf(ChildId.EM)) to ("WATCHING" to """["EM"]"""),
-            Session.TimeUp(setOf(ChildId.EM), setOf(ChildId.CHI)) to ("TIME_UP" to """["CHI","EM"]"""),
+            Session.TimeUp(setOf(ChildId.EM), setOf(ChildId.CHI)) to ("TIME_UP" to """["EM"]"""),
             Session.Locked to ("LOCKED" to "[]"),
             Session.ParentMode() to ("PARENT_MODE" to "[]"),
         )

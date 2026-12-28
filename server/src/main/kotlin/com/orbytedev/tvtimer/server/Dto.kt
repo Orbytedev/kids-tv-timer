@@ -98,7 +98,7 @@ fun TimerState.toDto(): StateDto {
         Session.Choosing -> "CHOOSING" to emptySet()
         is Session.WaitingApproval -> "WAITING_APPROVAL" to current.viewers
         is Session.Watching -> "WATCHING" to current.viewers
-        is Session.TimeUp -> "TIME_UP" to current.expired + current.canContinue
+        is Session.TimeUp -> "TIME_UP" to current.expired
         Session.Locked -> "LOCKED" to emptySet()
         is Session.ParentMode -> "PARENT_MODE" to emptySet()
     }
