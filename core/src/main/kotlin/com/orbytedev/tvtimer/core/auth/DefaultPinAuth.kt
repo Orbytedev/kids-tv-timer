@@ -12,6 +12,10 @@ import javax.crypto.spec.PBEKeySpec
 
 private const val PIN_LOCK_SEC = 300L
 private const val PIN_MAX_LOCK_SEC = 3600L
+private const val SHARED_MAX_FAILURES = 20
+private const val SHARED_LOCK_SEC = 3600L
+private const val SHARED_MAX_LOCK_SEC = 24 * 3600L
+private const val MAX_CLIENTS = 512
 private const val MAX_TOKENS = 10
 private const val SALT_BYTES = 16
 private const val TOKEN_BYTES = 32
@@ -20,39 +24,61 @@ private const val HASH_BITS = 256
 
 /**
  * PIN và token của điện thoại. Mã cài đặt và số lần nhập sai chỉ nhớ trong bộ nhớ.
+ *
+ * Số lần sai đếm riêng cho từng máy, nên máy này nhập bậy không khoá máy khác. Vì đổi địa chỉ là có
+ * lượt mới, còn một giới hạn chung cho mọi máy. Người lạ làm đầy được giới hạn chung, nên
+ * [loginWithCode] (PIN kèm mã xác thực) không dùng nó, chỉ giới hạn theo máy.
  * Dùng chung một [AuthStore] với [TotpCodeAuth]: cả hai khoá trên đối tượng đó để không ghi đè nhau.
  */
 class DefaultPinAuth(
     private val store: AuthStore,
     private val random: SecureRandom,
+    private val epochSec: () -> Long,
     monotonicSec: () -> Long,
 ) : PinAuth {
-    private val limiter = AttemptLimiter(PIN_LOCK_SEC, PIN_MAX_LOCK_SEC, monotonicSec)
+    private val pinLimits = ClientLimits(monotonicSec)
+    private val codeLimits = ClientLimits(monotonicSec)
+    private val sharedLimit =
+        AttemptLimiter(SHARED_LOCK_SEC, SHARED_MAX_LOCK_SEC, SHARED_MAX_FAILURES, monotonicSec)
     private val newSetupCode by lazy { "%06d".format(java.util.Locale.ROOT, random.nextInt(1_000_000)) }
 
     override fun isPinSet(): Boolean = synchronized(store) { store.load()?.pinHash != null }
 
     override fun setupCode(): String? = synchronized(store) { if (isPinSet()) null else newSetupCode }
 
-    override fun setUp(code: String, pin: String): LoginResult = synchronized(store) {
+    override fun setUp(code: String, pin: String, client: String): LoginResult = synchronized(store) {
         if (isPinSet()) return LoginResult.Wrong
-        lockedOut()?.let { return it }
-        if (!matches(code.toByteArray(), newSetupCode.toByteArray())) return wrong()
+        lockedOut(client)?.let { return it }
+        if (!matches(code.toByteArray(), newSetupCode.toByteArray())) return wrong(client)
         if (pin.length !in 4..6 || pin.any { it !in '0'..'9' }) return LoginResult.Wrong
-        limiter.succeed()
+        succeed(client)
         val salt = randomBytes(SALT_BYTES)
         val data = store.load() ?: newAuthData(random)
         issueToken(data.copy(pinHash = encode(hashPin(pin, salt)), pinSalt = encode(salt)))
     }
 
-    override fun login(pin: String): LoginResult = synchronized(store) {
-        lockedOut()?.let { return it }
-        val data = store.load()
-        val hash = data?.pinHash ?: return LoginResult.Wrong
-        val salt = data.pinSalt ?: return LoginResult.Wrong
-        if (!matches(hashPin(pin, decode(salt)), decode(hash))) return wrong()
-        limiter.succeed()
+    override fun login(pin: String, client: String): LoginResult = synchronized(store) {
+        lockedOut(client)?.let { return it }
+        val data = store.load() ?: return LoginResult.Wrong
+        if (data.pinHash == null) return LoginResult.Wrong
+        if (!pinMatches(data, pin)) return wrong(client)
+        succeed(client)
         issueToken(data)
+    }
+
+    override fun loginWithCode(pin: String, code: String, client: String): LoginResult = synchronized(store) {
+        codeLimits.lockedSec(client).takeIf { it > 0 }?.let { return LoginResult.LockedOut(it) }
+        val data = store.load() ?: return LoginResult.Wrong
+        if (data.pinHash == null) return LoginResult.Wrong
+        // Mã đã dùng rồi cũng tính là sai, nhưng cả hai trường hợp trả lời như sai PIN.
+        val step = matchingTotpStep(data.totpSecretBase32, code, epochSec())?.takeIf { it > data.lastTotpStep }
+        if (step == null || !pinMatches(data, pin)) {
+            codeLimits.fail(client)
+            return LoginResult.Wrong
+        }
+        codeLimits.succeed(client)
+        succeed(client)
+        issueToken(data.copy(lastTotpStep = step))
     }
 
     override fun isValidToken(token: String): Boolean = synchronized(store) {
@@ -60,12 +86,31 @@ class DefaultPinAuth(
         store.load()?.tokenHashes.orEmpty().any { matches(hash, decode(it)) }
     }
 
-    private fun lockedOut(): LoginResult.LockedOut? =
-        limiter.remainingLockSec().takeIf { it > 0 }?.let { LoginResult.LockedOut(it) }
+    override fun revokeAllTokens(): Unit = synchronized(store) {
+        val data = store.load() ?: return
+        store.save(data.copy(tokenHashes = emptyList()))
+    }
 
-    private fun wrong(): LoginResult {
-        limiter.fail()
+    private fun lockedOut(client: String): LoginResult.LockedOut? =
+        maxOf(pinLimits.lockedSec(client), sharedLimit.remainingLockSec())
+            .takeIf { it > 0 }
+            ?.let { LoginResult.LockedOut(it) }
+
+    private fun wrong(client: String): LoginResult {
+        pinLimits.fail(client)
+        sharedLimit.fail()
         return LoginResult.Wrong
+    }
+
+    private fun succeed(client: String) {
+        pinLimits.succeed(client)
+        sharedLimit.succeed()
+    }
+
+    private fun pinMatches(data: AuthData, pin: String): Boolean {
+        val hash = data.pinHash ?: return false
+        val salt = data.pinSalt ?: return false
+        return matches(hashPin(pin, decode(salt)), decode(hash))
     }
 
     private fun issueToken(data: AuthData): LoginResult {
@@ -88,4 +133,23 @@ class DefaultPinAuth(
     private fun encode(bytes: ByteArray): String = Base64.getEncoder().encodeToString(bytes)
 
     private fun decode(text: String): ByteArray = Base64.getDecoder().decode(text)
+}
+
+/** Một [AttemptLimiter] cho mỗi máy đã từng nhập sai. Không tự đồng bộ. */
+private class ClientLimits(private val monotonicSec: () -> Long) {
+    private val limiters = LinkedHashMap<String, AttemptLimiter>(16, 0.75f, true)
+
+    fun lockedSec(client: String): Long = limiters[client]?.remainingLockSec() ?: 0
+
+    fun fail(client: String) {
+        limiters.getOrPut(client) { AttemptLimiter(PIN_LOCK_SEC, PIN_MAX_LOCK_SEC, monotonicSec = monotonicSec) }
+            .fail()
+        if (limiters.size <= MAX_CLIENTS) return
+        // Bỏ máy lâu nhất không gọi mà không đang bị khoá, để đổi địa chỉ liên tục không xoá được án khoá.
+        limiters.entries.firstOrNull { it.value.remainingLockSec() == 0L }?.let { limiters.remove(it.key) }
+    }
+
+    fun succeed(client: String) {
+        limiters.remove(client)
+    }
 }

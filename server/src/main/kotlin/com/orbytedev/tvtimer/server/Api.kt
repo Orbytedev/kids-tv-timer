@@ -68,11 +68,22 @@ fun Application.parentApi(controller: TimerController, pin: PinAuth, code: CodeA
         }
         post("/api/setup") {
             val body = receiveJson<SetupDto>() ?: return@post
-            call.respondLogin(withContext(Dispatchers.IO) { pin.setUp(body.code, body.pin) })
+            val client = call.clientAddress
+            call.respondLogin(withContext(Dispatchers.IO) { pin.setUp(body.code, body.pin, client) })
         }
         post("/api/login") {
             val body = receiveJson<LoginDto>() ?: return@post
-            call.respondLogin(withContext(Dispatchers.IO) { pin.login(body.pin) })
+            val client = call.clientAddress
+            val result = withContext(Dispatchers.IO) {
+                if (body.code == null) pin.login(body.pin, client) else pin.loginWithCode(body.pin, body.code, client)
+            }
+            call.respondLogin(result)
+        }
+        post("/api/logout-all") {
+            if (!authorized(pin)) return@post
+            withContext(Dispatchers.IO) { pin.revokeAllTokens() }
+            call.response.cookies.append(name = COOKIE, value = "", maxAge = 0L, path = "/")
+            call.respond(HttpStatusCode.NoContent)
         }
         get("/api/state") {
             if (!authorized(pin)) return@get
@@ -96,6 +107,9 @@ fun Application.parentApi(controller: TimerController, pin: PinAuth, code: CodeA
         staticResources("/", "web")
     }
 }
+
+/** The address of the connection itself: a header such as X-Forwarded-For is whatever the caller wrote. */
+private val ApplicationCall.clientAddress: String get() = request.local.remoteAddress
 
 /** Answers 401 and returns false without a valid session cookie. */
 private suspend fun RoutingContext.authorized(pin: PinAuth): Boolean {

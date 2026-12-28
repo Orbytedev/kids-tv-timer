@@ -189,10 +189,59 @@ class ApiTest {
     }
 
     @Test
+    fun `a locked phone can sign in with the authenticator code`() = api { client ->
+        pin.lockedSec = 3600
+        assertEquals(HttpStatusCode.TooManyRequests, client.send("/api/login", """{"pin":"2468"}""").status)
+        assertEquals(
+            HttpStatusCode.Unauthorized,
+            client.send("/api/login", """{"pin":"2468","code":"000000"}""").status,
+        )
+        val response = client.send("/api/login", """{"pin":"2468","code":"654321"}""")
+        assertEquals(HttpStatusCode.NoContent, response.status)
+        assertEquals(HttpStatusCode.OK, client.get("/api/state").status)
+    }
+
+    @Test
+    fun `the caller's address reaches the pin check`() {
+        val port = ServerSocket(0).use { it.localPort }
+        val server = ParentServer(controller, pin, FakeCodeAuth(), port)
+        server.start()
+        try {
+            val connection = URI("http://127.0.0.1:$port/api/login").toURL()
+                .openConnection(java.net.Proxy.NO_PROXY) as HttpURLConnection
+            connection.doOutput = true
+            // Header do người gọi tự ghi không được đổi địa chỉ dùng để đếm lần sai.
+            connection.setRequestProperty("X-Forwarded-For", "10.9.9.9")
+            connection.outputStream.use { it.write("""{"pin":"0000"}""".toByteArray()) }
+            assertEquals(401, connection.responseCode)
+        } finally {
+            server.stop()
+        }
+        assertEquals(listOf("127.0.0.1"), pin.clients)
+    }
+
+    @Test
+    fun `logout all needs a session`() = api { client ->
+        assertEquals(HttpStatusCode.Unauthorized, client.send("/api/logout-all", "{}").status)
+        assertTrue(!pin.revoked)
+    }
+
+    @Test
+    fun `logout all revokes and clears this phone's cookie`() = api { client ->
+        client.logIn()
+        val response = client.send("/api/logout-all", "{}")
+        assertEquals(HttpStatusCode.NoContent, response.status)
+        assertTrue(pin.revoked)
+        val cookie = response.headers[HttpHeaders.SetCookie].orEmpty()
+        assertTrue(cookie, cookie.startsWith("kt_session=;") && "Max-Age=0" in cookie)
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/state").status)
+    }
+
+    @Test
     fun `posts from another origin are refused`() = api { client ->
         client.logIn()
         for (origin in listOf("http://evil.example", "http://localhost:9999", "null")) {
-            for (path in listOf("/api/command", "/api/login", "/api/setup")) {
+            for (path in listOf("/api/command", "/api/login", "/api/setup", "/api/logout-all")) {
                 val response = client.send(path, """{"type":"LOCK_NOW","pin":"2468"}""", origin)
                 assertEquals("$origin $path", HttpStatusCode.Forbidden, response.status)
                 assertEquals(null, response.headers[HttpHeaders.SetCookie])

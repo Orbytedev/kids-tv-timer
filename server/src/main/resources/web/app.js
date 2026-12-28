@@ -69,7 +69,7 @@ function submitForm(form, send) {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const error = form.querySelector('.error');
-    const button = form.querySelector('button');
+    const button = form.querySelector('button.primary');
     error.textContent = '';
     button.disabled = true;
     try {
@@ -83,11 +83,26 @@ function submitForm(form, send) {
 
 const retryText = (data) => `Thử lại sau ${Math.max(1, Math.ceil((data?.retryAfterSec ?? 60) / 60))} phút`;
 
+// Ô mã xác thực chỉ hiện khi cần: khi PIN bị khoá, hoặc bố mẹ tự mở.
+function showTotpField() {
+  $('totp-field').hidden = false;
+  $('use-totp').hidden = true;
+}
+
+$('use-totp').addEventListener('click', showTotpField);
+
 submitForm($('login'), async () => {
-  const result = await api('/api/login', { pin: $('pin').value });
-  if (result.status === 429) return retryText(result.data);
-  if (result.status !== 204) return 'PIN chưa đúng';
+  const body = { pin: $('pin').value };
+  const code = $('totp-code').value.trim();
+  if (!$('totp-field').hidden && code) body.code = code;
+  const result = await api('/api/login', body);
+  if (result.status === 429) {
+    showTotpField();
+    return retryText(result.data) + (body.code ? '' : ', hoặc nhập thêm mã xác thực');
+  }
+  if (result.status !== 204) return body.code ? 'PIN hoặc mã chưa đúng. Mỗi mã chỉ dùng được một lần.' : 'PIN chưa đúng';
   $('pin').value = '';
+  $('totp-code').value = '';
   await boot();
 });
 
@@ -156,6 +171,7 @@ async function send(command) {
   clearTimeout(timer);
   $('transfer-error').textContent = '';
   $('reset-error').textContent = '';
+  $('logout-error').textContent = '';
   setDisabled();
   let offline = false;
   try {
@@ -296,6 +312,18 @@ function render(data) {
   setDisabled();
 }
 
+$('logout-all').addEventListener('click', async () => {
+  if (!window.confirm('Đăng xuất mọi điện thoại, kể cả máy này? Lần sau phải nhập lại PIN.')) return;
+  $('logout-error').textContent = '';
+  try {
+    const result = await api('/api/logout-all', {});
+    if (result.status !== 204 && result.status !== 401) throw new Error('logout ' + result.status);
+    version++; // bỏ câu trả lời trạng thái đang trên đường về
+    show('login');
+  } catch {
+    $('logout-error').textContent = OFFLINE;
+  }
+});
 $('approve').addEventListener('click', () => send({ type: 'APPROVE' }));
 $('deny').addEventListener('click', () => send({ type: 'DENY' }));
 $('reset').addEventListener('click', () => send({ type: 'RESET_DAY' }));

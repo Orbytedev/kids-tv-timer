@@ -47,7 +47,8 @@ class ObservedPinAuth(private val delegate: PinAuth) : PinAuth by delegate {
         }
     }
 
-    override fun setUp(code: String, pin: String): LoginResult = delegate.setUp(code, pin).also { refresh() }
+    override fun setUp(code: String, pin: String, client: String): LoginResult =
+        delegate.setUp(code, pin, client).also { refresh() }
 }
 
 /**
@@ -60,8 +61,10 @@ class AppGraph private constructor(context: Context) {
     private val authStore = FileAuthStore(context.filesDir)
     private val monotonicSec = { SystemClock.elapsedRealtime() / 1000 }
 
-    val pin = ObservedPinAuth(DefaultPinAuth(authStore, SecureRandom(), monotonicSec))
-    val code = TotpCodeAuth(authStore, epochSec = { System.currentTimeMillis() / 1000 }, monotonicSec)
+    private val epochSec = { System.currentTimeMillis() / 1000 }
+
+    val pin = ObservedPinAuth(DefaultPinAuth(authStore, SecureRandom(), epochSec, monotonicSec))
+    val code = TotpCodeAuth(authStore, epochSec, monotonicSec)
     val runtime = TimerRuntime(
         FileStateStore(context.filesDir),
         elapsedMs = SystemClock::elapsedRealtime,

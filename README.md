@@ -34,3 +34,9 @@ adb shell settings delete secure enabled_accessibility_services
 ```
 
 TV còn dùng dịch vụ khác thì thay vì xoá, ghi lại danh sách không có app này bằng `settings put secure enabled_accessibility_services`.
+
+### Đăng nhập trên điện thoại
+
+- Sai PIN 5 lần thì riêng máy đó bị khoá 5 phút, đợt sau dài gấp đôi, tối đa 1 giờ. Tất cả các máy cộng lại sai 20 lần thì mọi máy bị khoá đăng nhập bằng PIN từ 1 giờ, tối đa 24 giờ.
+- Đang bị khoá vẫn vào được bằng PIN kèm mã 6 số trong ứng dụng xác thực, nên hãy thêm mã này ngay khi cài đặt. Cách này cần TV đúng giờ. Khởi động lại TV cũng xoá các lượt khoá.
+- Mất điện thoại: bấm "Đăng xuất mọi máy" ở cuối trang điều khiển.

@@ -336,7 +336,8 @@ fun restore(saved: PersistedState?, today: LocalDate): TimerState             //
 | `GET /` và file tĩnh | không | | trang trong `server/src/main/resources/web/` |
 | `GET /api/status` | không | | `{"pinSet":true}` |
 | `POST /api/setup` | không | `{"code":"123456","pin":"2468"}` | 204 kèm cookie, 401, 429 |
-| `POST /api/login` | không | `{"pin":"2468"}` | 204 kèm cookie, 401, 429 `{"retryAfterSec":300}` |
+| `POST /api/login` | không | `{"pin":"2468"}`, khi bị khoá thêm `"code":"654321"` từ ứng dụng xác thực | 204 kèm cookie, 401, 429 `{"retryAfterSec":300}` |
+| `POST /api/logout-all` | có | `{}` | 204, xoá mọi phiên đăng nhập |
 | `GET /api/state` | có | | 200 StateDto |
 | `POST /api/command` | có | CommandDto | 200 StateDto, 409 `{"reason":"RECEIVER_NOT_ENOUGH"}` |
 | `GET /api/totp` | có | | `{"uri":"otpauth://...","secret":"BASE32"}` |

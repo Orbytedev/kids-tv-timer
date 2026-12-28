@@ -1,15 +1,16 @@
 package com.orbytedev.tvtimer.core.auth
 
-private const val MAX_FAILURES = 5
+private const val DEFAULT_MAX_FAILURES = 5
 
 /**
- * Sai [MAX_FAILURES] lần liên tiếp thì khoá [lockSec] giây. Đếm lại từ đầu sau khi khoá.
+ * Sai [maxFailures] lần liên tiếp thì khoá [lockSec] giây. Đếm lại từ đầu sau khi khoá.
  * Mỗi đợt khoá tiếp theo dài gấp đôi, tối đa [maxLockSec]; nhập đúng thì về lại [lockSec].
  * Chỉ nhớ trong bộ nhớ, và không tự đồng bộ: nơi gọi phải giữ khoá.
  */
 class AttemptLimiter(
     private val lockSec: Long,
     private val maxLockSec: Long = lockSec,
+    private val maxFailures: Int = DEFAULT_MAX_FAILURES,
     private val monotonicSec: () -> Long,
 ) {
     private var failures = 0
@@ -23,7 +24,7 @@ class AttemptLimiter(
 
     fun fail() {
         failures++
-        if (failures == MAX_FAILURES) {
+        if (failures == maxFailures) {
             failures = 0
             lockedUntil = monotonicSec() + nextLockSec
             nextLockSec = (nextLockSec * 2).coerceAtMost(maxLockSec)

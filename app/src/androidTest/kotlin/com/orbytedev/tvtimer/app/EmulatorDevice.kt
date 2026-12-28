@@ -51,7 +51,7 @@ object EmulatorDevice {
      */
     fun uncoverTheApp() {
         val graph = AppGraph.get(InstrumentationRegistry.getInstrumentation().targetContext)
-        graph.pin.shownSetupCode.value?.let { graph.pin.setUp(it, "2468") }
+        graph.pin.shownSetupCode.value?.let { graph.pin.setUp(it, "2468", client = "test") }
         runBlocking { graph.runtime.dispatch(Command.EnterParentMode) }
     }
 

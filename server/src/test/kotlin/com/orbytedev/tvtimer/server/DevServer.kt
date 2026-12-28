@@ -9,6 +9,7 @@ private const val PIN = "2468"
 private const val SETUP_CODE = "123456"
 private const val SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
 private const val TOKEN = "dev-token"
+private const val AUTH_CODE = "654321"
 private const val STEP_SEC = 15 * 60
 
 private class Kid(val id: String, val name: String, var weekdayMin: Int, val weekendMinStart: Int, var usedSec: Int) {
@@ -33,6 +34,7 @@ class DevServer(
 ) : AutoCloseable {
     private var pin = PIN
     private var wrongLogins = 0
+    private var tokenRevoked = false
     private var session = "WAITING_APPROVAL"
     private var viewers = listOf("CHI")
     private var approvalRequired = true
@@ -65,6 +67,10 @@ class DevServer(
             path == "/api/setup" && post -> setUp(exchange, body)
             path == "/api/login" && post -> login(exchange, body)
             !loggedIn(exchange) -> exchange.reply(401)
+            path == "/api/logout-all" && post -> {
+                tokenRevoked = true
+                exchange.reply(204)
+            }
             path == "/api/state" && !post -> exchange.reply(200, state())
             path == "/api/command" && post -> command(exchange, body)
             path == "/api/totp" && !post -> exchange.reply(
@@ -84,6 +90,10 @@ class DevServer(
     }
 
     private fun login(exchange: HttpExchange, body: String) {
+        val code = body.field("code")
+        if (code != null) {
+            return if (body.field("pin") == pin && code == AUTH_CODE) signIn(exchange) else exchange.reply(401)
+        }
         // Như server thật: lần sai thứ 5 vẫn trả 401, từ lần sau mới 429. Khoá tới khi chạy lại server.
         if (wrongLogins >= 5) return exchange.reply(429, """{"retryAfterSec":300}""")
         if (body.field("pin") == pin) {
@@ -95,11 +105,12 @@ class DevServer(
     }
 
     private fun signIn(exchange: HttpExchange) {
+        tokenRevoked = false
         exchange.responseHeaders.add("Set-Cookie", "kt_session=$TOKEN; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000")
         exchange.reply(204)
     }
 
-    private fun loggedIn(exchange: HttpExchange) =
+    private fun loggedIn(exchange: HttpExchange) = !tokenRevoked &&
         exchange.requestHeaders.getFirst("Cookie").orEmpty().split(';').any { it.trim() == "kt_session=$TOKEN" }
 
     private fun state(): String {
@@ -202,6 +213,6 @@ private fun HttpExchange.reply(status: Int, json: String? = null) {
 fun main(args: Array<String>) {
     val server = DevServer(pinSet = "setup" !in args, clockBehind = "clockBehind" in args)
     server.start()
-    println("http://localhost:${server.port}  (PIN $PIN, mã cài đặt $SETUP_CODE). Ctrl+C để dừng.")
+    println("http://localhost:${server.port}  (PIN $PIN, mã cài đặt $SETUP_CODE, mã xác thực $AUTH_CODE). Ctrl+C để dừng.")
     Thread.currentThread().join()
 }

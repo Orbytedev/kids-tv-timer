@@ -22,8 +22,13 @@
 <span class="lead">Nhập PIN một lần, điện thoại này sẽ được nhớ.</span>
 <label for="pin">PIN</label>
 <input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+<div id="totp-field" hidden>
+<label for="totp-code">Mã 6 số trong ứng dụng xác thực</label>
+<input id="totp-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+</div>
 <button class="primary">Vào</button>
 <p class="error" role="alert"></p>
+<button id="use-totp" class="link" type="button">Đang bị khoá? Vào bằng mã xác thực</button>
 </form>
 
 <form id="setup" class="entry" hidden>
@@ -94,6 +99,8 @@
 </label>
 
 <button id="totp-open" class="link" type="button">Mã cho TV</button>
+<button id="logout-all" class="link" type="button">Đăng xuất mọi máy</button>
+<p id="logout-error" class="error" role="alert"></p>
 </section>
 
 </main>
