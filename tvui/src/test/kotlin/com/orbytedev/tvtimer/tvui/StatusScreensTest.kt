@@ -1,5 +1,9 @@
 package com.orbytedev.tvtimer.tvui
 
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.input.key.Key
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -105,6 +109,16 @@ class StatusScreensTest {
     }
 
     // assertIsFocused xanh chưa đủ: viền vàng phải thật sự được vẽ quanh nút đang focus.
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun theRemotesBackKeyLeavesTheWaitingScreen() {
+        waiting(ChildId.CHI)
+
+        compose.onRoot().performKeyInput { pressKey(Key.Back) }
+
+        compose.runOnIdle { assertEquals(listOf<TvAction>(TvAction.Back), actions) }
+    }
+
     @Test
     fun waitingCodeButtonShowsTheFocusRing() {
         waiting(ChildId.CHI)

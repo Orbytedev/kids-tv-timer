@@ -1,0 +1,34 @@
+package com.orbytedev.tvtimer.server
+
+import com.orbytedev.tvtimer.core.CodeAuth
+import com.orbytedev.tvtimer.core.CodeResult
+import com.orbytedev.tvtimer.core.LoginResult
+import com.orbytedev.tvtimer.core.PinAuth
+import java.net.ServerSocket
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class ParentServerTest {
+    private val pin = object : PinAuth {
+        override fun isPinSet() = false
+        override fun setupCode() = null
+        override fun setUp(code: String, pin: String) = LoginResult.Wrong
+        override fun login(pin: String) = LoginResult.Wrong
+        override fun isValidToken(token: String) = false
+    }
+    private val code = object : CodeAuth {
+        override fun verify(code: String) = CodeResult.WRONG
+        override fun enrollmentUri() = ""
+    }
+
+    /** The app retries, so a busy port must be reported to the caller rather than crash a background thread. */
+    @Test
+    fun aBusyPortFailsStartAndCanBeRetried() {
+        val busy = ServerSocket(0)
+        val server = ParentServer(FakeController(), pin, code, busy.localPort)
+        assertThrows(Exception::class.java) { server.start() }
+        busy.close()
+        server.start()
+        server.stop()
+    }
+}
