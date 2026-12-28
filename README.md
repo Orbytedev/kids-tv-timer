@@ -27,8 +27,10 @@ adb shell settings put secure accessibility_enabled 1
 
 Lệnh thứ ba thay danh sách dịch vụ hỗ trợ tiếp cận đang bật; TV đang dùng dịch vụ khác thì nối thêm vào sau, cách nhau dấu `:`.
 
-Bật xong, TV hiện màn hình "Cài đặt lần đầu". Điện thoại cùng Wi-Fi quét mã QR, nhập 6 số và tạo PIN. **Trước khi có PIN, TV bị che kín, nên cắm mạng cho TV trước khi bật**: TV không có mạng thì điện thoại không tạo được PIN, và remote không vào được Cài đặt để sửa mạng. Nếu điện thoại không mở được trang, tắt app bằng:
+Bật xong, TV hiện màn hình "Cài đặt lần đầu". Điện thoại cùng Wi-Fi quét mã QR, nhập 6 số và tạo PIN. **Trước khi có PIN, TV bị che kín, nên cắm mạng cho TV trước khi bật**: TV không có mạng thì điện thoại không tạo được PIN, và remote không vào được Cài đặt để sửa mạng. Nếu điện thoại không mở được trang, tắt app bằng cách bỏ nó khỏi danh sách dịch vụ (đặt `accessibility_enabled 0` không đủ trên Android 9):
 
 ```sh
-adb shell settings put secure accessibility_enabled 0
+adb shell settings delete secure enabled_accessibility_services
 ```
+
+TV còn dùng dịch vụ khác thì thay vì xoá, ghi lại danh sách không có app này bằng `settings put secure enabled_accessibility_services`.

@@ -64,7 +64,7 @@ class TimerAccessibilityService : AccessibilityService() {
             graph.runtime, graph.code, graph.pin.shownSetupCode, graph.lan.url,
             today = { LocalDate.now() }, scope = scope, io = Dispatchers.IO,
         )
-        val screenState = ScreenStateReceiver(graph.runtime, scope)
+        val screenState = ScreenStateReceiver(graph.runtime, scope, presenter::onScreenOff)
         running = Running(graph, presenter, scope, screenState)
 
         // Nghe cảnh báo trước khi bộ đếm chạy, kẻo lỡ.

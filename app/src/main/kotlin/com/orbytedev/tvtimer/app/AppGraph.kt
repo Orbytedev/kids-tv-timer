@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.security.SecureRandom
 import java.time.LocalDate
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
 private const val RETRY_SERVER_SEC = 5L
@@ -74,26 +75,34 @@ class AppGraph private constructor(context: Context) {
     // Một luồng riêng, để bật rồi tắt liền nhau chạy đúng thứ tự và không mở socket trên luồng chính.
     private val serverThread = Executors.newSingleThreadScheduledExecutor()
 
-    @Volatile
+    // Hai biến dưới chỉ đụng tới trên serverThread.
     private var serverWanted = false
+    private var serverRetry: ScheduledFuture<*>? = null
 
     fun startServer() {
-        serverWanted = true
-        serverThread.execute(::tryStartServer)
+        serverThread.execute {
+            serverWanted = true
+            tryStartServer()
+        }
     }
 
     fun stopServer() {
-        serverWanted = false
-        serverThread.execute { server.stop() }
+        serverThread.execute {
+            serverWanted = false
+            serverRetry?.cancel(false)
+            server.stop()
+        }
     }
 
     private fun tryStartServer() {
         if (!serverWanted) return
+        // Chỉ giữ một chuỗi thử lại.
+        serverRetry?.cancel(false)
         try {
             server.start()
         } catch (e: Exception) {
             Log.e("AppGraph", "Không mở được web server, sẽ thử lại", e)
-            serverThread.schedule(::tryStartServer, RETRY_SERVER_SEC, TimeUnit.SECONDS)
+            serverRetry = serverThread.schedule(::tryStartServer, RETRY_SERVER_SEC, TimeUnit.SECONDS)
         }
     }
 

@@ -139,6 +139,15 @@ class TvPresenterTest {
     }
 
     @Test
+    fun turningTheScreenOffClosesTheCodeScreen() = test { f ->
+        send(f, Command.LockNow)
+        act(f, TvAction.OpenParentCode)
+        f.presenter.onScreenOff()
+        runCurrent()
+        assertEquals(TvScreen.Locked, f.screen)
+    }
+
+    @Test
     fun aPhoneChangingTheSessionClosesTheCodeScreen() = test { f ->
         waiting(f)
         act(f, TvAction.OpenParentCode)

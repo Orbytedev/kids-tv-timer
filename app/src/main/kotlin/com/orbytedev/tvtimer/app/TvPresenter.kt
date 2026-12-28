@@ -64,6 +64,11 @@ class TvPresenter(
         }
     }
 
+    /** Tắt TV là bỏ dở việc nhập mã: bật lại phải thấy màn hình của phiên, không phải bàn phím số. */
+    fun onScreenOff() {
+        entry.value = null
+    }
+
     /** Mỗi phím bấm: bố mẹ còn đang dùng TV thì chế độ bố mẹ chưa tự thoát. */
     fun onKeyDown() {
         if (controller.state.value.session is Session.ParentMode) send(Command.ParentActivity)

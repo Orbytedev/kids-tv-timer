@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 class ScreenStateReceiver(
     private val controller: TimerController,
     private val scope: CoroutineScope,
+    private val onScreenOff: () -> Unit = {},
 ) : BroadcastReceiver() {
 
     fun register(context: Context) {
@@ -29,6 +30,7 @@ class ScreenStateReceiver(
 
     override fun onReceive(context: Context?, intent: Intent?) {
         val command = commandFor(intent?.action) ?: return
+        if (command == Command.ScreenOff) onScreenOff()
         // UNDISPATCHED: lệnh xếp hàng ngay, nên tắt rồi bật liền nhau không bị đảo thứ tự.
         scope.launch(start = CoroutineStart.UNDISPATCHED) { controller.dispatch(command) }
     }
