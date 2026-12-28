@@ -8,16 +8,30 @@ import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 
+/**
+ * Apps that stop their sound on a pause key, so they can stay open under the overlay. Anything else,
+ * including live TV and HDMI, is left for Home. Add an app only after trying it on the TV.
+ */
+private val PAUSABLE = setOf("com.google.android.youtube.tv")
+
+private const val PAUSE_CHECK_MS = 1_500L
+
 /** The two windows drawn over other apps. Use from the main thread only. */
 class OverlayHost(
     private val service: AccessibilityService,
     private val windowManager: WindowManager = service.getSystemService(WindowManager::class.java),
+    private val frontApp: () -> String? = { null },
+    private val sendMediaKey: (KeyEvent) -> Unit =
+        service.getSystemService(AudioManager::class.java)::dispatchMediaKeyEvent,
+    private val isMusicActive: () -> Boolean =
+        service.getSystemService(AudioManager::class.java)::isMusicActive,
 ) {
     private val audioManager = service.getSystemService(AudioManager::class.java)
 
@@ -34,6 +48,9 @@ class OverlayHost(
             Handler(Looper.getMainLooper()),
         )
         .build()
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val leaveIfStillPlaying = Runnable { if (isMusicActive()) silence() }
 
     private var blocking: Window? = null
     private var banner: Window? = null
@@ -52,7 +69,8 @@ class OverlayHost(
             it.content.value = content
             return
         }
-        silence()
+        val pausable = frontApp() in PAUSABLE
+        if (pausable) pause() else silence()
         blocking = try {
             addWindow(content, WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         } catch (e: RuntimeException) {
@@ -61,6 +79,15 @@ class OverlayHost(
         }
         // Only once the window exists: keys are filtered from this moment.
         blockedSince = SystemClock.uptimeMillis()
+        if (pausable) handler.postDelayed(leaveIfStillPlaying, PAUSE_CHECK_MS)
+    }
+
+    /** Keeps the video where it is, so that it can be resumed after unlocking. */
+    private fun pause() {
+        for (action in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            sendMediaKey(KeyEvent(action, KeyEvent.KEYCODE_MEDIA_PAUSE))
+        }
+        audioManager.requestAudioFocus(focusRequest)
     }
 
     /** Covering alone leaves the video's sound playing, so leave the app and take audio focus. */
@@ -85,6 +112,7 @@ class OverlayHost(
         val window = blocking ?: return
         blocking = null
         blockedSince = null
+        handler.removeCallbacks(leaveIfStillPlaying)
         window.remove()
         audioManager.abandonAudioFocusRequest(focusRequest)
     }

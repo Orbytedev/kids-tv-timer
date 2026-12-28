@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import com.orbytedev.tvtimer.app.guard.DEFAULT_BLOCKED
 import com.orbytedev.tvtimer.app.guard.SettingsGuard
+import com.orbytedev.tvtimer.app.overlay.FrontApp
 import com.orbytedev.tvtimer.app.overlay.KeyGate
 import com.orbytedev.tvtimer.app.overlay.OverlayHost
 import com.orbytedev.tvtimer.app.runtime.ScreenStateReceiver
@@ -33,7 +34,8 @@ private const val REREAD_PIN_MS = 5_000L
 
 /** Chạy cả app: đếm giờ, phủ màn hình, chặn phím và mở web server cho điện thoại. */
 class TimerAccessibilityService : AccessibilityService() {
-    val overlay: OverlayHost by lazy { OverlayHost(this) }
+    private val frontApp by lazy { FrontApp(packageName) }
+    val overlay: OverlayHost by lazy { OverlayHost(this, frontApp = { frontApp.packageName }) }
 
     private val keys = KeyGate()
     private val guard = SettingsGuard(DEFAULT_BLOCKED)
@@ -130,9 +132,10 @@ class TimerAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        val packageName = event.packageName?.toString() ?: return
+        frontApp.onWindow(packageName)
         val graph = running?.graph ?: return
         val parentMode = graph.runtime.state.value.session is Session.ParentMode
-        val packageName = event.packageName?.toString() ?: return
         if (!guard.shouldBlock(packageName, parentMode)) return
         lastBlocked = packageName
         performGlobalAction(GLOBAL_ACTION_HOME)

@@ -174,6 +174,34 @@ class SessionRulesTest {
     }
 
     @Test
+    fun unlockingGoesBackToWhoeverWasWatching() {
+        val locked = state(Watching(both), approval = true).after(Command.LockNow)
+
+        assertEquals(Watching(both), locked.after(Command.Unlock).session)
+    }
+
+    @Test
+    fun lockingTwiceStillRemembersTheViewers() {
+        val locked = state(Watching(setOf(CHI))).after(Command.LockNow).after(Command.LockNow)
+
+        assertEquals(Watching(setOf(CHI)), locked.after(Command.Unlock).session)
+    }
+
+    @Test
+    fun unlockingAViewerWhoseTimeWasTakenAwayShowsTimeUp() {
+        val locked = state(Watching(setOf(CHI))).after(Command.LockNow).after(Command.AdjustTime(CHI, -60))
+
+        assertEquals(TimeUp(setOf(CHI), emptySet()), locked.after(Command.Unlock).session)
+    }
+
+    @Test
+    fun turningTheScreenOffForgetsWhoWasWatching() {
+        val locked = state(Watching(setOf(CHI))).after(Command.LockNow).after(Command.ScreenOff)
+
+        assertEquals(Choosing, locked.after(Command.Unlock).session)
+    }
+
+    @Test
     fun unlockingNeedsALockedTv() {
         everySession.filter { it != Locked }.forEach { assertNotAllowed(state(it), Command.Unlock) }
     }
