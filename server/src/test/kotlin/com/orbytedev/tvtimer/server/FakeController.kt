@@ -15,7 +15,7 @@ import com.orbytedev.tvtimer.core.defaultSettings
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 
-/** Thứ Sáu, Chị đã xem 15 phút và đang xem. */
+/** Thứ Sáu, Coca đã xem 15 phút và đang xem. */
 fun watchingState() = TimerState(
     settings = defaultSettings(),
     budget = Budget("2027-01-01", usedSec = mapOf(ChildId.CHI to 900L), bonusSec = emptyMap()),

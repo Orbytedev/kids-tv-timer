@@ -98,7 +98,7 @@ fun TimerState.toDto(): StateDto {
         Session.Choosing -> "CHOOSING" to emptySet()
         is Session.WaitingApproval -> "WAITING_APPROVAL" to current.viewers
         is Session.Watching -> "WATCHING" to current.viewers
-        is Session.TimeUp -> "TIME_UP" to current.expired + current.canContinue
+        is Session.TimeUp -> "TIME_UP" to current.expired
         Session.Locked -> "LOCKED" to emptySet()
         is Session.ParentMode -> "PARENT_MODE" to emptySet()
     }
@@ -123,6 +123,6 @@ fun TimerState.toDto(): StateDto {
 
 private val ChildId.displayName: String
     get() = when (this) {
-        ChildId.CHI -> "Chị"
-        ChildId.EM -> "Em"
+        ChildId.CHI -> "Coca"
+        ChildId.EM -> "Sóc"
     }

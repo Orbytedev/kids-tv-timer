@@ -64,8 +64,8 @@ class ApiTest {
         assertEquals(HttpStatusCode.OK, response.status)
         assertJson(
             """{"session":"WATCHING","viewers":["CHI"],"approvalRequired":false,"clockBehind":false,"kids":[
-            {"id":"CHI","name":"Chị","remainingSec":2700,"limitTodayMin":60,"weekdayMin":60,"weekendMin":90},
-            {"id":"EM","name":"Em","remainingSec":1800,"limitTodayMin":30,"weekdayMin":30,"weekendMin":45}]}""",
+            {"id":"CHI","name":"Coca","remainingSec":2700,"limitTodayMin":60,"weekdayMin":60,"weekendMin":90},
+            {"id":"EM","name":"Sóc","remainingSec":1800,"limitTodayMin":30,"weekdayMin":30,"weekendMin":45}]}""",
             response,
         )
     }
@@ -78,7 +78,7 @@ class ApiTest {
             Session.Choosing to ("CHOOSING" to "[]"),
             Session.WaitingApproval(both) to ("WAITING_APPROVAL" to """["CHI","EM"]"""),
             Session.Watching(setOf(ChildId.EM)) to ("WATCHING" to """["EM"]"""),
-            Session.TimeUp(setOf(ChildId.EM), setOf(ChildId.CHI)) to ("TIME_UP" to """["CHI","EM"]"""),
+            Session.TimeUp(setOf(ChildId.EM), setOf(ChildId.CHI)) to ("TIME_UP" to """["EM"]"""),
             Session.Locked to ("LOCKED" to "[]"),
             Session.ParentMode() to ("PARENT_MODE" to "[]"),
         )
