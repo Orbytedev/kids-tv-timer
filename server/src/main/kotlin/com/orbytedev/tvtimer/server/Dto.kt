@@ -19,7 +19,7 @@ data class StatusDto(val pinSet: Boolean)
 data class SetupDto(val code: String, val pin: String)
 
 @Serializable
-data class LoginDto(val pin: String)
+data class LoginDto(val pin: String, val code: String? = null)
 
 @Serializable
 data class RetryDto(val retryAfterSec: Long)

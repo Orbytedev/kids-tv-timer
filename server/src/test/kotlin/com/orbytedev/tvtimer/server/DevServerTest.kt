@@ -110,4 +110,23 @@ class DevServerTest {
         assertTrue(body.contains(""""clockBehind":false"""))
         assertTrue(body.contains(""""remainingSec":3600"""))
     }
+
+    @Test fun `logout all signs this phone out and the pin still works`() {
+        start()
+        login()
+        val old = cookie
+        assertEquals(204, request("/api/logout-all", "{}").statusCode())
+        cookie = old
+        assertEquals(401, request("/api/state").statusCode())
+        login()
+        assertEquals(200, request("/api/state").statusCode())
+    }
+
+    @Test fun `a locked pin login can still use the authenticator code`() {
+        start()
+        repeat(5) { request("/api/login", """{"pin":"0000"}""") }
+        assertEquals(429, request("/api/login", """{"pin":"2468"}""").statusCode())
+        assertEquals(401, request("/api/login", """{"pin":"2468","code":"000000"}""").statusCode())
+        assertEquals(204, request("/api/login", """{"pin":"2468","code":"654321"}""").statusCode())
+    }
 }

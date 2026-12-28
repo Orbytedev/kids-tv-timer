@@ -31,11 +31,7 @@ class TotpCodeAuth(
     override fun verify(code: String): CodeResult = synchronized(store) {
         if (limiter.remainingLockSec() > 0) return CodeResult.LOCKED_OUT
         val data = loadOrCreate()
-        val key = base32Decode(data.totpSecretBase32)
-        val now = epochSec() / STEP_SEC
-        val step = (now + 1 downTo now - 1).firstOrNull {
-            MessageDigest.isEqual(totp(key, it).toByteArray(), code.toByteArray())
-        }
+        val step = matchingTotpStep(data.totpSecretBase32, code, epochSec())
         if (step == null) {
             limiter.fail()
             return CodeResult.WRONG
@@ -52,14 +48,23 @@ class TotpCodeAuth(
 
     private fun loadOrCreate(): AuthData =
         store.load() ?: newAuthData(SecureRandom()).also(store::save)
+}
 
-    private fun totp(key: ByteArray, step: Long): String {
-        val mac = Mac.getInstance("HmacSHA1").apply { init(SecretKeySpec(key, "HmacSHA1")) }
-        val hash = mac.doFinal(ByteBuffer.allocate(Long.SIZE_BYTES).putLong(step).array())
-        val offset = hash.last().toInt() and 0x0F
-        val value = ByteBuffer.wrap(hash, offset, Int.SIZE_BYTES).int and Int.MAX_VALUE
-        return "%06d".format(Locale.ROOT, value % 1_000_000)
+/** Bước thời gian mà [code] khớp (lệch tối đa 1 bước), hoặc null. Không đếm lần sai: nơi gọi tự giới hạn. */
+internal fun matchingTotpStep(secretBase32: String, code: String, epochSec: Long): Long? {
+    val key = base32Decode(secretBase32)
+    val now = epochSec / STEP_SEC
+    return (now + 1 downTo now - 1).firstOrNull {
+        MessageDigest.isEqual(totp(key, it).toByteArray(), code.toByteArray())
     }
+}
+
+private fun totp(key: ByteArray, step: Long): String {
+    val mac = Mac.getInstance("HmacSHA1").apply { init(SecretKeySpec(key, "HmacSHA1")) }
+    val hash = mac.doFinal(ByteBuffer.allocate(Long.SIZE_BYTES).putLong(step).array())
+    val offset = hash.last().toInt() and 0x0F
+    val value = ByteBuffer.wrap(hash, offset, Int.SIZE_BYTES).int and Int.MAX_VALUE
+    return "%06d".format(Locale.ROOT, value % 1_000_000)
 }
 
 private fun base32Encode(bytes: ByteArray): String {

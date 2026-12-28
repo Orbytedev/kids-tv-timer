@@ -40,15 +40,27 @@ class FakePinAuth(var pinSet: Boolean = true) : PinAuth {
     override fun isPinSet() = pinSet
     override fun setupCode() = if (pinSet) null else "123456"
 
-    override fun setUp(code: String, pin: String): LoginResult = attempt(!pinSet && code == "123456" && pin == "2468")
-        .also { if (it is LoginResult.Ok) pinSet = true }
+    val clients = mutableListOf<String>()
+    var revoked = false
 
-    override fun login(pin: String): LoginResult = attempt(pinSet && pin == "2468")
+    override fun setUp(code: String, pin: String, client: String): LoginResult =
+        attempt(client, !pinSet && code == "123456" && pin == "2468").also { if (it is LoginResult.Ok) pinSet = true }
 
-    override fun isValidToken(token: String) = token == TOKEN
+    override fun login(pin: String, client: String): LoginResult = attempt(client, pinSet && pin == "2468")
 
-    private fun attempt(correct: Boolean): LoginResult =
-        lockedSec?.let { LoginResult.LockedOut(it) } ?: if (correct) LoginResult.Ok(TOKEN) else LoginResult.Wrong
+    override fun loginWithCode(pin: String, code: String, client: String): LoginResult =
+        attempt(client, pinSet && pin == "2468" && code == "654321", locked = null)
+
+    override fun revokeAllTokens() {
+        revoked = true
+    }
+
+    override fun isValidToken(token: String) = !revoked && token == TOKEN
+
+    private fun attempt(client: String, correct: Boolean, locked: Long? = lockedSec): LoginResult {
+        clients += client
+        return locked?.let { LoginResult.LockedOut(it) } ?: if (correct) LoginResult.Ok(TOKEN) else LoginResult.Wrong
+    }
 
     companion object {
         const val TOKEN = "token-Abc_123"

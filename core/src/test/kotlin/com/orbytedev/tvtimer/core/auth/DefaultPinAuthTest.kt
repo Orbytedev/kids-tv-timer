@@ -10,17 +10,21 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+private const val PHONE = "192.168.1.10"
+private const val OTHER = "192.168.1.66"
+
 class DefaultPinAuthTest {
     private var now = 0L
+    private var epoch = 59L
     private val store = FakeAuthStore()
     private val auth = newAuth()
 
-    private fun newAuth() = DefaultPinAuth(store, SecureRandom()) { now }
+    private fun newAuth() = DefaultPinAuth(store, SecureRandom(), epochSec = { epoch }) { now }
 
     private fun wrongCode(): String = if (auth.setupCode() == "000000") "000001" else "000000"
 
     private fun setUpPin(pin: String = "2468"): String =
-        (auth.setUp(auth.setupCode()!!, pin) as LoginResult.Ok).token
+        (auth.setUp(auth.setupCode()!!, pin, PHONE) as LoginResult.Ok).token
 
     @Test
     fun setupCodeIsSixDigitsAndStable() {
@@ -32,7 +36,7 @@ class DefaultPinAuthTest {
 
     @Test
     fun wrongSetupCodeIsRejected() {
-        assertEquals(LoginResult.Wrong, auth.setUp(wrongCode(), "2468"))
+        assertEquals(LoginResult.Wrong, auth.setUp(wrongCode(), "2468", PHONE))
         assertFalse(auth.isPinSet())
     }
 
@@ -50,14 +54,14 @@ class DefaultPinAuthTest {
     fun setUpIsRejectedOnceThePinExists() {
         val code = auth.setupCode()!!
         setUpPin()
-        assertEquals(LoginResult.Wrong, auth.setUp(code, "1357"))
-        assertEquals(LoginResult.Wrong, auth.login("1357"))
+        assertEquals(LoginResult.Wrong, auth.setUp(code, "1357", PHONE))
+        assertEquals(LoginResult.Wrong, auth.login("1357", PHONE))
     }
 
     @Test
     fun badPinsAreRejectedAndNotStored() {
         for (pin in listOf("123", "12a4", "1234567", "", "١٢٣٤")) {
-            assertEquals(pin, LoginResult.Wrong, auth.setUp(auth.setupCode()!!, pin))
+            assertEquals(pin, LoginResult.Wrong, auth.setUp(auth.setupCode()!!, pin, PHONE))
         }
         assertFalse(auth.isPinSet())
         assertNull(store.data?.pinHash)
@@ -68,8 +72,8 @@ class DefaultPinAuthTest {
     @Test
     fun loginChecksThePinAndIssuesANewToken() {
         val first = setUpPin()
-        assertEquals(LoginResult.Wrong, auth.login("1111"))
-        val second = (auth.login("2468") as LoginResult.Ok).token
+        assertEquals(LoginResult.Wrong, auth.login("1111", PHONE))
+        val second = (auth.login("2468", PHONE) as LoginResult.Ok).token
         assertNotEquals(first, second)
         assertTrue(auth.isValidToken(first))
         assertTrue(auth.isValidToken(second))
@@ -82,7 +86,7 @@ class DefaultPinAuthTest {
         assertTrue(restarted.isPinSet())
         assertNull(restarted.setupCode())
         assertTrue(restarted.isValidToken(token))
-        assertTrue(restarted.login("2468") is LoginResult.Ok)
+        assertTrue(restarted.login("2468", PHONE) is LoginResult.Ok)
     }
 
     @Test
@@ -97,28 +101,28 @@ class DefaultPinAuthTest {
     @Test
     fun fiveWrongPinsLockLoginForThreeHundredSeconds() {
         setUpPin()
-        repeat(5) { assertEquals(LoginResult.Wrong, auth.login("1111")) }
-        assertEquals(LoginResult.LockedOut(300), auth.login("2468"))
+        repeat(5) { assertEquals(LoginResult.Wrong, auth.login("1111", PHONE)) }
+        assertEquals(LoginResult.LockedOut(300), auth.login("2468", PHONE))
         now += 299
-        assertEquals(LoginResult.LockedOut(1), auth.login("2468"))
+        assertEquals(LoginResult.LockedOut(1), auth.login("2468", PHONE))
         now += 1
-        assertTrue(auth.login("2468") is LoginResult.Ok)
+        assertTrue(auth.login("2468", PHONE) is LoginResult.Ok)
     }
 
     @Test
     fun fiveWrongSetupCodesLockSetUp() {
         val code = auth.setupCode()!!
-        repeat(5) { auth.setUp(wrongCode(), "2468") }
-        assertEquals(LoginResult.LockedOut(300), auth.setUp(code, "2468"))
+        repeat(5) { auth.setUp(wrongCode(), "2468", PHONE) }
+        assertEquals(LoginResult.LockedOut(300), auth.setUp(code, "2468", PHONE))
         assertFalse(auth.isPinSet())
         now += 300
-        assertTrue(auth.setUp(code, "2468") is LoginResult.Ok)
+        assertTrue(auth.setUp(code, "2468", PHONE) is LoginResult.Ok)
     }
 
     @Test
     fun onlyTheTenNewestTokensStayValid() {
         val first = setUpPin()
-        val later = List(10) { (auth.login("2468") as LoginResult.Ok).token }
+        val later = List(10) { (auth.login("2468", PHONE) as LoginResult.Ok).token }
         assertFalse(auth.isValidToken(first))
         later.forEach { assertTrue(auth.isValidToken(it)) }
         assertEquals(10, store.data!!.tokenHashes.size)
@@ -127,9 +131,10 @@ class DefaultPinAuthTest {
     @Test
     fun eachFurtherPinLockIsTwiceAsLongUpToOneHour() {
         setUpPin()
-        for (seconds in listOf(300L, 600L, 1200L, 2400L, 3600L, 3600L)) {
-            repeat(5) { assertEquals(LoginResult.Wrong, auth.login("1111")) }
-            assertEquals(LoginResult.LockedOut(seconds), auth.login("2468"))
+        // Đợt thứ tư là lần sai thứ 20: giới hạn chung (1 giờ) dài hơn 2400 giây của riêng máy này.
+        for (seconds in listOf(300L, 600L, 1200L, 3600L, 3600L, 3600L)) {
+            repeat(5) { assertEquals(LoginResult.Wrong, auth.login("1111", PHONE)) }
+            assertEquals(LoginResult.LockedOut(seconds), auth.login("2468", PHONE))
             now += seconds
         }
     }
@@ -137,10 +142,101 @@ class DefaultPinAuthTest {
     @Test
     fun aCorrectPinBringsTheLockBackToThreeHundredSeconds() {
         setUpPin()
-        repeat(5) { auth.login("1111") }
+        repeat(5) { auth.login("1111", PHONE) }
         now += 300
-        assertTrue(auth.login("2468") is LoginResult.Ok)
-        repeat(5) { auth.login("1111") }
-        assertEquals(LoginResult.LockedOut(300), auth.login("2468"))
+        assertTrue(auth.login("2468", PHONE) is LoginResult.Ok)
+        repeat(5) { auth.login("1111", PHONE) }
+        assertEquals(LoginResult.LockedOut(300), auth.login("2468", PHONE))
+    }
+
+    /** Mã trong ứng dụng xác thực tại thời điểm [epoch], đọc từ secret đang lưu (RFC 6238). */
+    private fun totp(stepOffset: Long = 0): String = testTotp(store.data!!.totpSecretBase32, epoch / 30 + stepOffset)
+
+    private fun wrongTotp(): String = (0..9).map { "00000$it" }
+        .first { code -> (-1L..1L).none { totp(it) == code } }
+
+    /** Mỗi máy sai đúng 5 lần, đủ [machines] máy. */
+    private fun guessFrom(machines: Int) {
+        repeat(machines) { machine -> repeat(5) { auth.login("1111", "10.0.0.$machine") } }
+    }
+
+    @Test
+    fun oneDeviceBeingLockedDoesNotLockAnother() {
+        setUpPin()
+        repeat(5) { auth.login("1111", OTHER) }
+        assertEquals(LoginResult.LockedOut(300), auth.login("2468", OTHER))
+        assertTrue(auth.login("2468", PHONE) is LoginResult.Ok)
+    }
+
+    @Test
+    fun twentyWrongPinsFromManyDevicesStopPinOnlyLogin() {
+        setUpPin()
+        guessFrom(4)
+        assertEquals(LoginResult.LockedOut(3600), auth.login("2468", PHONE))
+        assertEquals(LoginResult.LockedOut(3600), auth.login("2468", "10.0.0.200"))
+        now += 3600
+        assertTrue(auth.login("2468", PHONE) is LoginResult.Ok)
+    }
+
+    @Test
+    fun pinWithAuthenticatorCodeStillWorksWhenEveryoneElseFilledTheSharedLimit() {
+        setUpPin()
+        guessFrom(4)
+        val result = auth.loginWithCode("2468", totp(), PHONE)
+        assertTrue(result.toString(), result is LoginResult.Ok)
+        assertTrue(auth.isValidToken((result as LoginResult.Ok).token))
+    }
+
+    @Test
+    fun loginWithCodeNeedsBothThePinAndTheCode() {
+        setUpPin()
+        assertEquals(LoginResult.Wrong, auth.loginWithCode("1111", totp(), PHONE))
+        assertEquals(LoginResult.Wrong, auth.loginWithCode("2468", wrongTotp(), PHONE))
+        assertTrue(auth.loginWithCode("2468", totp(), PHONE) is LoginResult.Ok)
+    }
+
+    @Test
+    fun anAuthenticatorCodeWorksOnlyOnce() {
+        setUpPin()
+        val code = totp()
+        assertTrue(auth.loginWithCode("2468", code, PHONE) is LoginResult.Ok)
+        assertEquals(LoginResult.Wrong, auth.loginWithCode("2468", code, PHONE))
+    }
+
+    @Test
+    fun loginWithCodeHasItsOwnLimitPerDevice() {
+        setUpPin()
+        repeat(5) { auth.loginWithCode("2468", wrongTotp(), OTHER) }
+        assertEquals(LoginResult.LockedOut(300), auth.loginWithCode("2468", totp(), OTHER))
+        assertTrue(auth.login("2468", OTHER) is LoginResult.Ok)
+        assertTrue(auth.loginWithCode("2468", totp(), PHONE) is LoginResult.Ok)
+    }
+
+    @Test
+    fun aDeviceLockedOnPinCanStillUseTheCode() {
+        setUpPin()
+        repeat(5) { auth.login("1111", PHONE) }
+        assertTrue(auth.loginWithCode("2468", totp(), PHONE) is LoginResult.Ok)
+    }
+
+    @Test
+    fun manyNewAddressesDoNotFreeALockedOne() {
+        setUpPin()
+        repeat(5) { auth.login("1111", OTHER) }
+        repeat(1000) { auth.login("1111", "10.1.${it / 250}.${it % 250}") }
+        now += 299
+        assertTrue(auth.login("2468", OTHER) is LoginResult.LockedOut)
+    }
+
+    @Test
+    fun revokingSignsEveryDeviceOutAndThePinStillWorks() {
+        val first = setUpPin()
+        val second = (auth.login("2468", OTHER) as LoginResult.Ok).token
+        auth.revokeAllTokens()
+        assertFalse(auth.isValidToken(first))
+        assertFalse(auth.isValidToken(second))
+        assertFalse(newAuth().isValidToken(first))
+        val again = (auth.login("2468", PHONE) as LoginResult.Ok).token
+        assertTrue(auth.isValidToken(again))
     }
 }

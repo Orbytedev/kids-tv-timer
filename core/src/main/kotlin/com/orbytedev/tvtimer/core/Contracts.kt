@@ -41,9 +41,14 @@ sealed interface LoginResult {
 interface PinAuth {
     fun isPinSet(): Boolean
     fun setupCode(): String? // null khi đã có PIN
-    fun setUp(code: String, pin: String): LoginResult
-    fun login(pin: String): LoginResult
+    // client là địa chỉ máy đang gọi: số lần sai được đếm riêng cho từng máy.
+    fun setUp(code: String, pin: String, client: String): LoginResult
+    fun login(pin: String, client: String): LoginResult
+
+    /** Lối vào khi [login] bị khoá: PIN kèm mã trong ứng dụng xác thực. */
+    fun loginWithCode(pin: String, code: String, client: String): LoginResult
     fun isValidToken(token: String): Boolean
+    fun revokeAllTokens()
 }
 
 enum class CodeResult { OK, WRONG, REUSED, LOCKED_OUT }

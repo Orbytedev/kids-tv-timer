@@ -12,8 +12,10 @@ class ParentServerTest {
     private val pin = object : PinAuth {
         override fun isPinSet() = false
         override fun setupCode() = null
-        override fun setUp(code: String, pin: String) = LoginResult.Wrong
-        override fun login(pin: String) = LoginResult.Wrong
+        override fun setUp(code: String, pin: String, client: String) = LoginResult.Wrong
+        override fun login(pin: String, client: String) = LoginResult.Wrong
+        override fun loginWithCode(pin: String, code: String, client: String) = LoginResult.Wrong
+        override fun revokeAllTokens() = Unit
         override fun isValidToken(token: String) = false
     }
     private val code = object : CodeAuth {
