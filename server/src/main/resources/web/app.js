@@ -98,7 +98,10 @@ submitForm($('login'), async () => {
   const result = await api('/api/login', body);
   if (result.status === 429) {
     showTotpField();
-    return retryText(result.data) + (body.code ? '' : ', hoặc nhập thêm mã xác thực');
+    if (!body.code) return retryText(result.data) + ', hoặc nhập thêm mã xác thực';
+    // Lượt khoá của mã tách riêng với PIN: bỏ mã đi thì lần bấm sau thử chỉ bằng PIN.
+    $('totp-code').value = '';
+    return `Đăng nhập bằng mã đang bị khoá. ${retryText(result.data)}, hoặc để trống mã và thử chỉ bằng PIN.`;
   }
   if (result.status !== 204) return body.code ? 'PIN hoặc mã chưa đúng. Mỗi mã chỉ dùng được một lần.' : 'PIN chưa đúng';
   $('pin').value = '';
@@ -320,6 +323,10 @@ $('logout-all').addEventListener('click', async () => {
     if (result.status !== 204 && result.status !== 401) throw new Error('logout ' + result.status);
     version++; // bỏ câu trả lời trạng thái đang trên đường về
     show('login');
+    // 401: máy này đã bị đăng xuất từ trước, nên chưa đăng xuất được máy nào khác.
+    $('login').querySelector('.error').textContent = result.status === 401
+      ? 'Máy này đã bị đăng xuất, các máy khác thì chưa. Đăng nhập lại rồi bấm "Đăng xuất mọi máy".'
+      : '';
   } catch {
     $('logout-error').textContent = OFFLINE;
   }

@@ -72,7 +72,9 @@ class DefaultPinAuth(
         if (data.pinHash == null) return LoginResult.Wrong
         // Mã đã dùng rồi cũng tính là sai, nhưng cả hai trường hợp trả lời như sai PIN.
         val step = matchingTotpStep(data.totpSecretBase32, code, epochSec())?.takeIf { it > data.lastTotpStep }
-        if (step == null || !pinMatches(data, pin)) {
+        // Luôn băm PIN, kể cả khi mã sai: nếu không, câu trả lời chậm sẽ lộ ra là mã đúng.
+        val pinOk = pinMatches(data, pin)
+        if (step == null || !pinOk) {
             codeLimits.fail(client)
             return LoginResult.Wrong
         }

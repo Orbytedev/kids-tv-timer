@@ -144,9 +144,11 @@ sealed interface LoginResult { data class Ok(val token: String) : LoginResult; d
 interface PinAuth {
     fun isPinSet(): Boolean
     fun setupCode(): String?                    // null khi đã có PIN
-    fun setUp(code: String, pin: String): LoginResult
-    fun login(pin: String): LoginResult
+    fun setUp(code: String, pin: String, client: String): LoginResult   // client: địa chỉ IP máy gọi
+    fun login(pin: String, client: String): LoginResult
+    fun loginWithCode(pin: String, code: String, client: String): LoginResult   // PIN kèm mã TOTP, khi bị khoá
     fun isValidToken(token: String): Boolean
+    fun revokeAllTokens()
 }
 enum class CodeResult { OK, WRONG, REUSED, LOCKED_OUT }
 interface CodeAuth { fun verify(code: String): CodeResult; fun enrollmentUri(): String }
@@ -287,13 +289,14 @@ fun restore(saved: PersistedState?, today: LocalDate): TimerState             //
 
 **Files:** Create `core/.../core/auth/{DefaultPinAuth,TotpCodeAuth,AttemptLimiter}.kt`; Test cùng tên trong `core/src/test`
 
-**Produces:** `class DefaultPinAuth(store: AuthStore, random: SecureRandom, monotonicSec: () -> Long) : PinAuth`; `class TotpCodeAuth(store: AuthStore, epochSec: () -> Long, monotonicSec: () -> Long) : CodeAuth`; `fun newAuthData(random: SecureRandom): AuthData`
+**Produces:** `class DefaultPinAuth(store: AuthStore, random: SecureRandom, epochSec: () -> Long, monotonicSec: () -> Long) : PinAuth`; `class TotpCodeAuth(store: AuthStore, epochSec: () -> Long, monotonicSec: () -> Long) : CodeAuth`; `fun newAuthData(random: SecureRandom): AuthData`
 
-**Quy định:** PIN 4 đến 6 chữ số, băm PBKDF2-HMAC-SHA256 với salt 16 byte, 100.000 vòng. Token 32 byte ngẫu nhiên, chỉ lưu SHA-256. TOTP theo RFC 6238: SHA-1, 6 số, 30 giây, chấp nhận lệch 1 bước, secret 20 byte. `enrollmentUri()` là `otpauth://totp/Kids%20TV%20Timer?secret=...&issuer=Kids%20TV%20Timer`. Sai 5 lần liên tiếp thì khoá: PIN và mã cài đặt 300 giây, TOTP 60 giây. So sánh bằng `MessageDigest.isEqual`.
+**Quy định:** PIN 4 đến 6 chữ số, băm PBKDF2-HMAC-SHA256 với salt 16 byte, 100.000 vòng. Token 32 byte ngẫu nhiên, chỉ lưu SHA-256. TOTP theo RFC 6238: SHA-1, 6 số, 30 giây, chấp nhận lệch 1 bước, secret 20 byte. `enrollmentUri()` là `otpauth://totp/Kids%20TV%20Timer?secret=...&issuer=Kids%20TV%20Timer`. Sai 5 lần liên tiếp thì khoá. PIN và mã cài đặt đếm riêng theo máy: 300 giây, gấp đôi mỗi đợt, tối đa 1 giờ. Mọi máy cộng lại sai 20 lần thì khoá chung 1 giờ, tối đa 24 giờ. Đăng nhập bằng PIN kèm TOTP không chịu giới hạn chung, có giới hạn riêng theo máy. Mã TOTP nhập trên TV: khoá 60 giây. So sánh bằng `MessageDigest.isEqual`.
 
 - [ ] Viết test:
   - Vector RFC 6238 (SHA-1, secret ASCII `12345678901234567890`), lấy 6 số cuối: t=59 là `287082`, t=1111111109 là `081804`, t=2000000000 là `279037`.
   - Cùng một mã nhập lần hai: `REUSED`. Mã của bước cũ hơn bước đã dùng: cũng `REUSED`. Tạo lại `TotpCodeAuth` từ store: vẫn `REUSED`.
+  - Máy A bị khoá, máy B vẫn vào được; bị khoá chung thì PIN kèm TOTP vẫn vào được.
   - Sai 5 lần rồi nhập đúng: `LOCKED_OUT`; sau 60 giây (TOTP) hoặc 300 giây (PIN) thì được.
   - `setUp` sai mã: `Wrong`. Đúng mã: trả token dùng được, `setupCode()` thành null. Gọi `setUp` khi đã có PIN: `Wrong`.
   - PIN `123` hoặc `12a4`: `Wrong`, không lưu gì.
