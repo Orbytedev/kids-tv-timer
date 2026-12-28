@@ -45,7 +45,7 @@ TV hiện "Ai đang xem?": Coca, Sóc, Bố mẹ. Chỉ chọn một bé, bấm 
 
 ### Hết giờ
 - Báo trước khi còn 5 phút và 1 phút. **(đề xuất)**
-- Hết giờ thì màn hình khoá. Chọn lại để bé còn giờ xem tiếp. **(đề xuất)**
+- Hết giờ thì màn hình khoá. Bé kia còn giờ thì TV báo, chọn lại để bé còn giờ xem tiếp. **(đề xuất)**
 
 ### Bố mẹ
 - Trang web trên điện thoại: xem ai đang được tính và còn bao nhiêu, thêm hoặc bớt giờ, khoá ngay, chuyển thời gian đã tính sang bé khác, đổi mức hằng ngày.
@@ -108,9 +108,10 @@ Bản tương tác (riêng tư, có thể cần đăng nhập): https://claude.a
 ![Còn 5 phút](ui/05-tv-con-5-phut.png)
 ![Còn 1 phút](ui/06-tv-con-1-phut.png)
 
-**Hết giờ** (khoá màn hình)
+**Hết giờ** (khoá màn hình) và **một bé hết giờ trong khi bé kia còn giờ**
 
 ![Hết giờ](ui/07-tv-het-gio.png)
+![Em hết trước](ui/08-tv-em-het-truoc.png)
 
 ### 8.2 Điện thoại của bố mẹ (rộng 390)
 

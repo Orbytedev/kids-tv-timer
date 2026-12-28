@@ -97,6 +97,18 @@ class PickScreenTest {
     }
 
     @Test
+    fun focusSkipsAKidWithNoTimeLeft() {
+        show(TvScreen.Pick(listOf(Kids[0].copy(minutesLeft = 0, litStars = 0), Kids[1]), URL))
+        node("Sóc").assertIsFocused()
+    }
+
+    @Test
+    fun focusStaysOnTheFirstKidWhenNobodyHasTime() {
+        show(TvScreen.Pick(Kids.map { it.copy(minutesLeft = 0, litStars = 0) }, URL))
+        node("Coca").assertIsFocused()
+    }
+
+    @Test
     fun onePressOnCocaStartsCoca() {
         show()
         press(listOf(Key.DirectionCenter))

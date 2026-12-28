@@ -129,7 +129,7 @@ private fun TimerState.watchOrTimeUp(viewers: Set<ChildId>): Session {
     return if (expired.isEmpty()) {
         Session.Watching(viewers)
     } else {
-        Session.TimeUp(expired, canContinue = viewers - expired)
+        timeUp(expired)
     }
 }
 
@@ -148,13 +148,16 @@ private fun marksPassed(beforeSec: Long, afterSec: Long): List<Int> =
 private fun TimerState.expiredAmong(viewers: Set<ChildId>): Set<ChildId> =
     viewers.filterTo(mutableSetOf()) { remainingSec(settings, budget, it) == 0L }
 
+/** Any child with time left can carry on by being picked again, whether or not they were watching. */
+private fun TimerState.timeUp(expired: Set<ChildId>): Session =
+    Session.TimeUp(expired, canContinue = ChildId.entries.toSet() - expiredAmong(ChildId.entries.toSet()))
+
 private fun TimerState.watch(viewers: Set<ChildId>, elapsedSec: Long): TickResult {
     val before = leastRemainingSec(viewers)
     val charged = copy(budget = charge(settings, budget, viewers, elapsedSec))
     val expired = charged.expiredAmong(viewers)
     if (expired.isNotEmpty()) {
-        val timeUp = Session.TimeUp(expired, canContinue = viewers - expired)
-        return TickResult(charged.copy(session = timeUp), emptyList())
+        return TickResult(charged.copy(session = charged.timeUp(expired)), emptyList())
     }
     return TickResult(charged, marksPassed(before, charged.leastRemainingSec(viewers)))
 }

@@ -83,7 +83,7 @@ class SessionRulesTest {
     fun noTimeLeftComesBeforeAskingForApproval() {
         val after = state(emLeft = 0, approval = true).after(Command.Select(setOf(EM)))
 
-        assertEquals(TimeUp(expired = setOf(EM), canContinue = emptySet()), after.session)
+        assertEquals(TimeUp(expired = setOf(EM), canContinue = setOf(CHI)), after.session)
     }
 
     @Test
@@ -191,7 +191,7 @@ class SessionRulesTest {
     fun unlockingAViewerWhoseTimeWasTakenAwayShowsTimeUp() {
         val locked = state(Watching(setOf(CHI))).after(Command.LockNow).after(Command.AdjustTime(CHI, -60))
 
-        assertEquals(TimeUp(setOf(CHI), emptySet()), locked.after(Command.Unlock).session)
+        assertEquals(TimeUp(setOf(CHI), setOf(EM)), locked.after(Command.Unlock).session)
     }
 
     @Test
@@ -381,8 +381,15 @@ class SessionRulesTest {
     }
 
     @Test
-    fun theOnlyViewerRunningOutLeavesNobodyToContinue() {
+    fun theOtherChildWithTimeLeftCanContinue() {
         val after = tick(state(Watching(setOf(CHI)), chiLeft = 30), 60, friday).state
+
+        assertEquals(TimeUp(expired = setOf(CHI), canContinue = setOf(EM)), after.session)
+    }
+
+    @Test
+    fun nobodyCanContinueWhenBothAreOutOfTime() {
+        val after = tick(state(Watching(setOf(CHI)), chiLeft = 30, emLeft = 0), 60, friday).state
 
         assertEquals(TimeUp(expired = setOf(CHI), canContinue = emptySet()), after.session)
     }
@@ -392,7 +399,7 @@ class SessionRulesTest {
         val lowered = state(Watching(setOf(CHI)), chiLeft = 3000).after(Command.SetLimit(CHI, DailyLimit(0, 0)))
 
         assertEquals(Watching(setOf(CHI)), lowered.session)
-        assertEquals(TimeUp(setOf(CHI), emptySet()), tick(lowered, 1, friday).state.session)
+        assertEquals(TimeUp(setOf(CHI), setOf(EM)), tick(lowered, 1, friday).state.session)
     }
 
     @Test

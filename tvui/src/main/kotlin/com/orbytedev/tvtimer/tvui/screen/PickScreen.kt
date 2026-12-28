@@ -52,6 +52,8 @@ private val CardHeight = 420.dp
 @Composable
 fun PickScreen(screen: TvScreen.Pick, onAction: (TvAction) -> Unit) {
     val firstCard = remember { FocusRequester() }
+    // Focus bắt đầu ở bé còn giờ, để bấm OK ngay không rơi vào màn hình hết giờ.
+    val startAt = screen.kids.indexOfFirst { it.minutesLeft > 0 }.coerceAtLeast(0)
     val inputMode = LocalInputModeManager.current
     LaunchedEffect(Unit) {
         // Ở chế độ chạm (máy ảo dùng chuột) thì không mục nào nhận focus được.
@@ -80,7 +82,7 @@ fun PickScreen(screen: TvScreen.Pick, onAction: (TvAction) -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(40.dp),
             ) {
                 screen.kids.forEachIndexed { index, kid ->
-                    val focus = if (index == 0) Modifier.focusRequester(firstCard) else Modifier
+                    val focus = if (index == startAt) Modifier.focusRequester(firstCard) else Modifier
                     KidPickCard(kid, focus) { onAction(TvAction.Start(setOf(kid.id))) }
                 }
                 ParentPickCard { onAction(TvAction.OpenParentCode) }
