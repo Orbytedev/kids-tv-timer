@@ -1,5 +1,6 @@
 package com.orbytedev.tvtimer.server
 
+import com.orbytedev.tvtimer.core.AppUpdater
 import com.orbytedev.tvtimer.core.CodeAuth
 import com.orbytedev.tvtimer.core.PinAuth
 import com.orbytedev.tvtimer.core.TimerController
@@ -13,6 +14,7 @@ class ParentServer(
     private val pin: PinAuth,
     private val code: CodeAuth,
     private val port: Int = 8080,
+    private val updater: AppUpdater? = null,
     private val localName: () -> String? = { null },
 ) {
     private var server: EmbeddedServer<*, *>? = null
@@ -20,7 +22,7 @@ class ParentServer(
     @Synchronized
     fun start() {
         if (server != null) return
-        server = embeddedServer(CIO, port = port, host = "0.0.0.0") { parentApi(controller, pin, code, localName) }
+        server = embeddedServer(CIO, port = port, host = "0.0.0.0") { parentApi(controller, pin, code, updater, localName) }
             .start(wait = false)
     }
 

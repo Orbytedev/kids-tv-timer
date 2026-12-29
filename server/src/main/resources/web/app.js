@@ -195,6 +195,7 @@ async function poll() {
     if (result.status === 401) return show('login');
     if (result.status !== 200) throw new Error('state ' + result.status);
     render(result.data);
+    if (location.hash === '#settings') checkUpdate();
   } catch {
     if (asked !== version) return;
     showOffline();
@@ -593,6 +594,54 @@ function render(data) {
   setDisabled();
 }
 
+// ---- Cập nhật app trên TV ----
+
+const UPDATE_TEXT = {
+  CHECKING: 'Đang kiểm tra bản mới…',
+  DOWNLOADING: 'TV đang tải bản mới…',
+  CONFIRM_ON_TV: 'Cầm remote bấm cài đặt trên TV. Cài xong TV tự về màn chọn bé.',
+};
+const UPDATE_ERRORS = {
+  NETWORK: 'TV không tải được bản mới. Kiểm tra mạng của TV rồi thử lại.',
+  INSTALL: 'TV chưa cài được bản mới. Bấm cập nhật để thử lại.',
+  LOCKED: 'TV đang khoá. Mở khoá rồi bấm cập nhật lại.',
+};
+
+function renderUpdate({ current, latest, phase, error }) {
+  $('update').hidden = false;
+  $('update-version').textContent = `Đang dùng ${current}`;
+  $('update-text').textContent = UPDATE_TEXT[phase] ?? (latest || error ? '' : 'Đang là bản mới nhất.');
+  $('update-error').textContent = UPDATE_ERRORS[error] ?? '';
+  const update = $('update-now');
+  update.hidden = !latest || phase === 'DOWNLOADING';
+  update.textContent = `Cập nhật lên ${latest}`;
+  update.dataset.off = phase === 'CHECKING';
+  setDisabled();
+}
+
+// TV tự giới hạn số lần hỏi GitHub, nên hỏi theo nhịp của trang là được.
+async function checkUpdate() {
+  try {
+    const result = await api('/api/update');
+    if (result.status === 200) renderUpdate(result.data);
+  } catch {
+    // Mất kết nối đã có câu báo chung.
+  }
+}
+
+$('update-now').addEventListener('click', async () => {
+  $('update-now').disabled = true;
+  try {
+    const result = await api('/api/update', {});
+    if (result.status === 401) return show('login');
+    if (result.status !== 202) throw new Error('update ' + result.status);
+    renderUpdate(result.data);
+  } catch {
+    $('update-error').textContent = OFFLINE;
+    setDisabled();
+  }
+});
+
 // ---- Chuyển màn ----
 
 function showView() {
@@ -601,6 +650,7 @@ function showView() {
   hideToast();
   setMoving(false);
   confirmLogout(false);
+  if (name === 'settings') checkUpdate();
   window.scrollTo(0, 0);
 }
 

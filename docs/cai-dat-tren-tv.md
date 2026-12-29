@@ -10,14 +10,17 @@
 
 ## Cài
 
-Tải artifact `app-debug` từ lần chạy CI mới nhất trên nhánh `main`. CI ký bằng một khoá cố định không nằm trong repo (xem [Khóa ký APK](../README.md#khóa-ký-apk)), nên bản mới cài đè được, không mất dữ liệu.
+Tải `app.apk` từ [bản phát hành mới nhất](https://github.com/Orbytedev/kids-tv-timer/releases/latest). CI ký bằng một khoá cố định không nằm trong repo (xem [Khóa ký APK](../README.md#khóa-ký-apk)), nên bản mới cài đè được, không mất dữ liệu.
 
 ```sh
 adb connect <IP của TV>:5555
-adb install -r app-debug.apk
+adb install -r app.apk
 adb shell settings put secure enabled_accessibility_services com.orbytedev.tvtimer/com.orbytedev.tvtimer.app.TimerAccessibilityService
 adb shell settings put secure accessibility_enabled 1
+adb shell appops set com.orbytedev.tvtimer REQUEST_INSTALL_PACKAGES allow
 ```
+
+Lệnh cuối cho app tự cài bản cập nhật (xem [Cập nhật app này](#cập-nhật-app-này)). Bản cài bằng tay nên lấy từ [Releases](https://github.com/Orbytedev/kids-tv-timer/releases/latest) (`app.apk`).
 
 Lần đầu TV hỏi cho phép gỡ lỗi thì chọn "Luôn cho phép". Lệnh thứ ba thay danh sách dịch vụ trợ năng đang bật; TV đang dùng dịch vụ khác thì nối thêm vào sau, cách nhau dấu `:`.
 
@@ -41,6 +44,12 @@ Cài đặt, Google Play và màn hình gỡ app chỉ mở được ở chế �
 - Gỡ app: `adb uninstall com.orbytedev.tvtimer`
 - Quên PIN: `adb shell pm clear com.orbytedev.tvtimer`. Mất cả cài đặt; chạy lại hai lệnh bật dịch vụ ở trên rồi thiết lập lại từ đầu.
 
-## Cập nhật app trên TV
+## Cập nhật app này
+
+Mỗi lần `main` đổi và CI xanh, một bản mới được phát hành lên Releases. Trên điện thoại: Cài đặt → "Cập nhật lên …". TV tải bản mới, tự chuyển sang chế độ bố mẹ và hỏi cài; cầm remote bấm cài đặt. Cài xong TV về màn chọn bé, dữ liệu giữ nguyên. Sau 2 phút không bấm thì TV thôi chế độ bố mẹ; TV đang khoá thì phải mở khoá trước.
+
+Nếu TV báo không cho cài ứng dụng từ nguồn này: bấm vào phần cài đặt trong hộp thoại và cho phép Kids TV Timer, hoặc chạy lệnh `appops` ở trên, rồi bấm cập nhật lại.
+
+## Cập nhật app khác trên TV
 
 Google Play bị chặn ("Phần này của bố mẹ") khi không ở chế độ bố mẹ. Trên điện thoại bấm "Chế độ bố mẹ", cập nhật app trên TV, rồi bấm "Thoát bố mẹ". Thời gian trong chế độ bố mẹ không tính vào giờ của bé.
