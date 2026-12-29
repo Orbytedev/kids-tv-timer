@@ -6,7 +6,7 @@ import java.time.LocalDate
 private const val STAR_SEC = 15 * 60L
 private const val MAX_STARS = 8
 
-/** How many days the history covers, today included. */
+/** How many days [recentDays] covers, today included. */
 const val HISTORY_DAYS = 7
 
 /** Seconds the child can still watch on the day of [budget]. */
@@ -68,7 +68,34 @@ fun transferUsed(
     val used = budget.usedSec +
         (from to budget.used(from) - seconds) +
         (to to budget.used(to) + seconds)
-    return budget.copy(usedSec = used) to CommandResult.Ok
+    return budget.copy(usedSec = used, hourSec = moveHours(budget.hourSec, from, to, seconds)) to CommandResult.Ok
+}
+
+/** Adds [seconds] watched by [child] during [hour]. */
+fun recordHour(budget: Budget, child: ChildId, hour: Int, seconds: Long): Budget {
+    if (seconds <= 0) return budget
+    val hours = budget.hourSec[child].orEmpty()
+    return budget.copy(hourSec = budget.hourSec + (child to hours + (hour to (hours[hour] ?: 0) + seconds)))
+}
+
+/** Moves the [seconds] watched last from one child's hours to the other's. */
+private fun moveHours(
+    hourSec: Map<ChildId, Map<Int, Long>>,
+    from: ChildId,
+    to: ChildId,
+    seconds: Long,
+): Map<ChildId, Map<Int, Long>> {
+    val source = hourSec[from].orEmpty().toMutableMap()
+    val target = hourSec[to].orEmpty().toMutableMap()
+    var left = seconds
+    for (hour in source.keys.sortedDescending()) {
+        val moved = minOf(left, source.getValue(hour))
+        if (moved <= 0) break
+        source[hour] = source.getValue(hour) - moved
+        target[hour] = (target[hour] ?: 0) + moved
+        left -= moved
+    }
+    return hourSec + (from to source.filterValues { it > 0 }) + (to to target)
 }
 
 /** A fresh budget once a later day starts. An earlier date keeps the budget as it is. */
@@ -79,13 +106,35 @@ fun rollDay(budget: Budget, today: LocalDate): Budget =
         budget
     }
 
+/** [history] with [ended] added. No day is ever dropped. */
+fun recordDay(history: List<DayUsage>, settings: Settings, ended: Budget): List<DayUsage> =
+    mergeDays(history + dayOf(settings, ended))
+
 /**
- * [history] with [ended] added. Trimmed by count and not by date: a TV clock that jumps ahead must not erase days.
+ * Every day on record up to the day of [budget], that day included, oldest first. Days a wrong clock filed later than
+ * that are left out.
  */
-fun recordDay(history: List<DayUsage>, settings: Settings, ended: Budget): List<DayUsage> {
-    val allowed = ChildId.entries.associateWith { allowedSec(settings, ended, it) }
-    return mergeDays(history + DayUsage(ended.day, ended.usedSec, allowed)).takeLast(HISTORY_DAYS)
+fun allDays(history: List<DayUsage>, settings: Settings, budget: Budget): List<DayUsage> {
+    val now = dayOf(settings, budget)
+    val days = mergeDays(history + now).filter { it.day <= budget.day }
+    // Today's allowance still changes, so what the history holds for today, after a reset, does not count.
+    return days.map {
+        if (it.day == budget.day) {
+            it.copy(allowedSec = now.allowedSec, limitSec = now.limitSec, bonusSec = now.bonusSec)
+        } else {
+            it
+        }
+    }
 }
+
+private fun dayOf(settings: Settings, budget: Budget) = DayUsage(
+    day = budget.day,
+    usedSec = budget.usedSec,
+    allowedSec = ChildId.entries.associateWith { allowedSec(settings, budget, it) },
+    limitSec = ChildId.entries.associateWith { limitSec(settings, budget, it) },
+    bonusSec = ChildId.entries.associateWith { budget.bonusSec[it] ?: 0 },
+    hourSec = budget.hourSec,
+)
 
 /**
  * The days to show for the week ending on the day of [budget], oldest first. When anything older was recorded, the
@@ -109,10 +158,17 @@ private fun mergeDays(days: List<DayUsage>): List<DayUsage> =
     days.groupBy { it.day }.toSortedMap().map { (day, entries) ->
         DayUsage(
             day,
-            entries.flatMap { it.usedSec.entries }.groupBy({ it.key }, { it.value }).mapValues { it.value.sum() },
-            entries.flatMap { it.allowedSec.entries }.groupBy({ it.key }, { it.value }).mapValues { it.value.max() },
+            entries.map { it.usedSec }.combine { it.sum() },
+            entries.map { it.allowedSec }.combine { it.max() },
+            entries.map { it.limitSec }.combine { it.max() },
+            entries.map { it.bonusSec }.combine { it.max() },
+            entries.map { it.hourSec }.combine { hours -> hours.combine { it.sum() } },
         )
     }
+
+/** One map with the keys of all of these, [join] making one value out of those under the same key. */
+private fun <K, V> List<Map<K, V>>.combine(join: (List<V>) -> V): Map<K, V> =
+    flatMap { it.entries }.groupBy({ it.key }, { it.value }).mapValues { join(it.value) }
 
 fun isClockBehind(budget: Budget, today: LocalDate): Boolean = today.isBefore(LocalDate.parse(budget.day))
 

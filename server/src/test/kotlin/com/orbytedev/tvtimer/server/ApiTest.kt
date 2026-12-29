@@ -132,6 +132,41 @@ class ApiTest {
     }
 
     @Test
+    fun `the whole history is asked for apart from the state`() = api { client ->
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/history").status)
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/history.csv").status)
+        client.logIn()
+        controller.state.value = controller.state.value.copy(
+            history = listOf(DayUsage("2026-12-01", mapOf(ChildId.EM to 120L))),
+        )
+        assertJson(
+            """{"days":[{"day":"2026-12-01","usedSec":{"CHI":0,"EM":120}},
+            {"day":"2027-01-01","usedSec":{"CHI":900,"EM":0},"allowedSec":{"CHI":3600,"EM":1800},"bonusSec":{"CHI":0,"EM":0}}]}""",
+            client.get("/api/history"),
+        )
+    }
+
+    @Test
+    fun `the history comes as a file with the hours`() = api { client ->
+        client.logIn()
+        controller.state.value = controller.state.value.copy(
+            history = listOf(DayUsage("2026-12-01", mapOf(ChildId.EM to 120L))),
+            budget = controller.state.value.budget.copy(hourSec = mapOf(ChildId.CHI to mapOf(7 to 900L))),
+        )
+        val response = client.get("/api/history.csv")
+        assertEquals(
+            "attachment; filename=\"lich-su-xem-2027-01-01.csv\"",
+            response.headers[HttpHeaders.ContentDisposition],
+        )
+        val lines = response.bodyAsText().removePrefix("\uFEFF").trimEnd().split("\r\n")
+        assertTrue(lines[0], lines[0].startsWith("Ngày,Bé,Đã xem (phút),") && lines[0].endsWith(",23h"))
+        // Ngày lưu từ bản cũ: chỗ không ghi thì để trống, không phải 0.
+        assertEquals("2026-12-01,Sóc,2,,," + ",".repeat(24), lines[2])
+        assertEquals("2027-01-01,Coca,15,60,60,0," + (0..23).joinToString(",") { if (it == 7) "15" else "0" }, lines[3])
+        assertEquals(5, lines.size)
+    }
+
+    @Test
     fun `every session has a name and its viewers`() = api { client ->
         client.logIn()
         val both = setOf(ChildId.CHI, ChildId.EM)

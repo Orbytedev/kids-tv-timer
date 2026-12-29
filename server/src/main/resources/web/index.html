@@ -228,21 +228,56 @@
 
 <div id="tabs" class="pair"></div>
 
+<div id="modes">
+<button type="button" data-mode="week">Tuần</button>
+<button type="button" data-mode="month">Tháng</button>
+<button type="button" data-mode="year">Năm</button>
+<button type="button" data-mode="custom">Tuỳ chọn</button>
+</div>
+
+<div id="period">
+<button id="period-prev" class="square" type="button" aria-label="Kỳ trước">‹</button>
+<strong id="period-label"></strong>
+<button id="period-next" class="square" type="button" aria-label="Kỳ sau">›</button>
+</div>
+<div id="period-custom" class="pair" hidden>
+<label>Từ ngày<input id="from" type="date"></label>
+<label>Đến ngày<input id="to" type="date"></label>
+</div>
+
+<p id="history-loading" class="note">Đang tải lịch sử…</p>
+
+<div id="history-data" class="view" hidden>
+<div class="card stat"><span class="note">Trung bình mỗi ngày</span><strong id="average"></strong><b id="change"></b></div>
+
 <div class="pair">
-<div class="card stat"><span id="total-label" class="note"></span><strong id="total"></strong></div>
-<div class="card stat"><span class="note">Trung bình mỗi ngày</span><strong id="average"></strong></div>
+<div class="card stat"><span class="note">Tổng</span><strong id="total"></strong></div>
+<div class="card stat"><span class="note">Ngày không xem</span><strong id="idle-days"></strong></div>
+<div class="card stat"><span class="note">Ngày xem hết giờ</span><strong id="out-days"></strong></div>
+<div class="card stat"><span class="note">Ngày được thêm giờ</span><strong id="bonus-days"></strong></div>
 </div>
 
 <div class="card chart">
-<div id="days"></div>
-<span class="note">Khung nét đứt là mức được xem của ngày đó</span>
+<div class="ends"><span id="chart-title"></span><span id="chart-top"></span></div>
+<div id="bars"></div>
+<div class="ends"><span id="first-bar"></span><span id="last-bar"></span></div>
+<span class="note">Vạch ngang là mức được xem. Chạm vào cột để xem số.</span>
+<div id="bar-detail" role="status"></div>
 </div>
 
-<div class="card detail">
-<strong id="detail-day"></strong>
-<div><span>Đã xem</span><b id="detail-used"></b></div>
-<div><span>Mức được xem</span><b id="detail-allowed"></b></div>
-<div><span>Chưa dùng</span><b id="detail-rest"></b></div>
+<div class="card">
+<strong>Thói quen thay đổi ra sao</strong>
+<ul id="insights"></ul>
+</div>
+
+<div class="card">
+<strong>Theo thứ trong tuần</strong>
+<div id="weekdays"></div>
+</div>
+
+<span class="note">Hôm nay chưa hết nên không tính vào trung bình và so sánh.</span>
+<a class="primary" href="api/history.csv" download>Tải file (CSV)</a>
+<span class="note">File có đủ mọi ngày, kèm số phút xem theo từng giờ.</span>
 </div>
 </div>
 

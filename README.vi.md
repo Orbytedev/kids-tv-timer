@@ -24,7 +24,7 @@ Không tài khoản, không máy chủ bên ngoài, không trả phí. App đư�
 - Màn hình "Ai đang xem?", tuỳ chọn bố mẹ duyệt.
 - Báo trước 5 phút và 1 phút, hết giờ thì khoá, mỗi bé một màn hết giờ riêng. Giờ đi ngủ (mặc định tắt) khoá tới 06:00.
 - Chặn Cài đặt, Google Play và màn hình gỡ app khi không ở chế độ bố mẹ.
-- Trên điện thoại: thêm bớt giờ, khoá hoặc mở, đổi bé, chuyển giờ tính nhầm, lịch sử 7 ngày, đăng xuất một máy hoặc tất cả. Thêm được trang vào màn hình chính.
+- Trên điện thoại: thêm bớt giờ, khoá hoặc mở, đổi bé, chuyển giờ tính nhầm, lịch sử xem theo tuần, tháng, năm (tải được file CSV), đăng xuất một máy hoặc tất cả. Thêm được trang vào màn hình chính.
 - Chế độ bố mẹ trên TV mở từ điện thoại hoặc bằng mã một lần, tự thoát khi tắt TV hoặc sau 30 phút không thao tác. PIN không bao giờ nhập trên TV.
 - Cập nhật app từ điện thoại, bấm remote trên TV để cài.
 
@@ -46,7 +46,7 @@ Dựng từ chính code của app với dữ liệu mẫu.
 
 | Hôm nay | Cài đặt | Lịch sử xem |
 |---|---|---|
-| <img src="docs/screenshots/readme/phone-today.png" width="260" alt="Trang điện thoại hiện giờ còn lại hôm nay"> | <img src="docs/screenshots/readme/phone-settings.png" width="260" alt="Phần cài đặt trên điện thoại"> | <img src="docs/screenshots/readme/phone-history.png" width="260" alt="Lịch sử xem 7 ngày"> |
+| <img src="docs/screenshots/readme/phone-today.png" width="260" alt="Trang điện thoại hiện giờ còn lại hôm nay"> | <img src="docs/screenshots/readme/phone-settings.png" width="260" alt="Phần cài đặt trên điện thoại"> | <img src="docs/screenshots/readme/phone-history.png" width="260" alt="Lịch sử xem theo tuần, tháng, năm"> |
 
 ## Cài đặt
 

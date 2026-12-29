@@ -199,15 +199,32 @@ button.nav .title { font-weight: 700; }
 #tabs button[aria-pressed='true'] { background: var(--kid); color: #FFFFFF; }
 .stat { gap: 0; padding: 12px 16px; border-radius: 20px; }
 .card.stat strong { font-size: 26px; font-weight: 800; }
-.chart { padding: 16px 12px 10px; text-align: center; }
-#days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-#days button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 0; border-radius: 12px; background: transparent; font-size: 13px; }
-#days button[aria-pressed='true'] { background: #E8E5F7; }
-#days button:disabled { opacity: 1; }
-.column { position: relative; display: block; width: 26px; height: 180px; }
-.column span { position: absolute; left: 0; bottom: 0; width: 26px; border-radius: 8px 8px 0 0; }
-.column .allowed { border: 2px dashed #8F86C4; }
-.column .used { background: var(--kid); }
-.detail { gap: 4px; }
-.card.detail strong { font-size: 18px; font-weight: 800; }
-.detail div { display: flex; justify-content: space-between; font-size: 16px; }
+.card.stat b { font-size: 15px; }
+#modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 16px; background: #E0DDF2; }
+#modes button { height: 44px; padding: 0; border-radius: 12px; background: transparent; font-size: 15px; }
+#modes button[aria-pressed='true'] { background: #FFFFFF; }
+#period { display: flex; align-items: center; justify-content: space-between; }
+#period strong { font-size: 18px; font-weight: 800; }
+#period button { font-size: 24px; }
+#period-custom label { font-size: 13px; color: #464066; }
+#period-custom input { display: block; width: 100%; min-width: 0; height: 44px; padding: 0 8px; border: 2px solid #C3BCE2; border-radius: 12px; background: #FFFFFF; color: #1A1533; font-size: 16px; }
+#history-loading { margin: 0; text-align: center; }
+#history-data { padding: 0; }
+.chart { gap: 6px; padding: 14px 12px; }
+.ends { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: #464066; }
+#bars { display: flex; align-items: flex-end; gap: 2px; height: 160px; border-bottom: 1px solid #C3BCE2; }
+#bars button { position: relative; flex: 1 1 0; min-width: 0; height: 160px; padding: 0; background: transparent; }
+#bars button[aria-pressed='true'] { background: #E8E5F7; }
+#bars span { position: absolute; }
+#bars .used { left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: 24px; border-radius: 4px 4px 0 0; background: var(--kid); }
+#bars .allowed { left: 0; right: 0; border-top: 2px solid #1A1533; opacity: 0.45; }
+#bar-detail { padding: 8px 12px; border-radius: 12px; background: #F2F0FA; font-size: 15px; font-weight: 700; }
+#insights { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+#insights li { display: flex; gap: 10px; font-size: 15px; line-height: 1.4; }
+#insights li::before { content: ''; flex: none; width: 8px; height: 8px; margin-top: 7px; border-radius: 4px; background: var(--kid); }
+#weekdays { display: flex; flex-direction: column; gap: 6px; }
+#weekdays > div { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+#weekdays > div > :first-child { width: 28px; }
+#weekdays .track { flex: 1; }
+#weekdays .track span { display: block; height: 12px; border-radius: 0 4px 4px 0; background: var(--kid); }
+#weekdays strong { width: 64px; font-size: 14px; text-align: right; }

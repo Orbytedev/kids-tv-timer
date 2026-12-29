@@ -22,6 +22,8 @@ data class Budget(
     val usedSec: Map<ChildId, Long>,
     val bonusSec: Map<ChildId, Long>,
     val floors: Map<ChildId, LimitFloor> = emptyMap(),
+    /** Seconds watched in each hour of the day (0 to 23), for looking back at when the children watch. */
+    val hourSec: Map<ChildId, Map<Int, Long>> = emptyMap(),
 )
 
 /**
@@ -38,6 +40,12 @@ data class DayUsage(
     val usedSec: Map<ChildId, Long>,
     /** What each child could watch that day, added minutes included. Empty for days saved before this was kept. */
     val allowedSec: Map<ChildId, Long> = emptyMap(),
+    /** The daily limit that applied, without added minutes. Empty for days saved before this was kept, as are the next two. */
+    val limitSec: Map<ChildId, Long> = emptyMap(),
+    /** Minutes a parent added that day, in seconds. Negative when more was taken away than added. */
+    val bonusSec: Map<ChildId, Long> = emptyMap(),
+    /** As [Budget.hourSec]. */
+    val hourSec: Map<ChildId, Map<Int, Long>> = emptyMap(),
 )
 
 sealed interface Session {
@@ -65,8 +73,8 @@ data class TimerState(
     /** The TV's screen is off, so nobody can be watching. Not saved. */
     val screenOff: Boolean = false,
     /**
-     * Ended days, oldest first, at most a week of entries. A day the TV was off is missing. It can also hold the day
-     * in [budget], after a reset. Read it through [recentDays].
+     * Every ended day since recording began, oldest first. A day the TV was off is missing. It can also hold the day
+     * in [budget], after a reset. Read it through [recentDays] or [allDays].
      */
     val history: List<DayUsage> = emptyList(),
     /** The date the night started on, when a parent has let the TV be watched past bedtime that night. */

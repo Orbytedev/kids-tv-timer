@@ -120,7 +120,7 @@ fun tick(state: TimerState, elapsedSec: Long, today: LocalDate, time: LocalTime 
     val current = state.onDay(today).atTime(today, time)
     return when (val session = current.session) {
         is Session.Watching -> current.watch(session.viewers, elapsedSec, secondsToBedtime(current, today, time))
-            .let { it.copy(state = it.state.readingBedtime(today, time)) }
+            .let { it.copy(state = it.state.recordingHour(current.budget, time).readingBedtime(today, time)) }
         is Session.ParentMode -> {
             val idle = session.idleSec + elapsedSec.coerceAtLeast(0)
             val next = if (idle >= PARENT_IDLE_LIMIT_SEC) Session.Choosing else Session.ParentMode(idle)
@@ -211,6 +211,16 @@ private fun TimerState.watch(viewers: Set<ChildId>, elapsedSec: Long, bedtimeInS
         return TickResult(charged.copy(session = charged.timeUp(expired)), emptyList())
     }
     return TickResult(charged, marksPassed(before, minOf(charged.leastRemainingSec(viewers), bedtimeInSec)))
+}
+
+/** Files what was charged since [before] under the hour of [time]. A clock that is behind says nothing about the hour. */
+private fun TimerState.recordingHour(before: Budget, time: LocalTime): TimerState {
+    if (clockBehind) return this
+    val recorded = ChildId.entries.fold(budget) { result, child ->
+        val charged = (budget.usedSec[child] ?: 0) - (before.usedSec[child] ?: 0)
+        recordHour(result, child, time.hour, charged)
+    }
+    return copy(budget = recorded)
 }
 
 private fun TimerState.leastRemainingSec(viewers: Set<ChildId>): Long =

@@ -111,7 +111,16 @@ class TimerRuntimeTest {
         runtime.ticks(1)
 
         val allowed = mapOf(ChildId.CHI to 3600L, ChildId.EM to 1800L)
-        val expected = listOf(DayUsage(FRIDAY.toString(), mapOf(ChildId.CHI to 30L), allowed))
+        val expected = listOf(
+            DayUsage(
+                FRIDAY.toString(),
+                mapOf(ChildId.CHI to 30L),
+                allowed,
+                limitSec = allowed,
+                bonusSec = mapOf(ChildId.CHI to 0L, ChildId.EM to 0L),
+                hourSec = mapOf(ChildId.CHI to mapOf(timeOfDay.hour to 30L)),
+            ),
+        )
         assertEquals(expected, store.saved?.history)
         assertEquals(expected, runtime().state.value.history)
     }

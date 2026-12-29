@@ -73,6 +73,16 @@ class DevServerTest {
         )
     }
 
+    @Test fun `the long history and its file need a login`() {
+        start()
+        assertEquals(401, request("/api/history").statusCode())
+        login()
+        val days = request("/api/history").body()
+        // Ngày xa nhất trong dữ liệu mẫu là 100 ngày trước hôm nay.
+        assertTrue(days, days.startsWith("""{"days":[{"day":"2026-09-29",""") && "bonusSec" in days)
+        assertTrue(request("/api/history.csv").body().startsWith("Ngày,Bé,"))
+    }
+
     @Test fun `commands change the state`() {
         start()
         login()

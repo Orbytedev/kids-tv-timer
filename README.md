@@ -29,7 +29,7 @@ No account, no cloud service, no subscription. The TV runs a small web server an
 - **Warnings at 5 minutes and 1 minute**, then the screen locks. Each child has their own "time is up" screen.
 - **Bedtime lock** until 06:00 (off by default).
 - **Settings, Google Play and the uninstall screen are blocked** outside parent mode.
-- **Parent page on your phone:** add or remove time, lock or unlock, switch child, move time counted against the wrong child, see the last 7 days, sign out this phone or all of them. It can be added to the home screen.
+- **Parent page on your phone:** add or remove time, lock or unlock, switch child, move time counted against the wrong child, see watch history by week, month or year and download it as CSV, sign out this phone or all of them. It can be added to the home screen.
 - **Parent mode on the TV**, started from the phone or with a one-time code from an authenticator app. It ends when the TV is turned off or after 30 idle minutes. The PIN is never typed on the TV.
 - **Self-update** from GitHub Releases, started from the phone and confirmed with the TV remote.
 
@@ -51,7 +51,7 @@ Rendered from the app's own code with sample data.
 
 | Today | Settings | History |
 |---|---|---|
-| <img src="docs/screenshots/readme/phone-today.png" width="260" alt="Parent page showing time left today"> | <img src="docs/screenshots/readme/phone-settings.png" width="260" alt="Parent page settings"> | <img src="docs/screenshots/readme/phone-history.png" width="260" alt="Seven-day watch history"> |
+| <img src="docs/screenshots/readme/phone-today.png" width="260" alt="Parent page showing time left today"> | <img src="docs/screenshots/readme/phone-settings.png" width="260" alt="Parent page settings"> | <img src="docs/screenshots/readme/phone-history.png" width="260" alt="Watch history by week, month and year"> |
 
 ## Requirements
 

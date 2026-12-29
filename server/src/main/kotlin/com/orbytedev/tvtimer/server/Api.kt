@@ -13,6 +13,7 @@ import io.ktor.http.CookieEncoding
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.withCharset
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.createApplicationPlugin
@@ -125,6 +126,21 @@ fun Application.parentApi(
             call.sayVersion()
             if (!authorized(pin)) return@get
             call.respondJson(controller.state.value.toDto())
+        }
+        get("/api/history") {
+            if (!authorized(pin)) return@get
+            call.response.headers.append(HttpHeaders.CacheControl, "no-store")
+            call.respondJson(controller.state.value.toHistoryDto())
+        }
+        get("/api/history.csv") {
+            if (!authorized(pin)) return@get
+            val state = controller.state.value
+            call.response.headers.append(HttpHeaders.CacheControl, "no-store")
+            call.response.headers.append(
+                HttpHeaders.ContentDisposition,
+                "attachment; filename=\"lich-su-xem-${state.budget.day}.csv\"",
+            )
+            call.respondText(state.toCsv(), ContentType.Text.CSV.withCharset(Charsets.UTF_8))
         }
         post("/api/command") {
             if (!authorized(pin)) return@post

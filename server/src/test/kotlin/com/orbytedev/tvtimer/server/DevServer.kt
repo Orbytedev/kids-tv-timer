@@ -77,6 +77,8 @@ class DevServer(
             path == "/api/logout" && post -> signOut(exchange)
             path == "/api/logout-all" && post -> changePin(exchange, body)
             path == "/api/state" && !post -> exchange.reply(200, state())
+            path == "/api/history" && !post -> exchange.reply(200, """{"days":[${longHistory()}]}""")
+            path == "/api/history.csv" && !post -> exchange.reply(200, csv(), "text/csv")
             path == "/api/update" -> {
                 if (post) updatePhase = "CONFIRM_ON_TV"
                 exchange.reply(
@@ -159,6 +161,23 @@ class DevServer(
         val now = day(today, kids[0].usedSec, kids[1].usedSec, kids[0].allowedSec, kids[1].allowedSec)
         return (days + now).joinToString(",")
     }
+
+    /** Hơn ba tháng ngày mẫu, rồi đúng tuần của [history]. */
+    private fun longHistory(): String {
+        val older = (100 downTo 7).map { i ->
+            val date = today.minusDays(i.toLong())
+            val weekend = date.dayOfWeek.value >= 6
+            val chi = if (weekend) 5400 else 3600
+            val em = chi / 2
+            // Số giả nhưng lần nào chạy cũng như nhau; vài ngày được thêm 15 phút.
+            val bonus = if (i % 9 == 0) 900 else 0
+            val json = day(date, chi * (40 + i * 37 % 61) / 100, em * (i * 53 % 101) / 100, chi + bonus, em)
+            json.dropLast(1) + ""","bonusSec":{"CHI":$bonus,"EM":0}}"""
+        }
+        return (older + history()).joinToString(",")
+    }
+
+    private fun csv() = "Ngày,Bé,Đã xem (phút)\r\n$today,Coca,${kids[0].usedSec / 60}\r\n"
 
     private fun day(date: LocalDate, chiSec: Int, emSec: Int, chiAllowed: Int, emAllowed: Int) =
         """{"day":"$date","usedSec":{"CHI":$chiSec,"EM":$emSec},"allowedSec":{"CHI":$chiAllowed,"EM":$emAllowed}}"""
@@ -259,9 +278,9 @@ class DevServer(
 private fun String.field(key: String): String? =
     Regex("\"$key\"\\s*:\\s*(?:\"([^\"]*)\"|(-?\\w+))").find(this)?.let { it.groups[1]?.value ?: it.groups[2]?.value }
 
-private fun HttpExchange.reply(status: Int, json: String? = null) {
+private fun HttpExchange.reply(status: Int, json: String? = null, type: String = "application/json") {
     val bytes = json?.encodeToByteArray()
-    if (bytes != null) responseHeaders.add("Content-Type", "application/json; charset=utf-8")
+    if (bytes != null) responseHeaders.add("Content-Type", "$type; charset=utf-8")
     sendResponseHeaders(status, bytes?.size?.toLong() ?: -1)
     if (bytes != null) responseBody.write(bytes)
 }
