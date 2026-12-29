@@ -122,8 +122,10 @@ class EndToEndTest {
     fun theParentUnlocksWithTheCodeOnTheRemote() {
         phone.command("LOCK_NOW")
         sees(LOCKED)
-        press(KeyEvent.KEYCODE_DPAD_CENTER) // "Bố mẹ mở khoá"
+        focusedOn("Bố mẹ mở khoá")
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
         sees("Mã của bố mẹ")
+        focusedOn("1") // bàn phím số đã nhận phím
         phone.totp().forEach { press(KeyEvent.KEYCODE_0 + (it - '0'), pause = 300) }
         await("parent mode") { session is Session.ParentMode }
         gone(LOCKED)
@@ -218,12 +220,20 @@ class EndToEndTest {
 
     private fun pickScreen() {
         sees(PICK)
-        // Có tiêu điểm rồi thì phím của remote mới tới được lớp phủ.
+        focusedOn("Coca")
+    }
+
+    /**
+     * Chữ hiện ra trước khi màn hình kịp đặt focus, nhất là trên máy ảo chậm, nên chờ đúng nút được focus
+     * rồi mới bấm.
+     */
+    private fun focusedOn(text: String) {
         await("the overlay to have focus") { onMain { TimerAccessibilityService.instance!!.overlay.blockingHasFocus } }
+        await("\"$text\" to be focused") { TvScreenReader.focusedTexts().any { text in it } }
     }
 
     private fun pickCoca() {
-        press(KeyEvent.KEYCODE_DPAD_CENTER) // thẻ Coca đang được focus
+        press(KeyEvent.KEYCODE_DPAD_CENTER) // thẻ Coca đang được focus, xem pickScreen()
         watching(ChildId.CHI)
         gone(PICK)
     }
