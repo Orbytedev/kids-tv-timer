@@ -39,12 +39,12 @@ TV còn dùng dịch vụ khác thì thay vì xoá, ghi lại danh sách không 
 
 ### Thêm vào màn hình chính của điện thoại
 
-Mở `http://tv.local:8080` (nếu điện thoại không hiểu tên này thì dùng địa chỉ IP trong mã QR), rồi:
+Quét mã QR trên TV để mở trang bằng địa chỉ IP (gõ `http://tv.local:8080` cũng được, nhưng điện thoại có lúc dò tên chậm), rồi:
 
 - iPhone (Safari): nút Chia sẻ, chọn "Thêm vào MH chính". Biểu tượng mở trang toàn màn hình; lần đầu có thể phải nhập PIN thêm một lần.
 - Android (Chrome): menu ⋮, chọn "Thêm vào màn hình chính". Vì TV chỉ có HTTP, biểu tượng có thể mở trang trong một tab Chrome thay vì như app.
 
-Thêm bằng địa chỉ IP thì khi TV đổi IP phải thêm lại.
+Thêm bằng địa chỉ IP thì khi TV đổi IP phải thêm lại, nên đặt IP cố định cho TV trên router.
 
 ### Đăng nhập trên điện thoại
 
