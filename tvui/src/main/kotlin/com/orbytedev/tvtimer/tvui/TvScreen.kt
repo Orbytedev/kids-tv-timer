@@ -13,6 +13,7 @@ sealed interface TvScreen {
     data class ParentCode(val error: CodeError? = null) : TvScreen
     data class TimeUp(val expired: Set<ChildId>, val canContinue: Set<ChildId>) : TvScreen
     data object Locked : TvScreen
+    data object Bedtime : TvScreen
 }
 
 sealed interface TvAction {

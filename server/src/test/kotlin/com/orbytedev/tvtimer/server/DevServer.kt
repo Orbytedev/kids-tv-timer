@@ -40,6 +40,7 @@ class DevServer(
     private var session = "WAITING_APPROVAL"
     private var viewers = listOf("CHI")
     private var approvalRequired = true
+    private var bedtimeMin: Int? = null
     private val kids = listOf(
         Kid("CHI", "Coca", weekdayMin = 60, weekendMinStart = 90, usedSec = STEP_SEC),
         Kid("EM", "Sóc", weekdayMin = 30, weekendMinStart = 45, usedSec = STEP_SEC),
@@ -118,6 +119,7 @@ class DevServer(
     private fun state(): String {
         val names = viewers.joinToString(",") { "\"$it\"" }
         return """{"session":"$session","viewers":[$names],"approvalRequired":$approvalRequired,""" +
+            """"bedtimeMin":$bedtimeMin,"bedtimeSkipped":false,""" +
             """"clockBehind":$clockBehind,"kids":[${kids.joinToString(",") { it.json() }}],""" +
             """"history":[${history()}]}"""
     }
@@ -146,6 +148,7 @@ class DevServer(
             "APPROVE" -> allowedWhen(session == "WAITING_APPROVAL") { session = "WATCHING" }
             "DENY" -> allowedWhen(session == "WAITING_APPROVAL") { enter("CHOOSING") }
             "LOCK_NOW" -> enter("LOCKED")
+            "SET_BEDTIME" -> bedtimeMin = if (body.field("on") == "true") number("bedtimeMin") else null
             "UNLOCK" -> allowedWhen(session == "LOCKED") { enter("CHOOSING") }
             "ENTER_PARENT_MODE" -> enter("PARENT_MODE")
             "EXIT_PARENT_MODE" -> allowedWhen(session == "PARENT_MODE") { enter("CHOOSING") }

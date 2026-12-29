@@ -99,7 +99,21 @@
 <div id="limits"></div>
 </div>
 
-<label class="card approval">
+<div class="card">
+<label class="switch">
+<span><span class="title">Giờ đi ngủ</span><span class="note">Tới giờ thì TV tự khoá tới 6:00 sáng, dù bé còn quỹ.</span></span>
+<input id="bedtime-on" type="checkbox">
+</label>
+<div id="bedtime-row" class="limit" hidden>
+<span class="name">Khoá TV lúc</span>
+<button id="bedtime-earlier" class="outline" type="button" aria-label="Đi ngủ sớm hơn">−</button>
+<span id="bedtime" class="value"></span>
+<button id="bedtime-later" class="outline" type="button" aria-label="Đi ngủ muộn hơn">+</button>
+</div>
+<span id="bedtime-note" class="hint" hidden>Tối nay bố mẹ đã mở cho xem.</span>
+</div>
+
+<label class="card approval switch">
 <span><span class="title">Cần bố mẹ duyệt</span><span class="note">Trang không tự báo, bạn cần mở ra xem.</span></span>
 <input id="approval" type="checkbox">
 </label>

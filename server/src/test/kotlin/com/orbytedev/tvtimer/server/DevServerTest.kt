@@ -53,7 +53,7 @@ class DevServerTest {
         assertEquals(401, request("/api/state").statusCode())
         login()
         assertEquals(
-            """{"session":"WAITING_APPROVAL","viewers":["CHI"],"approvalRequired":true,"clockBehind":false,"kids":[""" +
+            """{"session":"WAITING_APPROVAL","viewers":["CHI"],"approvalRequired":true,"bedtimeMin":null,"bedtimeSkipped":false,"clockBehind":false,"kids":[""" +
                 """{"id":"CHI","name":"Coca","remainingSec":2700,"limitTodayMin":60,"weekdayMin":60,"weekendMin":90},""" +
                 """{"id":"EM","name":"Sóc","remainingSec":900,"limitTodayMin":30,"weekdayMin":30,"weekendMin":45}],"history":[""" +
                 listOf("01" to "3600,\"EM\":1800", "02" to "2700,\"EM\":1800", "03" to "5400,\"EM\":2700",

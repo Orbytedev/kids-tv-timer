@@ -19,7 +19,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.security.SecureRandom
-import java.time.LocalDate
+import java.time.LocalDateTime
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
@@ -68,7 +68,7 @@ class AppGraph private constructor(context: Context) {
     val runtime = TimerRuntime(
         FileStateStore(context.filesDir),
         elapsedMs = SystemClock::elapsedRealtime,
-        today = { LocalDate.now() },
+        now = { LocalDateTime.now() },
         scope = scope,
     )
     val lan = LanAddress(context.getSystemService(ConnectivityManager::class.java))

@@ -124,11 +124,12 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 4px solid 
 .limit button { width: 44px; height: 44px; border-radius: 12px; font-size: 22px; font-weight: 500; }
 .limit .value { width: 72px; text-align: center; font-size: 17px; font-weight: 700; }
 
-.approval { flex-direction: row; align-items: center; gap: 12px; }
-.approval span { flex: 1; display: flex; flex-direction: column; }
-.approval .title { font-size: 18px; font-weight: 800; }
-.approval .note { font-size: 14px; color: #4F4C73; }
-.approval input { width: 32px; height: 32px; accent-color: #3B35A0; }
+.approval { flex-direction: row; }
+.switch { display: flex; align-items: center; gap: 12px; }
+.switch span { flex: 1; display: flex; flex-direction: column; }
+.switch .title { font-size: 18px; font-weight: 800; }
+.switch .note { font-size: 14px; color: #4F4C73; }
+.switch input { width: 32px; height: 32px; accent-color: #3B35A0; }
 
 #kids { display: flex; flex-direction: column; gap: 14px; }
 #history { margin: 0; padding: 0; list-style: none; }

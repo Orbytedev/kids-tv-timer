@@ -8,6 +8,7 @@ sealed interface Command {
     data class TransferUsed(val from: ChildId, val to: ChildId, val minutes: Int) : Command
     data class SetLimit(val child: ChildId, val limit: DailyLimit) : Command
     data class SetApprovalRequired(val on: Boolean) : Command
+    data class SetBedtime(val minute: Int?) : Command
     data object LockNow : Command
     data object Unlock : Command
     data object EnterParentMode : Command

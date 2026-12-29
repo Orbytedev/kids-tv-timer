@@ -47,6 +47,12 @@ TV hiện "Ai đang xem?": Coca, Sóc, Bố mẹ. Chỉ chọn một bé, bấm 
 - Báo trước khi còn 5 phút và 1 phút. **(đề xuất)**
 - Hết giờ thì màn hình khoá. Bé kia còn giờ thì TV báo, chọn lại để bé còn giờ xem tiếp. **(đề xuất)**
 
+### Giờ đi ngủ (issue #51)
+- Tắt cho tới khi bố mẹ bật trên trang điện thoại (mặc định 21:00, chỉnh từng 15 phút). Một giờ chung cho mọi ngày và cả hai bé.
+- Tới giờ thì TV khoá tới 06:00, dù bé còn quỹ. Báo trước 5 phút và 1 phút.
+- "Mở khoá TV" trên điện thoại bỏ giờ ngủ cho riêng đêm đó. Mã trên TV vẫn mở được chế độ bố mẹ.
+- TV chưa lấy được giờ (báo năm cũ) thì không áp dụng.
+
 ### Bố mẹ
 - Trang web trên điện thoại: xem ai đang được tính và còn bao nhiêu, thêm hoặc bớt giờ, khoá ngay, chuyển thời gian đã tính sang bé khác, đổi mức hằng ngày.
 - Điện thoại đăng nhập bằng PIN một lần rồi nhớ. PIN không bao giờ nhập trên TV.

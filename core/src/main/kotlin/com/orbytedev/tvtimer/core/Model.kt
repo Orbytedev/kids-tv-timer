@@ -9,7 +9,12 @@ enum class ChildId { CHI, EM }
 data class DailyLimit(val weekdayMin: Int, val weekendMin: Int)
 
 @Serializable
-data class Settings(val limits: Map<ChildId, DailyLimit>, val approvalRequired: Boolean = false)
+data class Settings(
+    val limits: Map<ChildId, DailyLimit>,
+    val approvalRequired: Boolean = false,
+    /** Minutes after midnight from which the TV locks itself until [BEDTIME_END]. Null when off. */
+    val bedtimeMin: Int? = null,
+)
 
 @Serializable
 data class Budget(
@@ -36,6 +41,9 @@ sealed interface Session {
     data class Watching(val viewers: Set<ChildId>) : Session
     data class TimeUp(val expired: Set<ChildId>, val canContinue: Set<ChildId>) : Session
     data object Locked : Session
+
+    /** Locked because it is past bedtime. Ends by itself in the morning. */
+    data object Bedtime : Session
     data class ParentMode(val idleSec: Long = 0) : Session
 }
 
@@ -54,6 +62,8 @@ data class TimerState(
      * in [budget], after a reset. Read it through [recentDays].
      */
     val history: List<DayUsage> = emptyList(),
+    /** The date the night started on, when a parent has let the TV be watched past bedtime that night. */
+    val bedtimeSkipped: String? = null,
 )
 
 fun defaultSettings(): Settings = Settings(

@@ -37,6 +37,7 @@ fun toScreen(
         is Session.WaitingApproval -> TvScreen.Waiting(session.viewers)
         is Session.TimeUp -> TvScreen.TimeUp(session.expired, session.canContinue)
         Session.Locked -> TvScreen.Locked
+        Session.Bedtime -> TvScreen.Bedtime
         is Session.Watching, is Session.ParentMode -> null
     }
 }

@@ -64,7 +64,7 @@ class ApiTest {
         val response = client.get("/api/state")
         assertEquals(HttpStatusCode.OK, response.status)
         assertJson(
-            """{"session":"WATCHING","viewers":["CHI"],"approvalRequired":false,"clockBehind":false,"kids":[
+            """{"session":"WATCHING","viewers":["CHI"],"approvalRequired":false,"bedtimeMin":null,"bedtimeSkipped":false,"clockBehind":false,"kids":[
             {"id":"CHI","name":"Coca","remainingSec":2700,"limitTodayMin":60,"weekdayMin":60,"weekendMin":90},
             {"id":"EM","name":"Sóc","remainingSec":1800,"limitTodayMin":30,"weekdayMin":30,"weekendMin":45}],
             "history":[{"day":"2027-01-01","usedSec":{"CHI":900,"EM":0}}]}""",
@@ -126,6 +126,8 @@ class ApiTest {
                 Command.SetLimit(ChildId.EM, DailyLimit(0, 1440)),
             """{"type":"SET_APPROVAL_REQUIRED","on":true}""" to Command.SetApprovalRequired(true),
             """{"type":"RESET_DAY"}""" to Command.ResetDay,
+            """{"type":"SET_BEDTIME","on":true,"bedtimeMin":1260}""" to Command.SetBedtime(1260),
+            """{"type":"SET_BEDTIME","on":false}""" to Command.SetBedtime(null),
         )
         for ((body, _) in cases) {
             val response = client.send("/api/command", body)
@@ -151,6 +153,9 @@ class ApiTest {
             """{"type":"SET_LIMIT","child":"CHI","weekdayMin":-1,"weekendMin":90}""",
             """{"type":"SET_LIMIT","child":"CHI","weekdayMin":60,"weekendMin":1441}""",
             """{"type":"SET_APPROVAL_REQUIRED"}""",
+            """{"type":"SET_BEDTIME"}""",
+            """{"type":"SET_BEDTIME","on":true}""",
+            """{"type":"SET_BEDTIME","on":true,"bedtimeMin":719}""",
             """{"type":"TRANSFER_USED","from":"CHI","minutes":15}""",
         )
         for (body in bad) assertEquals(body, HttpStatusCode.BadRequest, client.send("/api/command", body).status)

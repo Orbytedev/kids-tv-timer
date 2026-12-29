@@ -29,6 +29,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 import java.time.LocalDate
+import java.time.LocalTime
 
 /** Thứ Sáu: Coca 60 phút, Sóc 30 phút. */
 private val FRIDAY = LocalDate.of(2027, 1, 1)
@@ -61,9 +62,10 @@ class TimerRuntimeTest {
     private val logs = mutableListOf<Throwable>()
     private var nowMs = 0L
     private var today = FRIDAY
+    private var timeOfDay = LocalTime.NOON
 
     private fun TestScope.runtime() =
-        TimerRuntime(store, { nowMs }, { today }, backgroundScope, { _, error -> logs += error })
+        TimerRuntime(store, { nowMs }, { today.atTime(timeOfDay) }, backgroundScope, { _, error -> logs += error })
 
     private suspend fun TimerRuntime.watch(vararg viewers: ChildId) =
         assertEquals(CommandResult.Ok, dispatch(Command.Select(viewers.toSet())))
@@ -112,7 +114,7 @@ class TimerRuntimeTest {
 
     @Test
     fun `start tự đếm mỗi giây, stop thì thôi và lưu`() = runTest {
-        val runtime = TimerRuntime(store, { testScheduler.currentTime }, { today }, backgroundScope)
+        val runtime = TimerRuntime(store, { testScheduler.currentTime }, { today.atTime(timeOfDay) }, backgroundScope)
         runtime.watch(ChildId.CHI)
         runtime.start()
         runtime.start()
@@ -185,7 +187,7 @@ class TimerRuntimeTest {
         val runtime = TimerRuntime(
             store,
             { onClockRead?.also { onClockRead = null }?.invoke(); nowMs },
-            { today },
+            { today.atTime(timeOfDay) },
             backgroundScope,
         )
         runtime.watch(ChildId.CHI)
@@ -345,7 +347,7 @@ class TimerRuntimeTest {
 
     @Test
     fun `stop rồi start lại thì không tính thời gian đã dừng`() = runTest {
-        val runtime = TimerRuntime(store, { testScheduler.currentTime }, { today }, backgroundScope)
+        val runtime = TimerRuntime(store, { testScheduler.currentTime }, { today.atTime(timeOfDay) }, backgroundScope)
         runtime.watch(ChildId.CHI)
         runtime.start()
         advanceTimeBy(10_000)
@@ -447,5 +449,42 @@ class TimerRuntimeTest {
 
         assertEquals(Session.Choosing, runtime.state.value.session)
         assertEquals(CHI_SEC - 30, runtime.left(ChildId.CHI))
+    }
+
+    @Test
+    fun `tới giờ đi ngủ thì TV khoá, lưu giờ đã xem, sáng ra tự mở`() = runTest {
+        val runtime = runtime()
+        val warnings = warningsOf(runtime)
+        timeOfDay = LocalTime.of(20, 54)
+        assertEquals(CommandResult.Ok, runtime.dispatch(Command.SetBedtime(21 * 60)))
+        runtime.watch(ChildId.CHI)
+
+        timeOfDay = LocalTime.of(20, 55)
+        runtime.ticks(1)
+        runCurrent()
+        assertEquals(listOf(5), warnings)
+
+        timeOfDay = LocalTime.of(21, 0)
+        runtime.ticks(1)
+        assertEquals(Session.Bedtime, runtime.state.value.session)
+        assertEquals(1L, store.saved?.budget?.usedSec?.get(ChildId.CHI))
+        assertEquals(Session.Bedtime, runtime().state.value.session)
+
+        today = FRIDAY.plusDays(1)
+        timeOfDay = LocalTime.of(6, 0)
+        runtime.ticks(1)
+        assertEquals(Session.Choosing, runtime.state.value.session)
+    }
+
+    @Test
+    fun `bố mẹ mở cho xem tối nay thì mở lại app vẫn còn được mở`() = runTest {
+        val runtime = runtime()
+        timeOfDay = LocalTime.of(22, 0)
+        runtime.dispatch(Command.SetBedtime(21 * 60))
+        assertEquals(Session.Bedtime, runtime.state.value.session)
+
+        assertEquals(CommandResult.Ok, runtime.dispatch(Command.Unlock))
+
+        assertEquals(Session.Choosing, runtime().state.value.session)
     }
 }
