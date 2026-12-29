@@ -102,7 +102,7 @@ class EndToEndTest {
         press(KeyEvent.KEYCODE_HOME)
         sees(LOCKED)
         openSettings()
-        await("Settings to be sent home") { !resumedActivity().contains("settings", ignoreCase = true) }
+        sentHome()
         sees(LOCKED)
         assertEquals(Session.Locked, session)
 
@@ -140,7 +140,7 @@ class EndToEndTest {
         // Dải "Phần này của bố mẹ" không nhận chạm nên không có trong cây accessibility. Đang xem thì app
         // không phủ gì, nên cửa sổ duy nhất của nó là dải này.
         await("the parents-only notice") { PACKAGE_WINDOW.containsMatchIn(shell("dumpsys window windows")) }
-        await("Settings to be sent home") { !resumedActivity().contains("settings", ignoreCase = true) }
+        sentHome()
         watching(ChildId.CHI)
     }
 
@@ -239,6 +239,8 @@ class EndToEndTest {
 
     private fun openSettings() {
         shell("am start -a android.settings.SETTINGS")
+        // Cho Cài đặt kịp mở, kẻo kiểm tra lúc nó còn chưa lên.
+        SystemClock.sleep(2000)
     }
 
     private fun press(code: Int, pause: Long = 700) {
@@ -247,9 +249,10 @@ class EndToEndTest {
         SystemClock.sleep(pause)
     }
 
-    private fun resumedActivity(): String {
-        val line = shell("dumpsys activity activities").lineSequence().firstOrNull { "mResumedActivity" in it }
-        return checkNotNull(line) { "no resumed activity found" }
+    /** Cài đặt không còn ở trước mặt. Lúc đang chuyển app thì dumpsys có thể chưa ghi app nào, nên chờ. */
+    private fun sentHome() = await("Settings to be sent home") {
+        val resumed = shell("dumpsys activity activities").lineSequence().firstOrNull { "mResumedActivity" in it }
+        resumed != null && !resumed.contains("settings", ignoreCase = true)
     }
 
     private fun <T> onMain(block: () -> T): T {
