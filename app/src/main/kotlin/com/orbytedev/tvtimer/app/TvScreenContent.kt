@@ -22,7 +22,7 @@ internal fun TvScreenContent(screen: TvScreen, version: String?, onAction: (TvAc
         is TvScreen.Waiting -> WaitingScreen(screen, onAction)
         is TvScreen.ParentCode -> ParentCodeScreen(screen, onAction)
         is TvScreen.TimeUp -> TimeUpScreen(screen, onAction)
-        TvScreen.Locked -> LockedScreen(onAction)
+        is TvScreen.Locked -> LockedScreen(screen, onAction)
         TvScreen.Bedtime -> BedtimeScreen(onAction)
         is TvScreen.Updating -> UpdatingScreen(screen)
     }

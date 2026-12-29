@@ -13,7 +13,8 @@ sealed interface TvScreen {
     data class Waiting(val viewers: Set<ChildId>) : TvScreen
     data class ParentCode(val error: CodeError? = null) : TvScreen
     data class TimeUp(val expired: Set<ChildId>, val canContinue: Set<ChildId>) : TvScreen
-    data object Locked : TvScreen
+    /** [timeLeft]: các bé bị khoá còn giờ, nên được phép hứa là giờ xem còn nguyên. */
+    data class Locked(val timeLeft: Boolean = true) : TvScreen
     data object Bedtime : TvScreen
 
     /** Đang tải bản mới. [percent] 100 là tải xong, sắp hỏi cài. */

@@ -45,7 +45,7 @@ class TimerAccessibilityServiceTest {
     @Test
     fun aScreenThatCannotBeCoveredIsTriedAgain() {
         refuseWindows(2)
-        service.show(TvScreen.Locked)
+        service.show(TvScreen.Locked())
         assertFalse(service.overlay.isBlocking)
         waitOneSecond()
         assertFalse(service.overlay.isBlocking)
@@ -56,7 +56,7 @@ class TimerAccessibilityServiceTest {
     @Test
     fun noRetryOnceTheScreenIsNoLongerWanted() {
         refuseWindows(1)
-        service.show(TvScreen.Locked)
+        service.show(TvScreen.Locked())
         service.show(null)
         waitOneSecond()
         assertFalse(service.overlay.isBlocking)
@@ -65,7 +65,7 @@ class TimerAccessibilityServiceTest {
     @Test
     fun noRetryOnceTheServiceIsDestroyed() {
         refuseWindows(1)
-        service.show(TvScreen.Locked)
+        service.show(TvScreen.Locked())
         service.onDestroy()
         waitOneSecond()
         assertFalse(service.overlay.isBlocking)

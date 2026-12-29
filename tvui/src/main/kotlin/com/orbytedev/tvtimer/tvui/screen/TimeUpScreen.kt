@@ -48,8 +48,8 @@ fun TimeUpScreen(screen: TvScreen.TimeUp, onAction: (TvAction) -> Unit) {
         TvText("Cho mắt nghỉ ngơi thôi nào!", 62, Modifier.padding(top = 11.dp))
         TvText(
             when {
-                dino -> "Khủng long đi nghỉ rồi. Sóc cũng nghỉ nhé!"
-                screen.expired == setOf(ChildId.CHI) -> "Coca giỏi lắm! Mai mình xem tiếp nhé."
+                dino -> "Khủng long đi nghỉ rồi. ${ChildId.EM.displayName} cũng nghỉ nhé!"
+                screen.expired == setOf(ChildId.CHI) -> "${ChildId.CHI.displayName} giỏi lắm! Mai mình xem tiếp nhé."
                 else -> "Hai chị em giỏi lắm! Mai mình xem tiếp nhé."
             },
             30,
@@ -104,7 +104,7 @@ private fun Suggestion(@DrawableRes icon: Int, label: String) {
 
 /** Bố mẹ khoá TV từ điện thoại (ảnh 11): cả hai bé cùng ổ khoá, chỉ có nút mở khoá. */
 @Composable
-fun LockedScreen(onAction: (TvAction) -> Unit) {
+fun LockedScreen(screen: TvScreen.Locked, onAction: (TvAction) -> Unit) {
     val unlock = remember { FocusRequester() }
     Column(
         Modifier.fillMaxSize().background(TvColors.TimeUpNightBackground),
@@ -114,7 +114,7 @@ fun LockedScreen(onAction: (TvAction) -> Unit) {
         Image(painterResource(R.drawable.ic_locked), contentDescription = null)
         TvText("Bố mẹ tạm khoá TV rồi", 62, Modifier.padding(top = 12.dp))
         TvText(
-            "Mình chờ một chút nhé. Giờ xem của con vẫn còn nguyên!",
+            if (screen.timeLeft) "Mình chờ một chút nhé. Giờ xem của con vẫn còn nguyên!" else "Mình chờ một chút nhé.",
             31,
             Modifier.padding(top = 32.dp),
             weight = FontWeight.Bold,
@@ -175,7 +175,7 @@ private fun TimeUpScreenPreview() =
 
 @Preview(widthDp = 960, heightDp = 540)
 @Composable
-private fun LockedScreenPreview() = TvTheme { LockedScreen {} }
+private fun LockedScreenPreview() = TvTheme { LockedScreen(TvScreen.Locked()) {} }
 
 @Preview(widthDp = 960, heightDp = 540)
 @Composable

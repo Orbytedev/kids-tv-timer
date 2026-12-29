@@ -46,7 +46,7 @@ class DeadWindowTokenTest {
         Handler(Looper.getMainLooper()).post {
             // Có hạn giờ, để test lỗi giữa chừng cũng không treo luồng chính.
             release.await(10, TimeUnit.SECONDS)
-            service.show(TvScreen.Locked)
+            service.show(TvScreen.Locked())
             covered = service.overlay.isBlocking
             shown.countDown()
         }

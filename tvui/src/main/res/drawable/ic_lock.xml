@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ổ khoá trên nút cần bố mẹ. -->
+<!-- Ổ khoá ở nút "Đổi người xem": hiện chỉ là hình, bấm vào không hỏi mã. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="30dp"
     android:height="30dp"

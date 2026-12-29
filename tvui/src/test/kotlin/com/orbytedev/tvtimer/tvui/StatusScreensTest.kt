@@ -139,7 +139,7 @@ class StatusScreensTest {
 
     @Test
     fun lockedUnlockButtonShowsTheFocusRing() {
-        show { LockedScreen(actions::add) }
+        show { LockedScreen(TvScreen.Locked(), actions::add) }
         screen().assertColor(640, 575, 0xFFD23F)
     }
 
@@ -175,6 +175,24 @@ class StatusScreensTest {
     }
 
     @Test
+    fun `nút mở khoá trên màn hết giờ có viền focus`() {
+        timeUp(setOf(ChildId.CHI))
+        screen().assertColor(444, 582, 0xFFD23F) // viền vàng phía trên nút
+    }
+
+    @Test
+    fun `cả hai bé cùng hết giờ thì nhắc cả hai`() {
+        timeUp(setOf(ChildId.CHI, ChildId.EM))
+        text("Hai chị em giỏi lắm! Mai mình xem tiếp nhé.").assertIsDisplayed()
+    }
+
+    @Test
+    fun `khoá khi bé đã hết giờ thì không hứa giờ còn nguyên`() {
+        show { LockedScreen(TvScreen.Locked(timeLeft = false), actions::add) }
+        text("Mình chờ một chút nhé.").assertIsDisplayed()
+    }
+
+    @Test
     fun `đang tải thì có phần trăm và không có nút nào`() {
         show { UpdatingScreen(TvScreen.Updating(45)) }
 
@@ -202,7 +220,7 @@ class StatusScreensTest {
 
     @Test
     fun lockedScreenOnlyOffersTheParentUnlock() {
-        show { LockedScreen(actions::add) }
+        show { LockedScreen(TvScreen.Locked(), actions::add) }
         text("Bố mẹ tạm khoá TV rồi").assertIsDisplayed()
         text("Mình chờ một chút nhé. Giờ xem của con vẫn còn nguyên!").assertIsDisplayed()
         compose.onAllNodes(hasClickAction()).assertCountEquals(1)
