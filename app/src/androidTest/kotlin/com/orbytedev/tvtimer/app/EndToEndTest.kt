@@ -232,7 +232,12 @@ class EndToEndTest {
 
     @Test
     fun thePhonePicksTheViewerAndSeesTheTimeWatched() {
-        assertTrue(phone.get("/").contains("<html", ignoreCase = true))
+        // Góc màn hình chọn ghi bản app đang chạy, để bố mẹ biết TV đã cập nhật chưa.
+        sees("v${graph.versionName}")
+        // Trang lấy từ APK: CSS và script nằm luôn trong đó, kèm mã bản để điện thoại biết trang đã cũ.
+        val page = phone.get("/")
+        assertTrue(Regex("""name="app-version" content="[0-9a-f]{16}"""").containsMatchIn(page))
+        assertTrue("<style>" in page && "async function boot()" in page)
         assertTrue(JSONObject(phone.get("/api/update")).getString("current").startsWith("0.1."))
 
         phone.command("SWITCH_VIEWER", "child" to "EM")

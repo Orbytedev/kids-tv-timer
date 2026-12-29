@@ -66,6 +66,16 @@ test('a locked authenticator login drops the code so the PIN can be tried alone'
   await expect(page.locator('#totp-code')).toHaveValue('');
 });
 
+test('tapping the PIN field wakes the connection to the TV before the PIN is sent', async ({ page }) => {
+  const tv = new FakeTv();
+  await atLogin(page, tv);
+  const asked = () => tv.calls.filter((call) => call.path === '/api/status').length;
+  const before = asked();
+  await page.getByLabel('PIN', { exact: true }).focus();
+  await expect.poll(asked).toBe(before + 1);
+  expect(tv.posts('/api/login')).toEqual([]);
+});
+
 test('a login lost on the network is sent once more', async ({ page }) => {
   const tv = new FakeTv();
   let tries = 0;
@@ -173,14 +183,12 @@ test('a TV that answers with an error says so, and can be asked again', async ({
   await expect(title(page)).toBeVisible();
 });
 
-test('a script that cannot be fetched is reported after 8 seconds', async ({ page }) => {
+test('the page works without asking for its script or stylesheet', async ({ page }) => {
   const tv = new FakeTv();
-  await page.clock.install();
-  const file = tv.file.bind(tv);
-  tv.file = (route, pathname) => (pathname === '/app.js' ? route.abort() : file(route, pathname));
   await tv.open(page);
-  await page.clock.runFor(9_000);
-  await expect(page.getByText('Chưa tìm thấy TV')).toBeVisible();
+  await expect(title(page)).toBeVisible();
+  expect(tv.files).toContain('/');
+  expect(tv.files.filter((file) => /\.(js|css)$/.test(file))).toEqual([]);
 });
 
 test('a phone signed out elsewhere goes back to the login', async ({ page }) => {
@@ -191,12 +199,62 @@ test('a phone signed out elsewhere goes back to the login', async ({ page }) => 
   await expect(page.locator('#login')).toBeVisible();
 });
 
-test('the page reloads itself after the TV app is updated', async ({ page }) => {
+const loads = (page) => {
+  const seen = { count: 0 };
+  page.on('load', () => { seen.count++; });
+  return seen;
+};
+
+test('the page reloads itself once after the TV app is updated', async ({ page }) => {
   const tv = new FakeTv();
+  const seen = loads(page);
   await tv.open(page);
   await expect(title(page)).toBeVisible();
-  const reloaded = page.waitForEvent('load');
-  tv.version = '0.1.6';
-  await reloaded;
+  tv.version = 'newer';
+  await expect.poll(() => seen.count).toBe(2);
+  await expect(title(page)).toBeVisible();
+  await expect(page.locator('meta[name="app-version"]')).toHaveAttribute('content', 'newer');
+});
+
+test('a phone that keeps showing the old page does not reload forever', async ({ page }) => {
+  const tv = new FakeTv();
+  const seen = loads(page);
+  await page.clock.install();
+  await tv.open(page);
+  await expect(title(page)).toBeVisible();
+  // TV nói bản mới, nhưng trang lấy về vẫn là trang cũ.
+  const served = tv.version;
+  const file = tv.file.bind(tv);
+  tv.file = (route, pathname) => {
+    const current = tv.version;
+    tv.version = served;
+    const done = file(route, pathname);
+    tv.version = current;
+    return done;
+  };
+  tv.version = 'newer';
+  await page.clock.runFor(3_000);
+  await expect.poll(() => seen.count).toBe(2);
+  const asked = tv.calls.length;
+  await page.clock.runFor(10_000);
+  await expect.poll(() => tv.calls.length).toBeGreaterThan(asked);
+  expect(seen.count).toBe(2);
+});
+
+test('the old page stays when the new one cannot be fetched', async ({ page }) => {
+  const tv = new FakeTv();
+  const seen = loads(page);
+  await tv.open(page);
+  await expect(title(page)).toBeVisible();
+  const file = tv.file.bind(tv);
+  let failed = 0;
+  tv.file = (route, pathname) => {
+    if (pathname !== '/') return file(route, pathname);
+    failed++;
+    return route.abort('connectionrefused');
+  };
+  tv.version = 'newer';
+  await expect.poll(() => failed).toBeGreaterThan(1);
+  expect(seen.count).toBe(1);
   await expect(title(page)).toBeVisible();
 });

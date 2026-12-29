@@ -1,6 +1,7 @@
 'use strict';
 // TV giả nằm trong trình duyệt: phát file thật của trang từ server/src/main/resources/web và trả lời
 // /api theo trạng thái mà từng test đặt. Luật tính giờ đã có test ở core, ở đây chỉ kiểm trang.
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
@@ -10,6 +11,17 @@ const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css',
   '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json',
 };
+
+// Trang như TV phục vụ (PhonePage.kt): CSS và script nằm luôn trong HTML, kèm mã bản là hash của trang.
+function page() {
+  const read = (name) => fs.readFileSync(path.join(WEB, name), 'utf8');
+  const inlined = read('index.html')
+    .replace('<link rel="stylesheet" href="style.css">', () => `<style>\n${read('style.css')}</style>`)
+    .replace(/\(function load\(\) \{.*?\}\)\(\);\n<\/script>/s, () => `</script>\n<script>\n${read('app.js')}</script>`);
+  const version = crypto.createHash('sha256').update(inlined).digest('hex').slice(0, 16);
+  const stamp = '<meta name="app-version" content="">';
+  return { version, html: inlined.replace(stamp, `<meta name="app-version" content="${version}">`) };
+}
 
 function kid(id, name, more) {
   return { id, name, remainingSec: 1800, limitTodayMin: 60, weekdayMin: 60, weekendMin: 90, ...more };
@@ -37,7 +49,11 @@ class FakeTv {
   state = freshState();
   pinSet = true;
   loggedIn = true;
-  version = '0.1.5';
+  // Bản trang mà TV đang phục vụ; test đổi nó để giả lần TV cập nhật.
+  page = page();
+  version = this.page.version;
+  // Đường dẫn của mọi file trình duyệt đã hỏi, ngoài API.
+  files = [];
   update = { current: '0.1.5', latest: null, phase: 'IDLE', error: null };
   // TV tắt hoặc ngoài mạng.
   down = false;
@@ -93,7 +109,12 @@ class FakeTv {
   }
 
   file(route, pathname) {
-    const name = pathname === '/' ? 'index.html' : pathname.slice(1);
+    this.files.push(pathname);
+    if (pathname === '/' || pathname === '/index.html') {
+      const html = this.page.html.replace(`content="${this.page.version}"`, `content="${this.version}"`);
+      return route.fulfill({ contentType: TYPES['.html'], body: html });
+    }
+    const name = pathname.slice(1);
     const file = path.join(WEB, name);
     if (!fs.existsSync(file)) return route.fulfill({ status: 404 });
     return route.fulfill({ contentType: TYPES[path.extname(file)], body: fs.readFileSync(file) });
