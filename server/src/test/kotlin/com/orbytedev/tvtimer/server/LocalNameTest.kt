@@ -24,6 +24,23 @@ class LocalNameTest {
     private val port = DatagramSocket(0).use { it.localPort }
 
     @Test
+    fun `gives the name up when another machine turns out to hold it`() = runBlocking<Unit> {
+        assumeNotNull(address)
+        val name = LocalName(port)
+        try {
+            name.publish(address)
+            withTimeout(10_000) { name.held.first { it } }
+            DatagramSocket().use { other ->
+                val claim = answer(TV_HOSTNAME, byteArrayOf(10, 0, 0, 2))
+                other.send(DatagramPacket(claim, claim.size, InetSocketAddress(address, port)))
+            }
+            withTimeout(10_000) { name.held.first { !it } }
+        } finally {
+            name.publish(null)
+        }
+    }
+
+    @Test
     fun `takes the name, answers a question, and gives it up`() = runBlocking<Unit> {
         assumeNotNull(address)
         val name = LocalName(port)

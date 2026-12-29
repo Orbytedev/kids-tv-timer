@@ -53,14 +53,15 @@ function show(name) {
 
 // Mở bằng IP mà điện thoại hiểu được tên của TV thì chuyển sang tên: bookmark và đăng nhập không mất khi
 // TV đổi IP. Không hiểu (Android cũ) thì ở lại, không báo gì.
-async function movedToName(name) {
-  if (!name || !/^\d{1,3}(\.\d{1,3}){3}$/.test(location.hostname)) return false;
+async function movedToName({ localName: name, id }) {
+  if (!name || !id || !/^\d{1,3}(\.\d{1,3}){3}$/.test(location.hostname)) return false;
   const origin = `${location.protocol}//${name}${location.port ? ':' + location.port : ''}`;
   const abort = new AbortController();
   const deadline = setTimeout(() => abort.abort(), NAME_TIMEOUT_MS);
   try {
-    // no-cors: chỉ cần biết có tới được hay không, không đọc câu trả lời.
-    await fetch(origin + '/api/status', { mode: 'no-cors', cache: 'no-store', signal: abort.signal });
+    // Phải đúng là TV này: máy khác trong nhà cũng có thể đang tên tv.
+    const response = await fetch(origin + '/api/status', { cache: 'no-store', signal: abort.signal });
+    if ((await response.json()).id !== id) return false;
   } catch {
     return false;
   } finally {
@@ -70,11 +71,17 @@ async function movedToName(name) {
   return true;
 }
 
+let triedName = false;
+
 async function boot() {
   try {
     const status = await api('/api/status');
     if (status.status !== 200) throw new Error('status ' + status.status);
-    if (await movedToName(status.data.localName)) return;
+    // Chỉ thử lúc mới mở trang: chuyển sau khi đăng nhập thì lại phải nhập PIN ngay.
+    if (!triedName) {
+      triedName = true;
+      if (await movedToName(status.data)) return;
+    }
     if (!status.data.pinSet) return show('setup');
     const current = await api('/api/state');
     if (current.status === 401) return show('login');

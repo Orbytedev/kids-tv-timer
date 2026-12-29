@@ -137,7 +137,8 @@ private fun PhoneAddress(url: String?, nameUrl: String?, modifier: Modifier) {
         if (url == null) {
             TvText("TV chưa có mạng", 20, weight = FontWeight.Medium, color = TvColors.TextSecondary)
         } else {
-            val address = displayAddress(nameUrl ?: url)
+            // Điện thoại không hiểu tên .local thì gõ địa chỉ số ở dòng dưới.
+            val address = listOfNotNull(nameUrl, url).joinToString("\n", transform = ::displayAddress)
             TvText(
                 "Bố mẹ quét mã\n$address",
                 20,

@@ -11,6 +11,7 @@ import java.net.InetSocketAddress
 import java.net.MulticastSocket
 import java.net.NetworkInterface
 import java.net.SocketTimeoutException
+import kotlin.random.Random
 
 private const val MDNS_PORT = 5353
 private const val MDNS_GROUP = "224.0.0.251"
@@ -18,13 +19,15 @@ private const val PROBES = 3
 private const val PROBE_WAIT_MS = 250L
 private const val ANNOUNCE_AGAIN_MS = 1_000L
 private const val RETRY_MS = 60_000L
+private const val RETRY_SPREAD_MS = 5_000L
 private const val MAX_PACKET = 9_000
 
 /**
  * Answers mDNS questions for [TV_HOSTNAME] with the TV's address. Android 9 has no way to ask the system for a
  * host name (NsdManager only registers services), so the app answers itself.
  *
- * The name is left alone while another machine holds it, and tried again every minute.
+ * The name is left alone while another machine holds it, also one that turns up later, and tried again every
+ * minute or so.
  *
  * @param log receives what went wrong; the phone page keeps working by address either way.
  */
@@ -80,7 +83,8 @@ class LocalName(
                     if (!isClosed()) log("Không trả lời được tên $TV_HOSTNAME", e)
                 }
                 setHeld(false)
-                synchronized(lock) { if (!closed) lock.wait(RETRY_MS) }
+                // Spread out, so two TVs that collided do not collide again.
+                synchronized(lock) { if (!closed) lock.wait(RETRY_MS + Random.nextLong(RETRY_SPREAD_MS)) }
             }
         }
 
@@ -115,10 +119,7 @@ class LocalName(
                     if (left <= 0) break
                     socket.soTimeout = left.toInt().coerceAtLeast(1)
                     val (message, _) = receive(socket, buffer) ?: continue
-                    if (message != null && claimsName(message, TV_HOSTNAME, address.address)) {
-                        log("Máy khác trong nhà đang dùng tên $TV_HOSTNAME", null)
-                        return
-                    }
+                    if (message != null && takenElsewhere(message)) return
                 }
             }
             val announcement = answer(TV_HOSTNAME, address.address)
@@ -134,11 +135,17 @@ class LocalName(
                 }
                 val (message, from) = receive(socket, buffer) ?: continue
                 if (message == null) continue
+                if (takenElsewhere(message)) return
                 val legacy = from.port != port
                 val reply = replyTo(message, TV_HOSTNAME, address.address, legacy) ?: continue
                 send(socket, reply, if (legacy) from else group)
             }
         }
+
+        private fun takenElsewhere(message: Message): Boolean =
+            claimsName(message, TV_HOSTNAME, address.address).also {
+                if (it) log("Máy khác trong nhà đang dùng tên $TV_HOSTNAME", null)
+            }
 
         private fun receive(socket: MulticastSocket, buffer: ByteArray): Pair<Message?, InetSocketAddress>? {
             val packet = DatagramPacket(buffer, buffer.size)

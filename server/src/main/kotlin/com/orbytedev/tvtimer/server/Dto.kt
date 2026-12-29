@@ -14,7 +14,7 @@ private const val MAX_DELTA_MIN = 240
 private const val MAX_LIMIT_MIN = 1440
 
 @Serializable
-data class StatusDto(val pinSet: Boolean, val localName: String? = null)
+data class StatusDto(val pinSet: Boolean, val localName: String? = null, val id: String? = null)
 
 @Serializable
 data class SetupDto(val code: String, val pin: String)

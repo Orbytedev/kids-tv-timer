@@ -66,7 +66,11 @@ class DevServer(
             return exchange.reply(403)
         }
         when {
-            path == "/api/status" && !post -> exchange.reply(200, """{"pinSet":$pinSet${localName?.let { ",\"localName\":\"$it\"" }.orEmpty()}}""")
+            path == "/api/status" && !post -> {
+                exchange.requestHeaders.getFirst("Origin")?.let { exchange.responseHeaders.add("Access-Control-Allow-Origin", it) }
+                val name = localName?.let { ",\"localName\":\"$it\",\"id\":\"dev\"" }.orEmpty()
+                exchange.reply(200, """{"pinSet":$pinSet$name}""")
+            }
             path == "/api/setup" && post -> setUp(exchange, body)
             path == "/api/login" && post -> login(exchange, body)
             !loggedIn(exchange) -> exchange.reply(401)
