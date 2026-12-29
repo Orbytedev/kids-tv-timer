@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Lịch sử xem</title>
+<link rel="stylesheet" href="./vendor/google-fonts/fonts.css">
+<script src="./vendor/open-from-disk.js" data-key="03132642-1e94-4ec9-aff9-77d682133bf5" data-page="History.dc.html" onerror="if(location.protocol==='file:')document.addEventListener('DOMContentLoaded',function(){document.body.textContent='This page needs the files beside it. Extract the whole .zip file first, then open the page from the extracted folder.'})"></script>
+<script src="./vendor/react.js"></script>
+<script src="./vendor/react-dom.js"></script>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#3A2B94}a:hover{color:#2A1F70}button,input{font-family:inherit}button{cursor:pointer}button:disabled{opacity:.35;cursor:default}</style>
+</helmet>
+<div style="width: 390px; min-height: 1300px; box-sizing: border-box; padding: 20px 16px; display: flex; flex-direction: column; gap: 12px; background: #F2F0FA; color: #1A1533; font-family: 'Baloo 2', system-ui, sans-serif">
+  <div style="display: flex; align-items: center; gap: 12px">
+    <a href="Main.dc.html" aria-label="Quay lại" style="width: 44px; height: 44px; border-radius: 14px; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A1533" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+    <h1 style="margin: 0; font-size: 26px; font-weight: 800">Lịch sử xem</h1>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+    <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="2">
+      <button onClick="{{ t.pick }}" aria-pressed="{{ t.on }}" style="height: 46px; border-radius: 14px; border: 2px solid {{ t.color }}; background: {{ t.bg }}; color: {{ t.fg }}; font-size: 17px; font-weight: 800">{{ t.name }}</button>
+    </sc-for>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; background: #E0DDF2; border-radius: 16px; padding: 4px">
+    <sc-for list="{{ modes }}" as="m" hint-placeholder-count="4">
+      <button onClick="{{ m.pick }}" aria-pressed="{{ m.on }}" style="height: 44px; border: 0; border-radius: 12px; background: {{ m.bg }}; color: #1A1533; font-size: 15px; font-weight: 700">{{ m.name }}</button>
+    </sc-for>
+  </div>
+
+  <sc-if value="{{ notCustom }}" hint-placeholder-val="{{ true }}">
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <button onClick="{{ prev }}" disabled="{{ noPrev }}" aria-label="Kỳ trước" style="width: 44px; height: 44px; border: 0; border-radius: 14px; background: #FFFFFF; color: #1A1533; font-size: 24px">‹</button>
+      <div style="font-size: 18px; font-weight: 800">{{ periodLabel }}</div>
+      <button onClick="{{ next }}" disabled="{{ noNext }}" aria-label="Kỳ sau" style="width: 44px; height: 44px; border: 0; border-radius: 14px; background: #FFFFFF; color: #1A1533; font-size: 24px">›</button>
+    </div>
+  </sc-if>
+  <sc-if value="{{ custom }}" hint-placeholder-val="{{ false }}">
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <label style="font-size: 13px; color: #464066">Từ ngày<input type="date" value="{{ from }}" onChange="{{ setFrom }}" min="2025-01-01" max="2026-12-29" style="display: block; width: 100%; box-sizing: border-box; height: 44px; border: 2px solid #C3BCE2; border-radius: 12px; padding: 0 8px; font-size: 15px; color: #1A1533"></label>
+      <label style="font-size: 13px; color: #464066">Đến ngày<input type="date" value="{{ to }}" onChange="{{ setTo }}" min="2025-01-01" max="2026-12-29" style="display: block; width: 100%; box-sizing: border-box; height: 44px; border: 2px solid #C3BCE2; border-radius: 12px; padding: 0 8px; font-size: 15px; color: #1A1533"></label>
+    </div>
+  </sc-if>
+
+  <div style="background: #FFFFFF; border-radius: 22px; padding: 14px 16px">
+    <div style="font-size: 13px; color: #464066">Trung bình mỗi ngày</div>
+    <div style="font-size: 36px; font-weight: 800; line-height: 1.2">{{ average }}</div>
+    <div style="font-size: 15px; font-weight: 700">{{ change }}</div>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+    <sc-for list="{{ stats }}" as="s" hint-placeholder-count="3">
+      <div style="background: #FFFFFF; border-radius: 16px; padding: 10px 12px">
+        <div style="font-size: 12px; color: #464066">{{ s.label }}</div>
+        <div style="font-size: 20px; font-weight: 800">{{ s.value }}</div>
+      </div>
+    </sc-for>
+  </div>
+
+  <div style="background: #FFFFFF; border-radius: 22px; padding: 14px 12px; display: flex; flex-direction: column; gap: 6px">
+    <div style="display: flex; justify-content: space-between; font-size: 12px; color: #464066"><span>{{ chartTitle }}</span><span>cao nhất {{ top }}</span></div>
+    <div style="display: flex; align-items: flex-end; gap: 2px; height: 160px; border-bottom: 1px solid #C3BCE2">
+      <sc-for list="{{ bars }}" as="b" hint-placeholder-count="29">
+        <button onClick="{{ b.pick }}" aria-label="{{ b.aria }}" aria-pressed="{{ b.on }}" style="position: relative; flex: 1 1 0; min-width: 0; height: 160px; border: 0; padding: 0; background: {{ b.bg }}">
+          <span style="position: absolute; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: 24px; height: {{ b.h }}; background: {{ color }}; border-radius: 4px 4px 0 0"></span>
+          <span style="position: absolute; left: 0; right: 0; bottom: {{ b.limit }}; border-top: 2px solid #1A1533; opacity: .45"></span>
+        </button>
+      </sc-for>
+    </div>
+    <div style="display: flex; justify-content: space-between; font-size: 12px; color: #464066"><span>{{ first }}</span><span>{{ last }}</span></div>
+    <div style="font-size: 12px; color: #464066">Vạch ngang là mức được xem. Chạm vào cột để xem số.</div>
+    <div style="background: #F2F0FA; border-radius: 12px; padding: 8px 12px; font-size: 15px; font-weight: 700">{{ detail }}</div>
+  </div>
+
+  <div style="background: #FFFFFF; border-radius: 22px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+    <div style="font-size: 18px; font-weight: 800">Thói quen thay đổi ra sao</div>
+    <sc-for list="{{ insights }}" as="i" hint-placeholder-count="3">
+      <div style="display: flex; gap: 10px; font-size: 15px; line-height: 1.4"><span aria-hidden="true" style="width: 8px; height: 8px; margin-top: 7px; border-radius: 4px; flex: none; background: {{ color }}"></span><span>{{ i.text }}</span></div>
+    </sc-for>
+  </div>
+
+  <div style="background: #FFFFFF; border-radius: 22px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px">
+    <div style="font-size: 18px; font-weight: 800">Theo thứ trong tuần</div>
+    <sc-for list="{{ weekdays }}" as="w" hint-placeholder-count="7">
+      <div style="display: flex; align-items: center; gap: 8px; font-size: 14px">
+        <span style="width: 28px">{{ w.name }}</span>
+        <span style="flex-grow: 1; height: 12px"><span style="display: block; width: {{ w.width }}; height: 12px; border-radius: 0 4px 4px 0; background: {{ color }}"></span></span>
+        <strong style="width: 64px; text-align: right">{{ w.value }}</strong>
+      </div>
+    </sc-for>
+  </div>
+  <div style="font-size: 12px; color: #464066; text-align: center">Số liệu trong mock là dữ liệu mẫu</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1300}}'>
+const DAY = 86400000;
+const START = Date.UTC(2025, 0, 1);
+const TODAY = Date.UTC(2026, 11, 29);
+class Component extends DCLogic {
+  state = { kid: 'coca', mode: 'month', off: 0, sel: -1, from: '2026-10-01', to: '2026-12-29' };
+  fmt(m) {
+    m = Math.round(m);
+    if (m < 60) return m + ' phút';
+    const r = m % 60;
+    return Math.floor(m / 60) + 'g' + (r < 10 ? '0' : '') + r;
+  }
+  date(t) { const d = new Date(t); return d.getUTCDate() + '/' + (d.getUTCMonth() + 1); }
+  day(t, kid) {
+    const i = Math.round((t - START) / DAY);
+    const wd = new Date(t).getUTCDay();
+    const end = wd === 0 || wd === 6;
+    const limit = kid === 'coca' ? (end ? 120 : 90) : (end ? 60 : 45);
+    const x = Math.abs(Math.sin(i * 12.9898 + (kid === 'coca' ? 1 : 7)) * 43758.5453) % 1;
+    const month = new Date(t).getUTCMonth();
+    const summer = month === 5 || month === 6 ? 0.15 : 0;
+    const ratio = Math.min(1.2, Math.max(0, 0.88 - i * 0.00045 + summer + (end ? 0.08 : 0) + (x - 0.5) * 0.7));
+    return { t, wd, end, limit, used: x < 0.06 ? 0 : Math.round(limit * ratio / 5) * 5 };
+  }
+  days(a, b) {
+    const out = [];
+    for (let t = Math.max(a, START); t <= Math.min(b, TODAY); t += DAY) out.push(this.day(t, this.state.kid));
+    return out;
+  }
+  avg(list, key) { return list.length ? list.reduce((s, d) => s + d[key], 0) / list.length : 0; }
+  range() {
+    const { mode, off, from, to } = this.state;
+    if (mode === 'week') {
+      const a = Date.UTC(2026, 11, 28) - off * 7 * DAY;
+      return { a, b: a + 6 * DAY, pa: a - 7 * DAY, label: this.date(a) + ' – ' + this.date(a + 6 * DAY) };
+    }
+    if (mode === 'month') {
+      const a = Date.UTC(2026, 11 - off, 1);
+      const d = new Date(a);
+      return { a, b: Date.UTC(2026, 12 - off, 0), pa: Date.UTC(2026, 10 - off, 1), label: 'Tháng ' + (d.getUTCMonth() + 1) + '/' + d.getUTCFullYear() };
+    }
+    if (mode === 'year') {
+      const y = 2026 - off;
+      return { a: Date.UTC(y, 0, 1), b: Date.UTC(y, 11, 31), pa: Date.UTC(y - 1, 0, 1), label: 'Năm ' + y };
+    }
+    let a = Date.parse(from) || START, b = Date.parse(to) || TODAY;
+    if (a > b) { const c = a; a = b; b = c; }
+    return { a, b, pa: a - (b - a) - DAY, label: '' };
+  }
+  renderVals() {
+    const s = this.state;
+    const color = s.kid === 'coca' ? '#7A3EB0' : '#0F7470';
+    const r = this.range();
+    const list = this.days(r.a, r.b);
+    const prevEnd = Math.min(r.a - DAY, r.pa + (list.length - 1) * DAY);
+    const prev = r.pa >= START ? this.days(r.pa, prevEnd) : [];
+    const avg = this.avg(list, 'used');
+    const diff = prev.length ? Math.round(avg - this.avg(prev, 'used')) : null;
+    const over = (l) => l.filter((d) => d.used > d.limit).length;
+
+    const size = s.mode === 'year' || list.length > 120 ? 'month' : (list.length > 31 ? 'week' : 'day');
+    const groups = [];
+    list.forEach((d, i) => {
+      const dt = new Date(d.t);
+      const key = size === 'month' ? dt.getUTCFullYear() + '-' + dt.getUTCMonth() : (size === 'week' ? Math.floor(i / 7) : i);
+      let g = groups[groups.length - 1];
+      if (!g || g.key !== key) {
+        g = { key, days: [], name: size === 'month' ? 'T' + (dt.getUTCMonth() + 1) + '/' + dt.getUTCFullYear() : (size === 'week' ? 'Tuần từ ' + this.date(d.t) : this.date(d.t)) };
+        groups.push(g);
+      }
+      g.days.push(d);
+    });
+    const vals = groups.map((g) => ({ name: g.name, used: this.avg(g.days, 'used'), limit: this.avg(g.days, 'limit') }));
+    const max = Math.max(1, ...vals.map((v) => Math.max(v.used, v.limit)));
+    const sel = s.sel >= 0 && s.sel < vals.length ? s.sel : vals.length - 1;
+    const px = (m) => Math.round(m / max * 156) + 'px';
+    const per = size === 'day' ? '' : '/ngày';
+
+    let run = 0, best = 0;
+    list.forEach((d) => { run = d.used <= d.limit ? run + 1 : 0; best = Math.max(best, run); });
+    const we = list.filter((d) => d.end), wk = list.filter((d) => !d.end);
+    const insights = [];
+    if (diff !== null) insights.push(diff === 0 ? 'Thời gian xem trung bình gần như không đổi so với kỳ trước.' : 'Con xem ' + (diff < 0 ? 'ít hơn ' : 'nhiều hơn ') + this.fmt(Math.abs(diff)) + ' mỗi ngày so với kỳ trước.');
+    if (we.length && wk.length) {
+      const g = Math.round(this.avg(we, 'used') - this.avg(wk, 'used'));
+      insights.push('Cuối tuần xem ' + (g >= 0 ? 'nhiều hơn' : 'ít hơn') + ' ngày thường ' + this.fmt(Math.abs(g)) + ' mỗi ngày.');
+    }
+    insights.push('Vượt mức ' + over(list) + ' ngày' + (prev.length ? ', kỳ trước ' + over(prev) + ' ngày.' : '.'));
+    insights.push('Chuỗi dài nhất không vượt mức: ' + best + ' ngày liên tiếp.');
+
+    const wdVals = [1, 2, 3, 4, 5, 6, 0].map((n) => {
+      const l = list.filter((d) => d.wd === n);
+      return { name: n === 0 ? 'CN' : 'T' + (n + 1), v: l.length ? this.avg(l, 'used') : null };
+    });
+    const wdMax = Math.max(1, ...wdVals.map((w) => w.v || 0));
+
+    const pill = (on) => on ? '#FFFFFF' : 'transparent';
+    return {
+      color, insights: insights.map((text) => ({ text })),
+      tabs: [['coca', 'Coca', '#7A3EB0'], ['soc', 'Sóc', '#0F7470']].map(([id, name, c]) => ({
+        name, color: c, on: s.kid === id, bg: s.kid === id ? c : '#FFFFFF', fg: s.kid === id ? '#FFFFFF' : '#1A1533',
+        pick: () => this.setState({ kid: id })
+      })),
+      modes: [['week', 'Tuần'], ['month', 'Tháng'], ['year', 'Năm'], ['custom', 'Tuỳ chọn']].map(([id, name]) => ({
+        name, on: s.mode === id, bg: pill(s.mode === id), pick: () => this.setState({ mode: id, off: 0, sel: -1 })
+      })),
+      custom: s.mode === 'custom', notCustom: s.mode !== 'custom',
+      from: s.from, to: s.to,
+      setFrom: (e) => this.setState({ from: e.target.value, sel: -1 }),
+      setTo: (e) => this.setState({ to: e.target.value, sel: -1 }),
+      periodLabel: r.label,
+      prev: () => this.setState({ off: s.off + 1, sel: -1 }),
+      next: () => this.setState({ off: Math.max(0, s.off - 1), sel: -1 }),
+      noPrev: r.pa < START, noNext: s.off === 0,
+      average: this.fmt(avg),
+      change: diff === null ? 'Chưa có kỳ trước để so' : (diff === 0 ? 'Bằng kỳ trước' : (diff < 0 ? '↓ Giảm ' : '↑ Tăng ') + this.fmt(Math.abs(diff)) + ' so với kỳ trước'),
+      stats: [
+        { label: 'Tổng', value: this.fmt(list.reduce((a, d) => a + d.used, 0)) },
+        { label: 'Ngày trong mức', value: (list.length - over(list)) + '/' + list.length },
+        { label: 'Ngày không xem', value: String(list.filter((d) => d.used === 0).length) }
+      ],
+      chartTitle: size === 'day' ? 'Phút xem mỗi ngày' : (size === 'week' ? 'Trung bình ngày, theo tuần' : 'Trung bình ngày, theo tháng'),
+      top: this.fmt(max),
+      bars: vals.map((v, i) => ({
+        h: px(v.used), limit: px(v.limit), on: i === sel, bg: i === sel ? '#E8E5F7' : 'transparent',
+        aria: v.name + ': ' + this.fmt(v.used), pick: () => this.setState({ sel: i })
+      })),
+      first: vals.length ? vals[0].name : '', last: vals.length ? vals[vals.length - 1].name : '',
+      detail: vals.length ? vals[sel].name + ': xem ' + this.fmt(vals[sel].used) + per + ' · mức ' + this.fmt(vals[sel].limit) + per : 'Không có dữ liệu',
+      weekdays: wdVals.map((w) => ({ name: w.name, value: w.v === null ? '–' : this.fmt(w.v), width: Math.round((w.v || 0) / wdMax * 100) + '%' }))
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -65,6 +65,16 @@ TV hiện "Ai đang xem?": Coca, Sóc, Bố mẹ. Chỉ chọn một bé, bấm 
 
 **Giới hạn của cách B cần biết:** trang web trong mạng nhà không tự đẩy thông báo tới điện thoại. Muốn duyệt hoặc kiểm tra, bạn phải mở trang. Vắng nhà khi công tắc duyệt đang bật thì các bé chỉ xem được nếu bạn đọc mã một lần cho chúng.
 
+### Lịch sử xem
+- Mục đích: theo dõi thói quen xem của hai bé thay đổi ra sao theo tuần, tháng, năm.
+- TV giữ **mọi ngày**, không xoá. Mỗi ngày, mỗi bé: số giây đã xem, mức được xem, mức đặt của ngày đó, giờ được cộng hoặc bị trừ, và số giây xem trong từng giờ (0 đến 23; chưa hiện trên trang, chỉ có trong file tải về). Ngày lưu từ bản cũ chỉ có hai số đầu. Đồng hồ TV chạy lùi thì không ghi giờ.
+- Lưu ở TV: bảy ngày gần nhất trong `state.json`, cũ hơn trong `history.json`. Gỡ app là mất, nên có nút tải file.
+- Màn điện thoại: chọn bé; Tuần, Tháng, Năm hoặc Tuỳ chọn; lùi tới kỳ đầu tiên có dữ liệu. Gồm trung bình mỗi ngày và so với kỳ trước, tổng, số ngày không xem, số ngày xem hết giờ, số ngày được thêm giờ, biểu đồ (theo ngày; quá 31 ngày thì theo tuần; năm hoặc quá 120 ngày thì theo tháng), nhận xét, và trung bình theo thứ.
+- Ngày không bật TV tính là 0 phút, kể từ ngày bắt đầu ghi. Hôm nay chưa hết nên không tính vào trung bình, so sánh và các số đếm ngày; vẫn có trong tổng và biểu đồ.
+- "Xem hết giờ" là cuối ngày bé đã dùng hết mức được xem. Không đếm "vượt mức" vì hết giờ là TV khoá.
+- "So với kỳ trước" lấy cùng số ngày ở đầu kỳ trước; kỳ trước bắt đầu trước ngày ghi đầu tiên thì không so.
+- "Tải file (CSV)": mọi ngày, mỗi bé một dòng, tính bằng phút.
+
 ## 5. Cấu tạo (Kotlin, Android)
 
 | Phần | Việc |

@@ -55,6 +55,8 @@ class FakeTv {
   // Đường dẫn của mọi file trình duyệt đã hỏi, ngoài API.
   files = [];
   update = { current: '0.1.5', latest: null, phase: 'IDLE', error: null };
+  // Cả lịch sử cho /api/history; null là như history trong state.
+  days = null;
   // TV tắt hoặc ngoài mạng.
   down = false;
   // Mọi lời gọi API, theo thứ tự: { method, path, body }.
@@ -105,6 +107,7 @@ class FakeTv {
       this.loggedIn = false;
       return { status: 204 };
     }
+    if (apiPath === '/api/history') return { data: { days: this.days ?? this.state.history } };
     return { data: this.state };
   }
 

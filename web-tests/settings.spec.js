@@ -1,7 +1,7 @@
 'use strict';
 // Màn Cài đặt và Lịch sử xem.
 const { test, expect } = require('@playwright/test');
-const { FakeTv, kid } = require('./fake-tv');
+const { FakeTv, kid, day } = require('./fake-tv');
 
 async function open(page, hash, setUp = () => {}) {
   const tv = new FakeTv();
@@ -232,29 +232,119 @@ test('a phone already signed out is told the others are not', async ({ page }) =
   await expect(page.locator('#login .error')).toContainText('các máy khác thì chưa');
 });
 
-test('the history counts a day the TV was off as zero', async ({ page }) => {
-  await open(page, '#history');
-  await expect(page.locator('#total-label')).toHaveText('Tổng 3 ngày');
-  await expect(page.locator('#total')).toHaveText('1g30');
-  await expect(page.locator('#average')).toHaveText('30 phút');
-  await expect(page.locator('#detail-day')).toHaveText('Hôm nay, T5 31/12');
-  await expect(page.locator('#detail-used')).toHaveText('30 phút');
-  await expect(page.locator('#detail-rest')).toHaveText('30 phút');
+// Hôm nay là T5 31/12/2026. Bắt đầu ghi từ 1/11; các ngày không nêu là TV không bật.
+function records(tv) {
+  const entry = (date, chi, allowed = 60, bonus = 0) => ({
+    day: date,
+    usedSec: { CHI: chi * 60, EM: 0 },
+    allowedSec: { CHI: allowed * 60, EM: 3600 },
+    bonusSec: { CHI: bonus * 60, EM: 0 },
+  });
+  tv.days = [
+    entry('2026-11-01', 60),
+    entry('2026-12-28', 60),
+    entry('2026-12-29', 75, 75, 15),
+    entry('2026-12-31', 30),
+  ];
+  tv.state.history = [day('2026-12-29', 75, 0), day('2026-12-31', 30, 0)];
+}
 
-  // Cột kế cuối là hôm qua, ngày TV không bật.
-  await page.locator('#days button').nth(5).click();
-  await expect(page.locator('#detail-day')).toHaveText('Hôm qua, T4 30/12');
-  await expect(page.locator('#detail-used')).toHaveText('0 phút');
-  await expect(page.locator('#detail-allowed')).toHaveText('—');
+const openWeek = async (page, setUp = records) => {
+  const tv = await open(page, '#history', setUp);
+  await button(page, 'Tuần').click();
+  return tv;
+};
+
+test('the week counts a day the TV was off as zero and leaves today out of the average', async ({ page }) => {
+  await openWeek(page);
+  await expect(page.locator('#period-label')).toHaveText('28/12 – 3/1');
+  // Thứ Hai 60, thứ Ba 75, thứ Tư 0; hôm nay 30 chỉ vào tổng.
+  await expect(page.locator('#average')).toHaveText('45 phút');
+  await expect(page.locator('#total')).toHaveText('2g45');
+  await expect(page.locator('#idle-days')).toHaveText('1/3');
+  await expect(page.locator('#out-days')).toHaveText('2/3');
+  await expect(page.locator('#bonus-days')).toHaveText('1/3');
+  await expect(page.locator('#bars button')).toHaveCount(4);
+  await expect(page.locator('#bar-detail')).toHaveText('Hôm nay, T5 31/12: xem 30 phút · mức 1g00');
+
+  await page.locator('#bars button').nth(2).click();
+  await expect(page.locator('#bar-detail')).toHaveText('Hôm qua, T4 30/12: xem 0 phút · mức —');
+});
+
+test('a period is compared with the one before, as far as both are on record', async ({ page }) => {
+  await openWeek(page);
+  await expect(page.locator('#change')).toHaveText('↑ Tăng 45 phút so với kỳ trước');
+
+  await button(page, 'Tháng').click();
+  await button(page, 'Kỳ trước').click();
+  await expect(page.locator('#period-label')).toHaveText('Tháng 11/2026');
+  await expect(page.locator('#change')).toHaveText('Chưa có kỳ trước để so');
+  await expect(page.locator('#average')).toHaveText('2 phút');
+  // Không lùi quá ngày bắt đầu ghi.
+  await expect(button(page, 'Kỳ trước')).toBeDisabled();
+});
+
+test('a year shows one column a month', async ({ page }) => {
+  await open(page, '#history', records);
+  await button(page, 'Năm').click();
+  await expect(page.locator('#chart-title')).toHaveText('Trung bình ngày, theo tháng');
+  await expect(page.locator('#bars button')).toHaveCount(2);
+  await expect(page.locator('#first-bar')).toHaveText('T11/2026');
+});
+
+test('chosen dates can be typed in', async ({ page }) => {
+  await open(page, '#history', records);
+  await button(page, 'Tuỳ chọn').click();
+  await page.locator('#from').fill('2026-12-28');
+  await page.locator('#to').fill('2026-12-29');
+  await expect(page.locator('#total')).toHaveText('2g15');
+  await expect(page.locator('#bars button')).toHaveCount(2);
+});
+
+test('dates chosen the wrong way round change places', async ({ page }) => {
+  await open(page, '#history', records);
+  await button(page, 'Tuỳ chọn').click();
+  await page.locator('#to').fill('2026-12-28');
+  await page.locator('#from').fill('2026-12-29');
+  await expect(page.locator('#from')).toHaveValue('2026-12-28');
+  await page.locator('#from').fill('2026-11-01');
+  await expect(page.locator('#to')).toHaveValue('2026-12-29');
+});
+
+test('opening the page straight on the history raises no error', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await open(page, '#history', records);
+  await expect(page.locator('#total')).not.toHaveText('');
+  expect(errors).toEqual([]);
 });
 
 test('the history can show the other kid', async ({ page }) => {
-  await open(page, '#history');
+  await openWeek(page);
   await page.locator('#tabs').getByRole('button', { name: 'Sóc' }).click();
   await expect(page.locator('#total')).toHaveText('0 phút');
 });
 
+test('today keeps counting while the history is open', async ({ page }) => {
+  const tv = await openWeek(page);
+  await expect(page.locator('#total')).toHaveText('2g45');
+  tv.state.history = [day('2026-12-29', 75, 0), day('2026-12-31', 40, 0)];
+  await expect(page.locator('#total')).toHaveText('2g55');
+});
+
+test('the whole history is only asked for when its screen is open', async ({ page }) => {
+  const tv = await open(page, '#settings');
+  await expect.poll(() => tv.calls.some((call) => call.path === '/api/state')).toBe(true);
+  expect(tv.calls.some((call) => call.path === '/api/history')).toBe(false);
+});
+
+test('the history can be downloaded as a file', async ({ page }) => {
+  await open(page, '#history', records);
+  await expect(page.getByRole('link', { name: 'Tải file (CSV)' })).toHaveAttribute('href', 'api/history.csv');
+});
+
 test('with a wrong TV clock no day is called today', async ({ page }) => {
-  await open(page, '#history', (tv) => { tv.state.clockBehind = true; });
-  await expect(page.locator('#detail-day')).toHaveText('T5 31/12');
+  await openWeek(page, (tv) => { records(tv); tv.state.clockBehind = true; });
+  await expect(page.locator('#bar-detail')).toContainText('T5 31/12');
+  await expect(page.locator('#bar-detail')).not.toContainText('Hôm nay');
 });

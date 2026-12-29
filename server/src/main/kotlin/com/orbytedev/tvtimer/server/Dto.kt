@@ -9,6 +9,7 @@ import com.orbytedev.tvtimer.core.TimerState
 import com.orbytedev.tvtimer.core.UpdateError
 import com.orbytedev.tvtimer.core.UpdatePhase
 import com.orbytedev.tvtimer.core.UpdateStatus
+import com.orbytedev.tvtimer.core.allDays
 import com.orbytedev.tvtimer.core.allowedSec
 import com.orbytedev.tvtimer.core.limitTodayMin
 import com.orbytedev.tvtimer.core.recentDays
@@ -56,7 +57,13 @@ data class DayDto(
     val usedSec: Map<ChildId, Long>,
     /** Left out for a day saved before this was kept. */
     val allowedSec: Map<ChildId, Long> = emptyMap(),
+    /** Added minutes, in seconds. Only in [HistoryDto], and left out for a day saved before this was kept. */
+    val bonusSec: Map<ChildId, Long> = emptyMap(),
 )
+
+/** Every day on record, oldest first; the last one is the day now being counted. */
+@Serializable
+data class HistoryDto(val days: List<DayDto>)
 
 @Serializable
 data class StateDto(
@@ -179,6 +186,42 @@ fun TimerState.toDto(): StateDto {
         },
     )
 }
+
+fun TimerState.toHistoryDto() = HistoryDto(
+    allDays(history, settings, budget).map { day ->
+        DayDto(
+            day.day,
+            ChildId.entries.associateWith { day.usedSec[it] ?: 0 },
+            day.allowedSec,
+            day.bonusSec,
+        )
+    },
+)
+
+/**
+ * The whole history as a spreadsheet, one line per child per day, in minutes. Minutes by the hour are only here, the
+ * phone page does not show them. A cell is empty where nothing was recorded.
+ */
+fun TimerState.toCsv(): String {
+    val header = listOf("Ngày", "Bé", "Đã xem (phút)", "Mức được xem (phút)", "Mức đặt (phút)", "Cộng trừ (phút)") +
+        (0..23).map { "${it}h" }
+    val rows = allDays(history, settings, budget).flatMap { day ->
+        ChildId.entries.map { child ->
+            val used = day.usedSec[child] ?: 0
+            // Hours that do not add up to the time watched are left out: part of it was counted before the hours
+            // were kept, or while the clock was wrong.
+            val byHour = day.hourSec[child].orEmpty()
+            val hoursKnown = byHour.values.sum() >= used
+            listOf(day.day, child.displayName, minutes(used)) +
+                listOf(day.allowedSec[child], day.limitSec[child], day.bonusSec[child]).map { it?.let(::minutes).orEmpty() } +
+                (0..23).map { hour -> if (hoursKnown) minutes(byHour[hour] ?: 0) else "" }
+        }
+    }
+    // The mark at the start is how Excel knows that the file is UTF-8.
+    return "\uFEFF" + (listOf(header) + rows).joinToString("") { it.joinToString(",") + "\r\n" }
+}
+
+private fun minutes(seconds: Long) = (seconds / 60).toString()
 
 private val ChildId.displayName: String
     get() = when (this) {

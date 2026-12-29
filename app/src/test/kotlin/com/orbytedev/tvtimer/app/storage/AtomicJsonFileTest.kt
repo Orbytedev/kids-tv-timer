@@ -3,6 +3,7 @@ package com.orbytedev.tvtimer.app.storage
 import com.orbytedev.tvtimer.core.AuthData
 import com.orbytedev.tvtimer.core.Budget
 import com.orbytedev.tvtimer.core.ChildId
+import com.orbytedev.tvtimer.core.DayUsage
 import com.orbytedev.tvtimer.core.PersistedState
 import com.orbytedev.tvtimer.core.defaultSettings
 import org.junit.Assert.assertEquals
@@ -142,5 +143,68 @@ class AtomicJsonFileTest {
         FileStateStore(dir).save(state(600))
 
         assertEquals(true, main.readText().contains("\"approvalRequired\":false"))
+    }
+
+    private fun days(count: Int) = (1..count).map { DayUsage("2027-01-%02d".format(it), mapOf(ChildId.CHI to it * 60L)) }
+
+    @Test
+    fun onlyTheLatestSevenDaysStayInTheStateFileAndAllAreReadBack() {
+        FileStateStore(dir).save(state(600).copy(history = days(20)))
+
+        assertEquals(false, main.readText().contains("2027-01-13"))
+        assertEquals(true, main.readText().contains("2027-01-14"))
+        assertEquals(state(600).copy(history = days(20)), FileStateStore(dir).load())
+    }
+
+    @Test
+    fun theHistoryFileIsOnlyWrittenWhenADayLeavesTheStateFile() {
+        val store = FileStateStore(dir)
+        store.save(state(600).copy(history = days(8)))
+        val history = File(dir, "history.json")
+        history.delete()
+
+        store.save(state(615).copy(history = days(8)))
+        assertEquals(false, history.exists())
+        store.save(state(615).copy(history = days(9)))
+        assertEquals(true, history.exists())
+    }
+
+    @Test
+    fun aDayInBothFilesAfterAPowerCutIsReadOnce() {
+        val store = FileStateStore(dir)
+        store.save(state(600).copy(history = days(8)))
+        val before = main.readBytes()
+        store.save(state(0).copy(history = days(9)))
+        // Mất điện sau khi ghi history.json: state.json vẫn là bản cũ.
+        main.writeBytes(before)
+        bak.writeBytes(before)
+
+        assertEquals(days(8), FileStateStore(dir).load()?.history)
+    }
+
+    @Test
+    fun anUnreadableHistoryFileIsNotTakenForAnEmptyOne() {
+        FileStateStore(dir).save(state(600).copy(history = days(8)))
+        for (name in listOf("history.json", "history.json.bak")) {
+            File(dir, name).delete()
+            File(dir, name).mkdir()
+        }
+
+        assertThrows(IOException::class.java) { FileStateStore(dir).load() }
+    }
+
+    @Test
+    fun losingTheStateFileNeverWipesTheHistoryFile() {
+        FileStateStore(dir).save(state(600).copy(history = days(10)))
+        main.delete()
+        bak.delete()
+        val store = FileStateStore(dir)
+        assertNull(store.load())
+
+        val newer = (11..19).map { DayUsage("2027-01-%02d".format(it), emptyMap()) }
+        store.save(state(0).copy(history = newer))
+
+        val read = FileStateStore(dir).load()?.history?.map { it.day }
+        assertEquals((days(3) + newer).map { it.day }, read)
     }
 }

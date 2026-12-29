@@ -535,6 +535,7 @@ function buildKid(id) {
 
   const tab = button(kidClass, name, () => {
     historyKid = id;
+    selectedBar = null;
     drawHistory();
   });
   $('tabs').append(tab);
@@ -544,92 +545,324 @@ function buildKid(id) {
 
 // ---- Lịch sử xem ----
 
-let historyKid = Object.keys(KIDS)[0];
-// Ngày đang xem chi tiết, null là hôm nay.
-let historyDay = null;
-let shownHistory = '';
-const dayButtons = [];
+const DEFAULT_CUSTOM_DAYS = 90;
 
-function buildDays() {
-  for (let i = 0; i < 7; i++) {
-    const node = button('', undefined, () => {
-      // Cột cuối là hôm nay: giữ null để qua nửa đêm vẫn theo hôm nay.
-      historyDay = i === 6 ? null : dayButtons[i].time;
-      drawHistory();
-    });
-    const column = element('span', 'column');
-    const allowed = element('span', 'allowed');
-    const used = element('span', 'used');
-    const label = element('span');
-    column.append(allowed, used);
-    node.append(column, label);
-    $('days').append(node);
-    dayButtons.push({ node, allowed, used, label, time: 0 });
-  }
-}
+let historyKid = Object.keys(KIDS)[0];
+let mode = 'month';
+// Lùi mấy kỳ so với kỳ đang chạy.
+let periodsBack = 0;
+// Cột đang xem số, null là cột cuối.
+let selectedBar = null;
+let customFrom = null;
+let customTo = null;
+// Cả lịch sử, hỏi riêng vì dài: chỉ hỏi khi màn này đang mở. null là chưa có.
+let allDays = null;
+let allDaysKey = '';
+let loadingDays = false;
+let shownHistory = '';
 
 // today là null khi đồng hồ TV đang sai: lúc đó không biết ngày nào là hôm nay.
 function dayName(time, today) {
   const date = new Date(time);
-  const short = `${WEEKDAYS[date.getUTCDay()]} ${date.getUTCDate()}/${date.getUTCMonth() + 1}`;
+  const short = `${WEEKDAYS[date.getUTCDay()]} ${shortDate(time)}`;
   if (time === today) return 'Hôm nay, ' + short;
   if (today !== null && time === today - DAY_MS) return 'Hôm qua, ' + short;
   return short;
 }
 
+const shortDate = (time) => `${new Date(time).getUTCDate()}/${new Date(time).getUTCMonth() + 1}`;
+const isoDate = (time) => new Date(time).toISOString().slice(0, 10);
+const sum = (values) => values.reduce((a, b) => a + b, 0);
+const average = (values) => sum(values) / values.length;
+const isWeekend = (time) => [0, 6].includes(new Date(time).getUTCDay());
+const mondayOf = (time) => time - ((new Date(time).getUTCDay() + 6) % 7) * DAY_MS;
+
+// Dòng tóm tắt 7 ngày ở màn Hôm nay, lấy từ trạng thái nên không phải hỏi thêm.
+function drawSummary() {
+  const { history } = state;
+  const last = Date.parse(history[history.length - 1].day);
+  const count = (last - Date.parse(history[0].day)) / DAY_MS + 1;
+  // Cộng số phút đã làm tròn của từng ngày, để khớp với màn lịch sử.
+  const total = (id) => sum(history.map((entry) => watchedMin(entry.usedSec[id] ?? 0)));
+  $('history-total').textContent = `${count} ngày: ` +
+    Object.keys(KIDS).map((id) => `${KIDS[id].name} ${durationText(total(id))}`).join(' · ');
+}
+
+const historyOpen = () => screen === 'control' && !$('history-view').hidden;
+
+// Hỏi lại khi sang ngày mới hoặc mức hôm nay đổi (được thêm giờ). Số đã xem hôm nay thì lấy từ trạng thái.
+async function loadHistory() {
+  // Mở thẳng #history thì màn hiện trước khi có trạng thái đầu tiên.
+  if (!state) return;
+  const today = state.history[state.history.length - 1];
+  const key = JSON.stringify([today.day, today.allowedSec]);
+  if (loadingDays || key === allDaysKey) return;
+  loadingDays = true;
+  try {
+    const result = await api('/api/history');
+    if (result.status === 401) return show('login');
+    if (result.status !== 200) return;
+    allDays = result.data.days;
+    allDaysKey = key;
+    drawHistory();
+  } catch {
+    // Mất kết nối đã có câu báo chung; lần hỏi trạng thái sau sẽ thử lại.
+  } finally {
+    loadingDays = false;
+  }
+}
+
+// Kỳ đang xem: từ ngày a tới ngày b, và kỳ trước bắt đầu từ pa.
+function period(first, today) {
+  const now = new Date(today);
+  const year = now.getUTCFullYear();
+  const month = now.getUTCMonth();
+  if (mode === 'week') {
+    const a = mondayOf(today) - periodsBack * 7 * DAY_MS;
+    return { a, b: a + 6 * DAY_MS, pa: a - 7 * DAY_MS, label: `${shortDate(a)} – ${shortDate(a + 6 * DAY_MS)}` };
+  }
+  if (mode === 'month') {
+    const a = Date.UTC(year, month - periodsBack, 1);
+    const date = new Date(a);
+    return {
+      a,
+      b: Date.UTC(year, month - periodsBack + 1, 0),
+      pa: Date.UTC(year, month - periodsBack - 1, 1),
+      label: `Tháng ${date.getUTCMonth() + 1}/${date.getUTCFullYear()}`,
+    };
+  }
+  if (mode === 'year') {
+    const y = year - periodsBack;
+    return { a: Date.UTC(y, 0, 1), b: Date.UTC(y, 11, 31), pa: Date.UTC(y - 1, 0, 1), label: `Năm ${y}` };
+  }
+  let a = customFrom ?? Math.max(first, today - (DEFAULT_CUSTOM_DAYS - 1) * DAY_MS);
+  let b = customTo ?? today;
+  // Chọn ngược thì đổi luôn hai ngày đã chọn, để ô nào sửa đúng đầu đó.
+  if (a > b) [a, b] = [customFrom, customTo] = [b, a];
+  return { a, b, pa: a - (b - a) - DAY_MS, label: '' };
+}
+
 function drawHistory() {
-  const { history, clockBehind } = state;
-  const key = JSON.stringify([history, clockBehind, historyKid, historyDay]);
+  if (!historyOpen()) return;
+  for (const [id, { tab }] of Object.entries(cards)) tab.setAttribute('aria-pressed', String(id === historyKid));
+  for (const node of $('modes').children) node.setAttribute('aria-pressed', String(node.dataset.mode === mode));
+  $('history-loading').hidden = allDays !== null;
+  $('history-data').hidden = allDays === null;
+  $('period').hidden = mode === 'custom' || allDays === null;
+  $('period-custom').hidden = mode !== 'custom' || allDays === null;
+  if (allDays === null) return;
+
+  const now = state.history[state.history.length - 1];
+  const key = JSON.stringify(
+    [allDaysKey, now, state.clockBehind, historyKid, mode, periodsBack, selectedBar, customFrom, customTo],
+  );
   if (key === shownHistory) return;
   shownHistory = key;
 
-  // Ngày TV không bật không có trong dữ liệu: vẫn hiện, với 0 phút.
-  const byDay = new Map(history.map((entry) => [Date.parse(entry.day), entry]));
-  const first = Date.parse(history[0].day);
-  const last = Date.parse(history[history.length - 1].day);
-  const count = (last - first) / DAY_MS + 1;
-  const week = dayButtons.map((_, i) => last - (dayButtons.length - 1 - i) * DAY_MS);
-  const usedMin = (time, id) => watchedMin(byDay.get(time)?.usedSec[id] ?? 0);
-  // Ngày không có số thì để trống chứ không đoán theo mức đang đặt.
-  const allowedMin = (time) => {
-    const seconds = byDay.get(time)?.allowedSec?.[historyKid];
-    return seconds === undefined ? null : Math.floor(seconds / 60);
+  const byDay = new Map(allDays.map((entry) => [Date.parse(entry.day), entry]));
+  const today = Date.parse(now.day);
+  byDay.set(today, { ...byDay.get(today), ...now });
+  const first = Math.min(today, ...byDay.keys());
+  // Ngày TV không bật không có trong dữ liệu: vẫn tính, với 0 phút. Trước ngày bắt đầu ghi thì không tính.
+  const daysFrom = (a, b) => {
+    const days = [];
+    for (let time = Math.max(a, first); time <= Math.min(b, today); time += DAY_MS) {
+      const entry = byDay.get(time);
+      const used = entry?.usedSec[historyKid] ?? 0;
+      const allowed = entry?.allowedSec?.[historyKid] ?? null;
+      days.push({
+        time,
+        used,
+        minutes: watchedMin(used),
+        allowed,
+        bonus: entry?.bonusSec?.[historyKid] ?? 0,
+        ranOut: used > 0 && allowed !== null && used >= allowed,
+      });
+    }
+    return days;
   };
-  // Hai bé chung một thang, để so được với nhau.
-  const longest = Math.max(60, ...week.flatMap((time) => Object.keys(KIDS).flatMap((id) => [
-    usedMin(time, id), Math.floor((byDay.get(time)?.allowedSec?.[id] ?? 0) / 60),
-  ])));
 
-  // Cộng số phút đã làm tròn của từng ngày, để tổng khớp với các cột.
-  const total = (id) => week.reduce((sum, time) => sum + usedMin(time, id), 0);
-  $('history-total').textContent = `${count} ngày: ` +
-    Object.keys(KIDS).map((id) => `${KIDS[id].name} ${durationText(total(id))}`).join(' · ');
-  $('total-label').textContent = `Tổng ${count} ngày`;
-  $('total').textContent = durationText(total(historyKid));
-  $('average').textContent = durationText(Math.round(total(historyKid) / count));
+  const range = period(first, today);
+  const days = daysFrom(range.a, range.b);
+  // Hôm nay chưa hết nên không tính vào trung bình và so sánh.
+  const full = days.filter((day) => day.time < today);
+  const before = full.length && range.pa >= first
+    ? daysFrom(range.pa, Math.min(range.a - DAY_MS, range.pa + (full.length - 1) * DAY_MS))
+    : [];
+  const perDay = (list) => average(list.map((day) => day.minutes));
+  const change = before.length ? Math.round(perDay(full) - perDay(before)) : null;
 
-  for (const [id, { tab }] of Object.entries(cards)) tab.setAttribute('aria-pressed', String(id === historyKid));
-  $('days').className = 'kid-' + historyKid.toLowerCase();
+  $('period-label').textContent = range.label;
+  $('period-prev').disabled = range.a <= first;
+  $('period-next').disabled = periodsBack === 0;
+  for (const [id, time] of [['from', range.a], ['to', range.b]]) {
+    const input = $(id);
+    input.min = isoDate(first);
+    input.max = isoDate(today);
+    // Gán khi đang chọn thì bộ chọn ngày bị giật.
+    if (document.activeElement !== input) input.value = isoDate(time);
+  }
 
-  const selected = week.includes(historyDay) ? historyDay : last;
-  const today = clockBehind ? null : last;
-  dayButtons.forEach((day, i) => {
-    const time = week[i];
-    day.time = time;
-    day.used.style.height = (usedMin(time, historyKid) / longest) * 100 + '%';
-    day.allowed.hidden = allowedMin(time) === null;
-    day.allowed.style.height = ((allowedMin(time) ?? 0) / longest) * 100 + '%';
-    day.label.textContent = time === today ? 'Nay' : WEEKDAYS[new Date(time).getUTCDay()];
-    day.node.setAttribute('aria-pressed', String(time === selected));
-    day.node.setAttribute('aria-label', `${dayName(time, today)}: ${durationText(usedMin(time, historyKid))}`);
+  $('average').textContent = full.length ? durationText(Math.round(perDay(full))) : '—';
+  if (!full.length) $('change').textContent = 'Chưa có ngày trọn vẹn để tính';
+  else if (change === null) $('change').textContent = 'Chưa có kỳ trước để so';
+  else if (change === 0) $('change').textContent = 'Bằng kỳ trước';
+  else $('change').textContent = `${change < 0 ? '↓ Giảm' : '↑ Tăng'} ${durationText(Math.abs(change))} so với kỳ trước`;
+
+  const ranOut = (list) => list.filter((day) => day.ranOut).length;
+  const added = (list) => list.filter((day) => day.bonus > 0).length;
+  const outOfFull = (count) => (full.length ? `${count}/${full.length}` : '—');
+  $('total').textContent = durationText(sum(days.map((day) => day.minutes)));
+  $('idle-days').textContent = outOfFull(full.filter((day) => day.used === 0).length);
+  $('out-days').textContent = outOfFull(ranOut(full));
+  $('bonus-days').textContent = outOfFull(added(full));
+
+  drawBars(days, today);
+  drawInsights(full, before, change, ranOut, added);
+  drawWeekdays(full);
+}
+
+function drawBars(days, today) {
+  const size = mode === 'year' || days.length > 120 ? 'month' : days.length > 31 ? 'week' : 'day';
+  const groups = new Map();
+  for (const day of days) {
+    const date = new Date(day.time);
+    const key = size === 'month' ? date.getUTCFullYear() * 12 + date.getUTCMonth()
+      : size === 'week' ? mondayOf(day.time) : day.time;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(day);
+  }
+  const todayShown = state.clockBehind ? null : today;
+  const bars = [...groups.values()].map((group) => {
+    const { time } = group[0];
+    const date = new Date(time);
+    const name = size === 'month' ? `T${date.getUTCMonth() + 1}/${date.getUTCFullYear()}`
+      : size === 'week' ? `Tuần từ ${shortDate(time)}` : dayName(time, todayShown);
+    const full = group.filter((day) => day.time < today);
+    const counted = full.length ? full : group;
+    const known = counted.filter((day) => day.allowed !== null);
+    return {
+      name,
+      short: size === 'day' ? shortDate(time) : name,
+      used: average(counted.map((day) => day.minutes)),
+      limit: known.length ? average(known.map((day) => Math.floor(day.allowed / 60))) : null,
+    };
   });
 
-  const allowed = allowedMin(selected);
-  const used = usedMin(selected, historyKid);
-  $('detail-day').textContent = dayName(selected, today);
-  $('detail-used').textContent = durationText(used);
-  $('detail-allowed').textContent = allowed === null ? '—' : durationText(allowed);
-  $('detail-rest').textContent = allowed === null ? '—' : durationText(Math.max(0, allowed - used));
+  const top = Math.max(0, ...bars.flatMap((bar) => [bar.used, bar.limit ?? 0])) || 60;
+  const selected = selectedBar !== null && selectedBar < bars.length ? selectedBar : bars.length - 1;
+  const holder = $('bars');
+  // Giữ lại các nút đã có, để bấm vào cột không làm mất tiêu điểm.
+  while (holder.children.length > bars.length) holder.lastChild.remove();
+  while (holder.children.length < bars.length) {
+    const index = holder.children.length;
+    const node = button('', undefined, () => {
+      selectedBar = index;
+      drawHistory();
+    });
+    node.append(element('span', 'used'), element('span', 'allowed'));
+    holder.append(node);
+  }
+  bars.forEach((bar, i) => {
+    const node = holder.children[i];
+    const [used, limit] = node.children;
+    used.style.height = (bar.used / top) * 100 + '%';
+    limit.hidden = bar.limit === null;
+    limit.style.bottom = ((bar.limit ?? 0) / top) * 100 + '%';
+    node.setAttribute('aria-pressed', String(i === selected));
+    node.setAttribute('aria-label', `${bar.name}: ${durationText(Math.round(bar.used))}`);
+  });
+  holder.className = 'kid-' + historyKid.toLowerCase();
+
+  $('chart-title').textContent = size === 'day' ? 'Phút xem mỗi ngày'
+    : size === 'week' ? 'Trung bình ngày, theo tuần' : 'Trung bình ngày, theo tháng';
+  $('chart-top').textContent = `cao nhất ${durationText(Math.round(top))}`;
+  $('first-bar').textContent = bars[0]?.short ?? '';
+  $('last-bar').textContent = bars.length > 1 ? bars[bars.length - 1].short : '';
+  const bar = bars[selected];
+  const per = size === 'day' ? '' : '/ngày';
+  $('bar-detail').textContent = bar
+    ? `${bar.name}: xem ${durationText(Math.round(bar.used))}${per} · mức ` +
+      (bar.limit === null ? '—' : durationText(Math.round(bar.limit)) + per)
+    : 'Không có dữ liệu';
+}
+
+function drawInsights(full, before, change, ranOut, added) {
+  const lines = [];
+  const { name } = KIDS[historyKid];
+  if (change === 0) lines.push('Thời gian xem trung bình không đổi so với kỳ trước.');
+  else if (change !== null) {
+    lines.push(`${name} xem ${change < 0 ? 'ít' : 'nhiều'} hơn ${durationText(Math.abs(change))} mỗi ngày so với kỳ trước.`);
+  }
+  const weekend = full.filter((day) => isWeekend(day.time));
+  const weekdays = full.filter((day) => !isWeekend(day.time));
+  if (weekend.length && weekdays.length) {
+    const gap = Math.round(average(weekend.map((day) => day.minutes)) - average(weekdays.map((day) => day.minutes)));
+    lines.push(gap === 0 ? 'Cuối tuần xem bằng ngày thường.'
+      : `Cuối tuần xem ${gap > 0 ? 'nhiều' : 'ít'} hơn ngày thường ${durationText(Math.abs(gap))} mỗi ngày.`);
+  }
+  if (full.length) {
+    const compared = (count) => `${count(full)} ngày` + (before.length ? `, kỳ trước ${count(before)} ngày.` : '.');
+    lines.push('Xem hết giờ ' + compared(ranOut));
+    lines.push('Được thêm giờ ' + compared(added));
+    let run = 0;
+    let longest = 0;
+    for (const day of full) {
+      run = day.ranOut ? 0 : run + 1;
+      longest = Math.max(longest, run);
+    }
+    lines.push(`Chuỗi dài nhất không xem hết giờ: ${longest} ngày liên tiếp.`);
+  } else {
+    lines.push('Chưa đủ dữ liệu cho kỳ này.');
+  }
+  $('insights').replaceChildren(...lines.map((line) => element('li', 'kid-' + historyKid.toLowerCase(), line)));
+}
+
+function drawWeekdays(full) {
+  const values = [1, 2, 3, 4, 5, 6, 0].map((weekday) => {
+    const minutes = full.filter((day) => new Date(day.time).getUTCDay() === weekday).map((day) => day.minutes);
+    return { name: WEEKDAYS[weekday], value: minutes.length ? average(minutes) : null };
+  });
+  const top = Math.max(1, ...values.map(({ value }) => value ?? 0));
+  $('weekdays').replaceChildren(...values.map(({ name, value }) => {
+    const row = element('div', 'kid-' + historyKid.toLowerCase());
+    const track = element('span', 'track');
+    const fill = element('span');
+    fill.style.width = ((value ?? 0) / top) * 100 + '%';
+    track.append(fill);
+    row.append(element('span', '', name), track, element('strong', '', value === null ? '–' : durationText(Math.round(value))));
+    return row;
+  }));
+}
+
+for (const node of $('modes').children) {
+  node.addEventListener('click', () => {
+    mode = node.dataset.mode;
+    periodsBack = 0;
+    selectedBar = null;
+    drawHistory();
+  });
+}
+for (const [id, step] of [['period-prev', 1], ['period-next', -1]]) {
+  $(id).addEventListener('click', () => {
+    periodsBack = Math.max(0, periodsBack + step);
+    selectedBar = null;
+    drawHistory();
+  });
+}
+for (const id of ['from', 'to']) {
+  $(id).addEventListener('change', (event) => {
+    const time = event.target.value ? Date.parse(event.target.value) : null;
+    if (id === 'from') customFrom = time;
+    else customTo = time;
+    selectedBar = null;
+    drawHistory();
+    // Vừa đổi chỗ hai ngày thì ô đang chọn cũng phải đổi theo, mà drawHistory không đụng tới ô đó.
+    if (customFrom !== null && customTo !== null) {
+      $('from').value = isoDate(customFrom);
+      $('to').value = isoDate(customTo);
+    }
+  });
 }
 
 const isLocked = ({ session }) => session === 'LOCKED' || session === 'BEDTIME';
@@ -675,6 +908,8 @@ function render(data) {
   $('day-kind').textContent = data.clockBehind
     ? ''
     : `${WEEKDAY_NAMES[weekday]} · mức ${weekday === 0 || weekday === 6 ? 'cuối tuần' : 'ngày thường'}`;
+  drawSummary();
+  if (historyOpen()) loadHistory();
   drawHistory();
   $('status').textContent = statusText(data);
   $('hint').textContent = hintText(data);
@@ -749,6 +984,13 @@ function showView() {
   setMoving(false);
   showLogout();
   if (name === 'settings') checkUpdate();
+  if (name === 'history') {
+    // Mở lại màn thì hỏi lại cho chắc, số cũ vẫn hiện trong lúc chờ.
+    allDaysKey = '';
+    shownHistory = '';
+    loadHistory();
+    drawHistory();
+  }
   window.scrollTo(0, 0);
 }
 
@@ -871,5 +1113,4 @@ document.addEventListener('visibilitychange', () => {
   setDisabled();
 });
 
-buildDays();
 boot();

@@ -14,7 +14,7 @@ Tài liệu:
 - TV che màn hình để chọn bé (Coca = `ChildId.CHI`, Sóc = `ChildId.EM`), mỗi lần một bé. Tuỳ chọn "Cần bố mẹ duyệt".
 - Trừ giờ khi đang xem, báo trước 5 và 1 phút, hết giờ thì khoá. Mức ngày thường và cuối tuần riêng.
 - Giờ đi ngủ (mặc định tắt): khoá tới 06:00.
-- Điện thoại: thêm bớt giờ, chuyển giờ đã xem giữa hai bé, chọn người xem, khoá/mở, chế độ bố mẹ, lịch sử 7 ngày.
+- Điện thoại: thêm bớt giờ, chuyển giờ đã xem giữa hai bé, chọn người xem, khoá/mở, chế độ bố mẹ, lịch sử xem theo tuần, tháng, năm và tải file CSV (giữ mọi ngày).
 - Trên TV vào chế độ bố mẹ bằng mã TOTP. Chế độ bố mẹ tự thoát sau 30 phút không thao tác.
 - App tự cập nhật từ GitHub Releases khi bấm trên điện thoại.
 
@@ -31,7 +31,8 @@ Luồng dữ liệu:
 - Lệnh: remote → `TvPresenter`, hoặc điện thoại → `POST /api/command` → `TimerRuntime.dispatch` → `reduce()`. Mọi lệnh và nhịp 1 giây đi qua một mutex.
 - Hiển thị TV: `TimerRuntime.state` → `toScreen()` (`ScreenMapper.kt`) → `TvScreenContent` trong cửa sổ overlay. `null` nghĩa là không che.
 - Hiển thị điện thoại: `app.js` hỏi `GET /api/state` mỗi 2 giây, TV không đẩy gì.
-- Lưu trữ: `state.json` và `auth.json` (kèm `.bak`) trong `filesDir`, ghi qua `AtomicJsonFile`.
+- Lưu trữ: `state.json` và `auth.json` (kèm `.bak`) trong `filesDir`, ghi qua `AtomicJsonFile`. `state.json` chỉ giữ 7 ngày lịch sử gần nhất, cũ hơn ở `history.json` (`FileStateStore` tách và ghép lại).
+- Lịch sử dài: điện thoại chỉ hỏi `GET /api/history` khi mở màn lịch sử, vì `/api/state` bị hỏi mỗi 2 giây.
 - `AppGraph` là singleton của tiến trình.
 
 ## Stack
@@ -110,7 +111,7 @@ Chỗ phải sửa cùng nhau:
 
 ## Dễ gây lỗi
 
-- **Đổi `PersistedState` / `AuthData`:** trường mới phải có giá trị mặc định. File không giải mã được bị coi như chưa có dữ liệu, tức mất cài đặt hoặc PIN.
+- **Đổi `PersistedState` / `AuthData` / `DayUsage`:** trường mới phải có giá trị mặc định. File không giải mã được bị coi như chưa có dữ liệu, tức mất cài đặt hoặc PIN.
 - `FileStateStore` và `FileAuthStore` chỉ được tạo một đối tượng mỗi loại. `load()` ném `IOException` thì TV khoá, không được ghi đè.
 - Đổi `applicationId`, khoá ký hoặc để `versionCode` không tăng thì TV không cập nhật được.
 - Che màn hình không dừng tiếng: `OverlayHost` gửi phím Pause cho app trong `PAUSABLE` (hiện chỉ YouTube TV), app khác thì về Home. Chỉ thêm app sau khi thử trên TV.
