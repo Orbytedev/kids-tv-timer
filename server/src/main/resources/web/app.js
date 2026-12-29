@@ -94,16 +94,23 @@ function showFinding(problem) {
   $('not-found').hidden = !problem;
   if (!problem) return;
   const [title, advice] = PROBLEMS[problem];
-  $('not-found').querySelector('strong').textContent = title;
-  $('not-found').querySelector('p').textContent = advice;
+  // Gán lại cùng một chữ cũng làm trình đọc màn hình đọc lại, nên chỉ gán khi đổi.
+  for (const [tag, text] of [['strong', title], ['p', advice]]) {
+    const node = $('not-found').querySelector(tag);
+    if (node.textContent !== text) node.textContent = text;
+  }
 }
 
 // Đổi màn bằng hẹn giờ riêng: một lượt gọi bị treo thì tới lúc nó hết giờ đã quá 8 giây.
-function startSearching() {
+function startCount() {
   searchingSince = Date.now();
-  showFinding(null);
   clearTimeout(lostTimer);
   lostTimer = setTimeout(() => showFinding('lost'), NOT_FOUND_MS);
+}
+
+function startSearching() {
+  startCount();
+  showFinding(null);
 }
 
 // Đánh dấu lỗi do TV trả về, khác với không gọi được tới TV.
@@ -129,7 +136,8 @@ async function boot() {
   } catch (error) {
     if (searchingSince === null) startSearching();
     if (error.answered) {
-      clearTimeout(lostTimer);
+      // TV còn trả lời: 8 giây "chưa tìm thấy" tính từ lần trả lời cuối này.
+      startCount();
       showFinding('error');
     } else {
       showFinding(Date.now() - searchingSince >= NOT_FOUND_MS ? 'lost' : null);
