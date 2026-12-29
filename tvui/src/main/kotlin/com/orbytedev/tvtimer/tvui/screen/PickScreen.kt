@@ -111,7 +111,8 @@ private fun KidPickCard(kid: KidCard, modifier: Modifier, onClick: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             TvText(kid.name, 44)
             Spacer(Modifier.height(8.dp))
-            StarRow(kid.litStars, kid.totalStars)
+            // Sao đã dùng tô tối hơn, vì StarOff chìm vào nền màu của bé.
+            StarRow(kid.litStars, kid.totalStars, unlitColor = TvColors.Background)
             Spacer(Modifier.height(16.dp))
             TvText("Còn ${kid.minutesLeft} phút", 28, weight = FontWeight.Bold)
         }

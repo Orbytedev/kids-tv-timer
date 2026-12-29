@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -36,7 +37,12 @@ private fun starPath() = Path().apply {
 
 /** [total] ngôi sao, [lit] ngôi đầu sáng. Tự thu nhỏ khi chỗ chứa hẹp hơn hàng sao. */
 @Composable
-fun StarRow(lit: Int, total: Int, modifier: Modifier = Modifier) {
+fun StarRow(
+    lit: Int,
+    total: Int,
+    modifier: Modifier = Modifier,
+    unlitColor: Color = TvColors.StarOff,
+) {
     val width = if (total > 0) total * STAR + (total - 1) * GAP else 0f
     Canvas(
         modifier
@@ -51,7 +57,7 @@ fun StarRow(lit: Int, total: Int, modifier: Modifier = Modifier) {
             scale(unit, pivot = Offset.Zero) {
                 repeat(total) { i ->
                     translate(left = i * (STAR + GAP)) {
-                        drawPath(path, if (i < lit) TvColors.Yellow else TvColors.StarOff)
+                        drawPath(path, if (i < lit) TvColors.Yellow else unlitColor)
                     }
                 }
             }
