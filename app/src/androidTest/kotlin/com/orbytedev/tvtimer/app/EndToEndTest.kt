@@ -199,7 +199,10 @@ class EndToEndTest {
 
         focusedOn("Chọn lại")
         press(KeyEvent.KEYCODE_DPAD_CENTER)
-        pickScreen()
+        // Coca hết giờ nên focus sang thẻ Sóc: bấm OK là Sóc xem.
+        pickScreen(focused = "Sóc")
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        watching(ChildId.EM)
     }
 
     @Test
@@ -269,9 +272,9 @@ class EndToEndTest {
         return ((kid.getLong("remainingSec") + 59) / 60).toInt()
     }
 
-    private fun pickScreen() {
+    private fun pickScreen(focused: String = "Coca") {
         sees(PICK)
-        focusedOn("Coca")
+        focusedOn(focused)
     }
 
     /**
