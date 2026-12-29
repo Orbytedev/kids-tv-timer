@@ -69,7 +69,7 @@ class HistoryTest {
         val history = listOf(DayUsage(MONDAY.toString(), mapOf(CHI to 500L)), usage(MONDAY.plusDays(1)))
         val wrong = state(day = MONDAY.plusDays(2), history = history).copy(clockBehind = true)
         val reset = reduce(wrong, Command.ResetDay, MONDAY).state
-        assertEquals(listOf(DayUsage(MONDAY.toString(), mapOf(CHI to 1100L, EM to 300L))), reset.history)
+        assertEquals(listOf(DayUsage(MONDAY.toString(), mapOf(CHI to 1160L, EM to 300L))), reset.history)
         assertEquals(emptyMap<ChildId, Long>(), reset.budget.usedSec)
     }
 
@@ -79,5 +79,14 @@ class HistoryTest {
         assertEquals(listOf(DayUsage(MONDAY.toString(), mapOf(CHI to 700L, EM to 300L))), shown)
         val next = tick(state(history = listOf(usage(MONDAY, chiSec = 100))), 1, MONDAY.plusDays(1)).state
         assertEquals(shown, next.history)
+    }
+
+    @Test
+    fun `resetting a day keeps time filed under an earlier wrong date`() {
+        // Đồng hồ sai hai lần: thứ Ba xem 100 giây, rồi sang thứ Tư, sau đó đúng lại thứ Hai.
+        val wrong = state(day = MONDAY.plusDays(2), history = listOf(usage(MONDAY.plusDays(1), chiSec = 100)))
+            .copy(clockBehind = true)
+        val reset = reduce(wrong, Command.ResetDay, MONDAY).state
+        assertEquals(listOf(DayUsage(MONDAY.toString(), mapOf(CHI to 700L, EM to 300L))), reset.history)
     }
 }

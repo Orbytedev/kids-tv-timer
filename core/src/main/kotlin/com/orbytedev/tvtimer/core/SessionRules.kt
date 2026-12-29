@@ -76,9 +76,11 @@ fun reduce(state: TimerState, command: Command, today: LocalDate): Reduction {
 
         Command.ResetDay ->
             if (current.clockBehind && today.year >= EARLIEST_SYNCED_YEAR) {
-                // The wrong clock can have filed days that have not happened yet. What the dropped budget
-                // counted was watched all the same, so it goes to today.
-                val past = current.history.filter { !LocalDate.parse(it.day).isAfter(today) }
+                // What a wrong clock filed under days that have not happened yet, and what the dropped budget
+                // counted, was watched all the same, so it goes to today.
+                val past = current.history.map {
+                    if (LocalDate.parse(it.day).isAfter(today)) it.copy(day = today.toString()) else it
+                }
                 current.copy(
                     budget = freshBudget(today),
                     clockBehind = false,
