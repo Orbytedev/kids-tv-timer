@@ -11,6 +11,7 @@
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/640x1136.png">
 <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/750x1334.png">
 <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/828x1792.png">
 <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1125x2436.png">
@@ -24,7 +25,6 @@
 <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1290x2796.png">
 <link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1320x2868.png">
 <link rel="stylesheet" href="style.css">
-<script src="app.js" defer></script>
 </head>
 <body>
 <main>
@@ -43,15 +43,18 @@
 <svg class="spark one" width="28" height="28" viewBox="0 0 24 24"><path d="M12 1l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/></svg>
 <svg class="spark two" width="20" height="20" viewBox="0 0 24 24"><path d="M12 1l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/></svg>
 </div>
-<div id="searching" role="status">
+<!-- Vùng đọc luôn hiện: đổi giữa các trạng thái bên trong thì trình đọc màn hình mới đọc. -->
+<div role="status">
+<div id="searching">
 <strong>Đang tìm TV ...</strong>
 <div class="dots" aria-hidden="true"><span></span><span></span><span></span></div>
 <p>Nhớ bật TV và dùng cùng mạng Wi-Fi nhé.</p>
 </div>
-<div id="not-found" role="status" hidden>
+<div id="not-found" hidden>
 <strong>Chưa tìm thấy TV</strong>
 <p>Kiểm tra TV đã bật và cùng mạng Wi-Fi.</p>
 <button id="retry" type="button">Tìm lại</button>
+</div>
 </div>
 </section>
 
@@ -232,5 +235,24 @@
 </section>
 
 </main>
+<!-- app.js nạp từ đây để khi nó tải lỗi hay treo (TV vừa tắt) thì màn chờ không quay mãi. -->
+<script>
+'use strict';
+const appFallback = setTimeout(function () {
+  document.getElementById('finding').classList.add('failed');
+  document.getElementById('searching').hidden = true;
+  document.getElementById('not-found').hidden = false;
+}, 8000);
+document.getElementById('retry').onclick = function () { location.reload(); };
+(function load() {
+  const script = document.createElement('script');
+  script.src = 'app.js';
+  script.onerror = function () {
+    script.remove();
+    setTimeout(load, 2000);
+  };
+  document.body.appendChild(script);
+})();
+</script>
 </body>
 </html>
