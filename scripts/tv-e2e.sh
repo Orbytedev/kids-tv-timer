@@ -67,27 +67,46 @@ if ! passed=$(grep -E '^OK \([1-9][0-9]* tests?\)' <<< "$report"); then
 fi
 echo "::notice title=End-to-end tests::$passed"
 
+# Đăng nhập như điện thoại, rồi gọi API: api <đường dẫn> [JSON để POST].
+jar=$(mktemp)
+api() {
+  curl --fail --silent --max-time 10 -b "$jar" -c "$jar" -H 'Content-Type: application/json' \
+    ${2:+-d "$2"} "http://127.0.0.1:8080$1"
+}
+login() { api /api/login '{"pin":"2468"}' > /dev/null; }
+
+# Khởi động lại, rồi kiểm tra phiên mà TV hiện lại: reboot_and_expect <CHOOSING|LOCKED>.
+reboot_and_expect() {
+  # Cho cài đặt và dữ liệu kịp xuống đĩa.
+  sleep 10
+  adb shell sync
+  adb reboot
+  adb wait-for-device
+  wait_for "the TV to boot" booted
+  adb forward tcp:8080 tcp:8080
+  # Từ đây không ai bật gì: web server chỉ trả lời khi service tự chạy lại.
+  wait_for "the service to start by itself" server_answers
+  wait_for "the app's screen to be in front" app_has_focus
+  adb exec-out screencap -p > "$OUT/after-reboot-$1.png"
+  login
+  state=$(api /api/state)
+  grep -q "\"session\":\"$1\"" <<< "$state" || fail "After the reboot the TV is not $1: $state"
+}
+
 echo "== Khởi động lại TV"
 # Instrumentation kết thúc là app bị dừng hẳn và service bị gỡ khỏi danh sách, nên bật lại như bố mẹ làm.
 adb shell settings put secure enabled_accessibility_services "$SERVICE"
 adb shell settings put secure accessibility_enabled 1
 adb forward tcp:8080 tcp:8080
 wait_for "the web server before the reboot" server_answers
-# Cho cài đặt và dữ liệu kịp xuống đĩa.
-sleep 10
-adb shell sync
-adb reboot
-adb wait-for-device
-wait_for "the TV to boot" booted
-adb forward tcp:8080 tcp:8080
+login
 
-# Từ đây không ai bật gì: web server chỉ trả lời khi service tự chạy lại.
-wait_for "the service to start by itself" server_answers
-wait_for "the app's screen to be in front" app_has_focus
-adb exec-out screencap -p > "$OUT/after-reboot.png"
-jar=$(mktemp)
-curl --fail --silent --max-time 10 -c "$jar" -H 'Content-Type: application/json' \
-  -d '{"pin":"2468"}' http://127.0.0.1:8080/api/login > /dev/null
-state=$(curl --fail --silent --max-time 10 -b "$jar" http://127.0.0.1:8080/api/state)
-grep -q '"session":"CHOOSING"' <<< "$state" || fail "After the reboot the TV is not at the pick screen: $state"
-echo "::notice title=Reboot::Service tự chạy lại và hiện màn hình chọn"
+# Rút điện không mở được TV đang khoá.
+api /api/command '{"type":"LOCK_NOW"}' > /dev/null
+reboot_and_expect LOCKED
+
+# Không khoá thì khởi động lại hiện màn hình chọn.
+api /api/command '{"type":"ENTER_PARENT_MODE"}' > /dev/null
+api /api/command '{"type":"EXIT_PARENT_MODE"}' > /dev/null
+reboot_and_expect CHOOSING
+echo "::notice title=Reboot::Service tự chạy lại; TV khoá vẫn khoá, còn lại hiện màn hình chọn"
