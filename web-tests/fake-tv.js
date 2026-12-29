@@ -101,7 +101,7 @@ class FakeTv {
     if (!this.loggedIn) return { status: 401 };
     if (apiPath === '/api/totp') return { data: { uri: 'otpauth://totp/x?secret=ABC234', secret: 'ABC234' } };
     if (apiPath === '/api/update') return { status: method === 'POST' ? 202 : 200, data: this.update };
-    if (apiPath === '/api/logout-all') {
+    if (apiPath === '/api/logout' || apiPath === '/api/logout-all') {
       this.loggedIn = false;
       return { status: 204 };
     }

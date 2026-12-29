@@ -4,6 +4,7 @@ import com.orbytedev.tvtimer.core.CodeAuth
 import com.orbytedev.tvtimer.core.CodeResult
 import com.orbytedev.tvtimer.core.LoginResult
 import com.orbytedev.tvtimer.core.PinAuth
+import com.orbytedev.tvtimer.core.PinChange
 import java.net.ServerSocket
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -15,7 +16,8 @@ class ParentServerTest {
         override fun setUp(code: String, pin: String, client: String) = LoginResult.Wrong
         override fun login(pin: String, client: String) = LoginResult.Wrong
         override fun loginWithCode(pin: String, code: String, client: String) = LoginResult.Wrong
-        override fun revokeAllTokens() = Unit
+        override fun revokeToken(token: String) = Unit
+        override fun changePin(token: String, oldPin: String, newPin: String, client: String) = PinChange.Wrong
         override fun isValidToken(token: String) = false
     }
     private val code = object : CodeAuth {

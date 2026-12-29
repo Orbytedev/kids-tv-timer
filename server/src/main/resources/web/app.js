@@ -18,6 +18,7 @@ const REJECTIONS = {
   NOT_ENOUGH_USED: 'Bé này chưa xem đủ 15 phút',
 };
 const OFFLINE = 'Không kết nối được TV';
+const LOGIN_LEAD = 'Nhập PIN một lần, điện thoại này sẽ được nhớ.';
 
 const $ = (id) => document.getElementById(id);
 
@@ -78,8 +79,12 @@ async function api(path, body, timeout = TIMEOUT_MS) {
   }
 }
 
+// Đúng khi đã gửi đổi PIN mà không nhận được câu trả lời: TV có thể đã đổi rồi.
+let pinMaybeChanged = false;
+
 function show(name) {
   screen = name;
+  if (name === 'login' && pinMaybeChanged) $('login-lead').textContent = 'Có thể PIN đã đổi. Thử PIN mới trước.';
   // Đã vào được màn khác: lần mất TV sau tính giờ lại từ đầu.
   if (name !== 'finding') {
     searchingSince = null;
@@ -230,6 +235,8 @@ submitForm($('login'), async () => {
   if (result.status !== 204) return body.code ? 'PIN hoặc mã chưa đúng. Mỗi mã chỉ dùng được một lần.' : 'PIN chưa đúng';
   $('pin').value = '';
   $('totp-code').value = '';
+  pinMaybeChanged = false;
+  $('login-lead').textContent = LOGIN_LEAD;
   await boot();
 });
 
@@ -284,6 +291,7 @@ async function poll() {
     if (asked !== version) return; // đã có yêu cầu mới hơn, nó sẽ hẹn lần sau
     if (result.status === 401) return show('login');
     if (result.status !== 200) throw new Error('state ' + result.status);
+    pinMaybeChanged = false; // còn đăng nhập tức là PIN chưa đổi
     render(result.data);
     if (location.hash === '#settings') checkUpdate();
   } catch {
@@ -739,7 +747,7 @@ function showView() {
   for (const view of ['today', 'settings', 'history']) $(view + '-view').hidden = view !== name;
   hideToast();
   setMoving(false);
-  confirmLogout(false);
+  showLogout();
   if (name === 'settings') checkUpdate();
   window.scrollTo(0, 0);
 }
@@ -748,29 +756,81 @@ window.addEventListener('hashchange', () => {
   if (screen === 'control') showView();
 });
 
-function confirmLogout(confirming) {
-  $('logout-all').hidden = confirming;
-  $('logout-confirm').hidden = !confirming;
+// Phần đăng xuất có ba bước: nút, hộp chọn đăng xuất khỏi đâu, và đặt PIN mới khi chọn tất cả các máy.
+function showLogout(step = 'logout') {
+  for (const id of ['logout', 'logout-choice', 'pin-change']) $(id).hidden = id !== step;
+  $('pin-change').reset();
+  $('pin-change-error').textContent = '';
 }
 
-$('logout-all').addEventListener('click', () => confirmLogout(true));
-$('logout-no').addEventListener('click', () => confirmLogout(false));
-$('logout-yes').addEventListener('click', async () => {
-  confirmLogout(false);
+$('logout').addEventListener('click', () => {
   $('logout-error').textContent = '';
-  try {
-    const result = await api('/api/logout-all', {});
-    if (result.status !== 204 && result.status !== 401) throw new Error('logout ' + result.status);
-    version++; // bỏ câu trả lời trạng thái đang trên đường về
-    show('login');
-    // 401: máy này đã bị đăng xuất từ trước, nên chưa đăng xuất được máy nào khác.
-    $('login').querySelector('.error').textContent = result.status === 401
-      ? 'Máy này đã bị đăng xuất, các máy khác thì chưa. Đăng nhập lại rồi bấm "Đăng xuất mọi máy".'
-      : '';
-  } catch {
-    $('logout-error').textContent = OFFLINE;
-  }
+  showLogout('logout-choice');
 });
+$('logout-cancel').addEventListener('click', () => showLogout());
+$('pin-change-cancel').addEventListener('click', () => showLogout());
+$('logout-all').addEventListener('click', () => showLogout('pin-change'));
+
+// Gửi lệnh đăng xuất, trong lúc đó khoá nút và thôi hỏi trạng thái. Trả về null khi không gọi được TV.
+async function askToLogOut(path, body, timeout) {
+  if (busy) return null;
+  busy = true;
+  version++; // bỏ câu trả lời trạng thái đang trên đường về
+  clearTimeout(timer);
+  setDisabled();
+  try {
+    return await api(path, body, timeout);
+  } catch {
+    return null;
+  } finally {
+    busy = false;
+    setDisabled();
+    schedulePoll();
+  }
+}
+
+function signedOut(message = '', lead = LOGIN_LEAD) {
+  showLogout();
+  show('login');
+  $('login-lead').textContent = lead;
+  $('login').querySelector('.error').textContent = message;
+  window.scrollTo(0, 0);
+}
+
+$('logout-one').addEventListener('click', async () => {
+  showLogout();
+  const result = await askToLogOut('/api/logout', {});
+  // 401: máy này đã bị đăng xuất từ trước, kết quả cũng vậy.
+  if (result?.status === 204 || result?.status === 401) return signedOut();
+  $('logout-error').textContent = OFFLINE;
+});
+
+$('pin-change').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const pin = $('old-pin').value;
+  const newPin = $('changed-pin').value;
+  // Đã chuyển màn thì ô nhập đóng rồi: báo ở chỗ còn thấy được.
+  const say = (text) => {
+    if (text && $('pin-change').hidden) $('logout-error').textContent = 'Chưa đổi được PIN: ' + text;
+    else $('pin-change-error').textContent = text;
+  };
+  say('');
+  if (!/^\d{4,6}$/.test(pin)) return say('Nhập PIN cũ (4 đến 6 số)');
+  if (!/^\d{4,6}$/.test(newPin)) return say('PIN mới phải có 4 đến 6 số');
+  if (newPin === pin) return say('PIN mới phải khác PIN cũ');
+  if (newPin !== $('changed-pin-again').value) return say('Hai lần nhập PIN mới chưa giống nhau');
+  // TV băm PIN hai lần nên chờ lâu như đăng nhập.
+  const result = await askToLogOut('/api/logout-all', { pin, newPin }, LOGIN_TIMEOUT_MS);
+  if (result?.status === 204) return signedOut('', 'Đã đổi PIN. Nhập PIN mới để vào lại.');
+  if (result?.status === 401) {
+    return signedOut('Máy này đã bị đăng xuất, các máy khác thì chưa. Đăng nhập lại rồi bấm "Đăng xuất".');
+  }
+  if (result?.status === 403) return say('PIN cũ chưa đúng');
+  if (result?.status === 429) return signedOut('Sai PIN cũ 5 lần nên máy này đã bị đăng xuất. Đăng nhập lại rồi thử.');
+  if (!result) pinMaybeChanged = true;
+  say(OFFLINE);
+});
+
 $('approve').addEventListener('click', () => send({ type: 'APPROVE' }));
 $('deny').addEventListener('click', () => send({ type: 'DENY' }));
 $('reset').addEventListener('click', () => send({ type: 'RESET_DAY' }));

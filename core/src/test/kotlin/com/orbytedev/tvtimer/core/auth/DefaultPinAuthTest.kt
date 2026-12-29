@@ -1,6 +1,7 @@
 package com.orbytedev.tvtimer.core.auth
 
 import com.orbytedev.tvtimer.core.LoginResult
+import com.orbytedev.tvtimer.core.PinChange
 import java.security.SecureRandom
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -229,15 +230,73 @@ class DefaultPinAuthTest {
     }
 
     @Test
-    fun revokingSignsEveryDeviceOutAndThePinStillWorks() {
+    fun revokingOneTokenLeavesTheOtherPhonesSignedIn() {
         val first = setUpPin()
         val second = (auth.login("2468", OTHER) as LoginResult.Ok).token
-        auth.revokeAllTokens()
+        auth.revokeToken(first)
+        assertFalse(auth.isValidToken(first))
+        assertFalse(newAuth().isValidToken(first))
+        assertTrue(auth.isValidToken(second))
+        auth.revokeToken("khong-co")
+        assertTrue(auth.isValidToken(second))
+    }
+
+    @Test
+    fun changingThePinSignsEveryDeviceOutAndOnlyTheNewPinWorks() {
+        val first = setUpPin()
+        val second = (auth.login("2468", OTHER) as LoginResult.Ok).token
+        assertEquals(PinChange.Ok, auth.changePin(first, "2468", "135790", PHONE))
         assertFalse(auth.isValidToken(first))
         assertFalse(auth.isValidToken(second))
         assertFalse(newAuth().isValidToken(first))
-        val again = (auth.login("2468", PHONE) as LoginResult.Ok).token
-        assertTrue(auth.isValidToken(again))
+        assertEquals(LoginResult.Wrong, auth.login("2468", PHONE))
+        assertTrue(auth.login("135790", PHONE) is LoginResult.Ok)
+    }
+
+    @Test
+    fun aWrongOldPinChangesNothing() {
+        val token = setUpPin()
+        assertEquals(PinChange.Wrong, auth.changePin(token, "0000", "1357", PHONE))
+        assertTrue(auth.isValidToken(token))
+        assertTrue(auth.login("2468", PHONE) is LoginResult.Ok)
+    }
+
+    @Test
+    fun theNewPinMustBeFourToSixDigitsAndDifferent() {
+        val token = setUpPin()
+        for (bad in listOf("123", "1234567", "12a4", "", "2468")) {
+            assertEquals(bad, PinChange.Invalid, auth.changePin(token, "2468", bad, PHONE))
+        }
+        assertTrue(auth.isValidToken(token))
+    }
+
+    // Máy bị mất còn phiên đăng nhập: đoán PIN cũ 5 lần thì mất phiên, đổi địa chỉ cũng vậy.
+    @Test
+    fun fiveWrongOldPinsSignThatSessionOut() {
+        val token = setUpPin()
+        repeat(4) { assertEquals(PinChange.Wrong, auth.changePin(token, "0000", "1357", "10.1.0.$it")) }
+        assertEquals(PinChange.SignedOut, auth.changePin(token, "0000", "1357", "10.1.0.4"))
+        assertFalse(auth.isValidToken(token))
+        assertEquals(PinChange.SignedOut, auth.changePin(token, "2468", "1357", OTHER))
+        assertTrue(auth.login("2468", PHONE) is LoginResult.Ok)
+    }
+
+    @Test
+    fun aGuessingSessionDoesNotStopTheParentsChangingThePin() {
+        val lost = setUpPin()
+        val parent = (auth.login("2468", OTHER) as LoginResult.Ok).token
+        repeat(20) { auth.changePin(lost, "0000", "1357", "10.1.0.$it") }
+        assertEquals(PinChange.Ok, auth.changePin(parent, "2468", "1357", OTHER))
+        assertFalse(auth.isValidToken(lost))
+    }
+
+    // Người lạ chưa đăng nhập làm đầy được giới hạn chung của đăng nhập, không được vì thế mà chặn bố mẹ đổi PIN.
+    @Test
+    fun strangersLockingTheLoginDoNotStopThePinChange() {
+        val token = setUpPin()
+        repeat(20) { auth.login("0000", "10.2.0.$it") }
+        assertTrue(auth.login("2468", PHONE) is LoginResult.LockedOut)
+        assertEquals(PinChange.Ok, auth.changePin(token, "2468", "1357", PHONE))
     }
 
     // TV chỉ nhớ 512 máy gần đây. Đổi địa chỉ liên tục không được đẩy án khoá của một máy ra khỏi đó.

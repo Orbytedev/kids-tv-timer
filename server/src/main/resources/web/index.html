@@ -61,7 +61,7 @@
 
 <form id="login" class="entry" hidden>
 <h1>Dành cho bố mẹ</h1>
-<span class="lead">Nhập PIN một lần, điện thoại này sẽ được nhớ.</span>
+<span id="login-lead" class="lead">Nhập PIN một lần, điện thoại này sẽ được nhớ.</span>
 <label for="pin">PIN</label>
 <input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
 <div id="totp-field" hidden>
@@ -196,14 +196,27 @@
 <p id="update-error" class="error" role="alert"></p>
 </div>
 
-<button id="logout-all" class="danger" type="button">Đăng xuất mọi máy</button>
-<div id="logout-confirm" class="card" hidden>
-<strong>Đăng xuất khỏi tất cả máy, kể cả máy này?</strong>
-<div class="pair">
-<button id="logout-no" class="outline" type="button">Huỷ</button>
-<button id="logout-yes" class="destroy" type="button">Đăng xuất</button>
+<button id="logout" class="danger" type="button">Đăng xuất</button>
+<div id="logout-choice" class="card sheet" hidden>
+<strong>Đăng xuất khỏi đâu?</strong>
+<button id="logout-one" class="solid" type="button">Chỉ máy này</button>
+<button id="logout-all" class="danger" type="button">Tất cả các máy</button>
+<span class="note">Dùng khi mất máy hoặc lộ PIN.</span>
+<button id="logout-cancel" class="plain" type="button">Huỷ</button>
 </div>
-</div>
+<form id="pin-change" class="card sheet" hidden>
+<strong>Đặt PIN mới</strong>
+<span class="note">Mọi máy, kể cả máy này, phải nhập PIN mới để vào lại.</span>
+<label for="old-pin">PIN cũ</label>
+<input id="old-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+<label for="changed-pin">PIN mới (4 đến 6 số)</label>
+<input id="changed-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+<label for="changed-pin-again">Nhập lại PIN mới</label>
+<input id="changed-pin-again" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+<p id="pin-change-error" class="error" role="alert"></p>
+<button class="destroy">Đổi PIN và đăng xuất</button>
+<button id="pin-change-cancel" class="plain" type="button">Huỷ</button>
+</form>
 <p id="logout-error" class="error" role="alert"></p>
 </div>
 

@@ -89,23 +89,146 @@ for (const [error, text] of [
   });
 }
 
-test('signing out every phone asks first', async ({ page }) => {
-  const tv = await open(page, '#settings');
-  await button(page, 'Đăng xuất mọi máy').click();
-  await button(page, 'Huỷ').click();
-  expect(tv.posts('/api/logout-all')).toEqual([]);
-
-  await button(page, 'Đăng xuất mọi máy').click();
+async function chooseLogout(page, choice) {
   await button(page, 'Đăng xuất').click();
+  await button(page, choice).click();
+}
+
+async function changePin(page, oldPin, newPin, again = newPin) {
+  await page.getByLabel('PIN cũ').fill(oldPin);
+  await page.getByLabel('PIN mới (4 đến 6 số)').fill(newPin);
+  await page.getByLabel('Nhập lại PIN mới').fill(again);
+  await button(page, 'Đổi PIN và đăng xuất').click();
+}
+
+test('signing out asks where from, and cancelling does nothing', async ({ page }) => {
+  const tv = await open(page, '#settings');
+  await button(page, 'Đăng xuất').click();
+  await expect(page.getByText('Đăng xuất khỏi đâu?')).toBeVisible();
+  await expect(page.getByText('Dùng khi mất máy hoặc lộ PIN.')).toBeVisible();
+  await button(page, 'Huỷ').click();
+  await expect(page.getByText('Đăng xuất khỏi đâu?')).toBeHidden();
+  expect(tv.posts('/api/logout')).toEqual([]);
+  expect(tv.posts('/api/logout-all')).toEqual([]);
+});
+
+test('this phone alone can be signed out', async ({ page }) => {
+  const tv = await open(page, '#settings');
+  await chooseLogout(page, 'Chỉ máy này');
   await expect(page.locator('#login')).toBeVisible();
-  expect(tv.posts('/api/logout-all')).toHaveLength(1);
+  expect(tv.posts('/api/logout')).toHaveLength(1);
+  expect(tv.posts('/api/logout-all')).toEqual([]);
+});
+
+test('an unreachable TV does not count as signed out', async ({ page }) => {
+  const tv = await open(page, '#settings');
+  tv.handlers['/api/logout'] = () => 'drop';
+  await chooseLogout(page, 'Chỉ máy này');
+  await expect(page.locator('#logout-error')).toHaveText('Không kết nối được TV');
+  await expect(page.locator('#settings-view')).toBeVisible();
+});
+
+test('signing out every phone sets a new PIN first', async ({ page }) => {
+  const tv = await open(page, '#settings');
+  await chooseLogout(page, 'Tất cả các máy');
+  expect(tv.posts('/api/logout-all')).toEqual([]);
+  await changePin(page, '2468', '1357');
+  await expect(page.locator('#login')).toBeVisible();
+  await expect(page.getByText('Đã đổi PIN. Nhập PIN mới để vào lại.')).toBeVisible();
+  expect(tv.posts('/api/logout-all')).toEqual([{ pin: '2468', newPin: '1357' }]);
+});
+
+test('a new PIN that cannot be used is not sent', async ({ page }) => {
+  const tv = await open(page, '#settings');
+  await chooseLogout(page, 'Tất cả các máy');
+  for (const [newPin, again, message] of [
+    ['12', '12', 'PIN mới phải có 4 đến 6 số'],
+    ['2468', '2468', 'PIN mới phải khác PIN cũ'],
+    ['1357', '1375', 'Hai lần nhập PIN mới chưa giống nhau'],
+  ]) {
+    await changePin(page, '2468', newPin, again);
+    await expect(page.locator('#pin-change-error')).toHaveText(message);
+  }
+  expect(tv.posts('/api/logout-all')).toEqual([]);
+});
+
+for (const [name, reply, message] of [
+  ['a wrong old PIN', { status: 403 }, 'PIN cũ chưa đúng'],
+  ['a lost connection', 'drop', 'Không kết nối được TV'],
+]) {
+  test(`changing the PIN reports ${name} and stays signed in`, async ({ page }) => {
+    const tv = await open(page, '#settings');
+    tv.handlers['/api/logout-all'] = () => reply;
+    await chooseLogout(page, 'Tất cả các máy');
+    await changePin(page, '0000', '1357');
+    await expect(page.locator('#pin-change-error')).toHaveText(message);
+    await expect(page.locator('#settings-view')).toBeVisible();
+    // Trang vẫn hỏi TV định kỳ: lượt hỏi sau không được xoá câu báo hay chữ đang nhập.
+    await page.waitForTimeout(2500);
+    await expect(page.locator('#pin-change-error')).toHaveText(message);
+    await expect(page.getByLabel('PIN mới (4 đến 6 số)')).toHaveValue('1357');
+  });
+}
+
+test('too many wrong old PINs sign this phone out', async ({ page }) => {
+  const tv = await open(page, '#settings');
+  tv.handlers['/api/logout-all'] = () => ({ status: 429 });
+  await chooseLogout(page, 'Tất cả các máy');
+  await changePin(page, '0000', '1357');
+  await expect(page.locator('#login .error')).toContainText('Sai PIN cũ 5 lần');
+});
+
+test('a missing old PIN is not sent', async ({ page }) => {
+  const tv = await open(page, '#settings');
+  await chooseLogout(page, 'Tất cả các máy');
+  for (const oldPin of ['', '12']) {
+    await changePin(page, oldPin, '1357');
+    await expect(page.locator('#pin-change-error')).toHaveText('Nhập PIN cũ (4 đến 6 số)');
+  }
+  expect(tv.posts('/api/logout-all')).toEqual([]);
+});
+
+test('a lost answer to the PIN change says the PIN may have changed', async ({ page }) => {
+  const tv = await open(page, '#settings');
+  tv.handlers['/api/logout-all'] = () => {
+    tv.loggedIn = false; // TV đã đổi xong, chỉ câu trả lời là không về tới.
+    return 'drop';
+  };
+  await chooseLogout(page, 'Tất cả các máy');
+  await changePin(page, '2468', '1357');
+  await expect(page.locator('#login')).toBeVisible();
+  await expect(page.getByText('Có thể PIN đã đổi. Thử PIN mới trước.')).toBeVisible();
+});
+
+test('a refusal still shows after moving to another view', async ({ page }) => {
+  const tv = await open(page, '#settings');
+  let answer;
+  tv.handlers['/api/logout-all'] = () => new Promise((resolve) => { answer = resolve; });
+  await chooseLogout(page, 'Tất cả các máy');
+  await changePin(page, '0000', '1357');
+  await expect.poll(() => Boolean(answer)).toBe(true);
+  await page.evaluate(() => { location.hash = '#today'; });
+  await expect(page.locator('#today-view')).toBeVisible();
+  answer({ status: 403 });
+  await page.evaluate(() => { location.hash = '#settings'; });
+  await expect(page.locator('#logout-error')).toHaveText('Chưa đổi được PIN: PIN cũ chưa đúng');
+});
+
+test('leaving the settings forgets the typed PINs', async ({ page }) => {
+  await open(page, '#settings');
+  await chooseLogout(page, 'Tất cả các máy');
+  await page.getByLabel('PIN cũ').fill('2468');
+  await page.evaluate(() => { location.hash = '#today'; });
+  await page.evaluate(() => { location.hash = '#settings'; });
+  await expect(button(page, 'Đăng xuất')).toBeVisible();
+  await expect(page.locator('#old-pin')).toHaveValue('');
 });
 
 test('a phone already signed out is told the others are not', async ({ page }) => {
   const tv = await open(page, '#settings');
   tv.handlers['/api/logout-all'] = () => ({ status: 401 });
-  await button(page, 'Đăng xuất mọi máy').click();
-  await button(page, 'Đăng xuất').click();
+  await chooseLogout(page, 'Tất cả các máy');
+  await changePin(page, '2468', '1357');
   await expect(page.locator('#login .error')).toContainText('các máy khác thì chưa');
 });
 

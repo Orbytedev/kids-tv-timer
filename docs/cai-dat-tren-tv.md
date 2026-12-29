@@ -42,6 +42,7 @@ Cài đặt, Google Play và màn hình gỡ app chỉ mở được ở chế �
 
 - Tắt app, giữ nguyên dữ liệu: `adb shell settings delete secure enabled_accessibility_services` (TV còn dùng dịch vụ khác thì ghi lại danh sách không có app này). Đặt `accessibility_enabled 0` không đủ trên Android 9.
 - Gỡ app: `adb uninstall com.orbytedev.tvtimer`
+- Đổi PIN (lộ PIN hoặc mất điện thoại): trên trang điện thoại, Cài đặt → Đăng xuất → Tất cả các máy. Mã trong ứng dụng xác thực không đổi theo: nếu điện thoại bị mất có mã đó thì vẫn vào được chế độ bố mẹ trên TV, muốn bỏ phải làm như khi quên PIN.
 - Quên PIN: `adb shell pm clear com.orbytedev.tvtimer`. Mất cả cài đặt; chạy lại hai lệnh bật dịch vụ ở trên rồi thiết lập lại từ đầu.
 
 ## Cập nhật app này

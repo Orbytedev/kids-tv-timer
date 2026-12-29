@@ -5,6 +5,7 @@ import com.orbytedev.tvtimer.core.CodeAuth
 import com.orbytedev.tvtimer.core.CommandResult
 import com.orbytedev.tvtimer.core.LoginResult
 import com.orbytedev.tvtimer.core.PinAuth
+import com.orbytedev.tvtimer.core.PinChange
 import com.orbytedev.tvtimer.core.TimerController
 import io.ktor.http.CacheControl
 import io.ktor.http.ContentType
@@ -101,11 +102,24 @@ fun Application.parentApi(
             }
             call.respondLogin(result)
         }
+        post("/api/logout") {
+            if (!authorized(pin)) return@post
+            val token = call.sessionToken ?: return@post
+            withContext(Dispatchers.IO) { pin.revokeToken(token) }
+            call.clearSession()
+        }
         post("/api/logout-all") {
             if (!authorized(pin)) return@post
-            withContext(Dispatchers.IO) { pin.revokeAllTokens() }
-            call.response.cookies.append(name = COOKIE, value = "", maxAge = 0L, path = "/")
-            call.respond(HttpStatusCode.NoContent)
+            val body = receiveJson<ChangePinDto>() ?: return@post
+            val token = call.sessionToken ?: return@post
+            val client = call.clientAddress
+            when (withContext(Dispatchers.IO) { pin.changePin(token, body.pin, body.newPin, client) }) {
+                PinChange.Ok -> call.clearSession()
+                // Không dùng 401: trang hiểu 401 là máy này đã bị đăng xuất.
+                PinChange.Wrong -> call.respond(HttpStatusCode.Forbidden)
+                PinChange.Invalid -> call.respond(HttpStatusCode.BadRequest)
+                PinChange.SignedOut -> call.clearSession(HttpStatusCode.TooManyRequests)
+            }
         }
         get("/api/state") {
             call.sayVersion()
@@ -150,9 +164,16 @@ fun Application.parentApi(
 /** The address of the connection itself: a header such as X-Forwarded-For is whatever the caller wrote. */
 private val ApplicationCall.clientAddress: String get() = request.local.remoteAddress
 
+private val ApplicationCall.sessionToken: String? get() = request.cookies[COOKIE, CookieEncoding.RAW]
+
+private suspend fun ApplicationCall.clearSession(status: HttpStatusCode = HttpStatusCode.NoContent) {
+    response.cookies.append(name = COOKIE, value = "", maxAge = 0L, path = "/")
+    respond(status)
+}
+
 /** Answers 401 and returns false without a valid session cookie. */
 private suspend fun RoutingContext.authorized(pin: PinAuth): Boolean {
-    val token = call.request.cookies[COOKIE, CookieEncoding.RAW]
+    val token = call.sessionToken
     val valid = token != null && withContext(Dispatchers.IO) { pin.isValidToken(token) }
     if (!valid) call.respond(HttpStatusCode.Unauthorized)
     return valid
