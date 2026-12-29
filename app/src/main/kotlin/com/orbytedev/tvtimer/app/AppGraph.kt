@@ -9,6 +9,9 @@ import android.util.Log
 import com.orbytedev.tvtimer.app.runtime.TimerRuntime
 import com.orbytedev.tvtimer.app.storage.FileAuthStore
 import com.orbytedev.tvtimer.app.storage.FileStateStore
+import com.orbytedev.tvtimer.app.update.GitHubReleases
+import com.orbytedev.tvtimer.app.update.PackageApkInstaller
+import com.orbytedev.tvtimer.app.update.UpdateRuntime
 import com.orbytedev.tvtimer.core.LoginResult
 import com.orbytedev.tvtimer.core.PinAuth
 import com.orbytedev.tvtimer.core.auth.DefaultPinAuth
@@ -26,6 +29,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.File
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.URI
@@ -82,6 +86,14 @@ class AppGraph private constructor(context: Context) {
         today = { LocalDate.now() },
         scope = scope,
     )
+    val updater = context.packageManager.getPackageInfo(context.packageName, 0).let { info ->
+        @Suppress("DEPRECATION")
+        val code = info.versionCode
+        UpdateRuntime(
+            code, info.versionName.orEmpty(), GitHubReleases(), PackageApkInstaller(context), runtime,
+            apk = File(context.cacheDir, "update.apk"), scope = scope, elapsedMs = SystemClock::elapsedRealtime,
+        )
+    }
     val lan = LanAddress(context.getSystemService(ConnectivityManager::class.java))
 
     private val localName = LocalName { message, error -> Log.w("LocalName", message, error) }
@@ -96,7 +108,9 @@ class AppGraph private constructor(context: Context) {
         .map { held -> "http://$TV_HOSTNAME:$PORT".takeIf { held } }
         .stateIn(scope, SharingStarted.Eagerly, null)
 
-    private val server = ParentServer(runtime, pin, code, PORT) { TV_HOSTNAME.takeIf { localName.held.value } }
+    private val server = ParentServer(runtime, pin, code, PORT, updater) {
+        TV_HOSTNAME.takeIf { localName.held.value }
+    }
 
     init {
         // lan.stop() trả url về null, nên tên cũng được bỏ theo.

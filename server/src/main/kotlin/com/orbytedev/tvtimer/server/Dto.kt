@@ -5,6 +5,9 @@ import com.orbytedev.tvtimer.core.Command
 import com.orbytedev.tvtimer.core.DailyLimit
 import com.orbytedev.tvtimer.core.Session
 import com.orbytedev.tvtimer.core.TimerState
+import com.orbytedev.tvtimer.core.UpdateError
+import com.orbytedev.tvtimer.core.UpdatePhase
+import com.orbytedev.tvtimer.core.UpdateStatus
 import com.orbytedev.tvtimer.core.allowedSec
 import com.orbytedev.tvtimer.core.limitTodayMin
 import com.orbytedev.tvtimer.core.recentDays
@@ -60,6 +63,11 @@ data class StateDto(
     /** Oldest first; the last one is the day now being counted. */
     val history: List<DayDto>,
 )
+
+@Serializable
+data class UpdateDto(val current: String, val latest: String?, val phase: UpdatePhase, val error: UpdateError?)
+
+fun UpdateStatus.toDto() = UpdateDto(currentVersion, latestVersion, phase, error)
 
 /** Which fields are needed depends on [type]. */
 @Serializable

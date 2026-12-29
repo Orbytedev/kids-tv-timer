@@ -1,5 +1,6 @@
 package com.orbytedev.tvtimer.server
 
+import com.orbytedev.tvtimer.core.AppUpdater
 import com.orbytedev.tvtimer.core.ChildId
 import com.orbytedev.tvtimer.core.Command
 import com.orbytedev.tvtimer.core.CommandResult
@@ -7,6 +8,8 @@ import com.orbytedev.tvtimer.core.DailyLimit
 import com.orbytedev.tvtimer.core.DayUsage
 import com.orbytedev.tvtimer.core.RejectReason
 import com.orbytedev.tvtimer.core.Session
+import com.orbytedev.tvtimer.core.UpdatePhase
+import com.orbytedev.tvtimer.core.UpdateStatus
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.cookies.HttpCookies
 import io.ktor.client.request.get
@@ -21,6 +24,7 @@ import io.ktor.server.testing.testApplication
 import java.net.HttpURLConnection
 import java.net.ServerSocket
 import java.net.URI
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -32,8 +36,23 @@ class ApiTest {
     private val controller = FakeController()
     private val pin = FakePinAuth()
 
+    private val updater = object : AppUpdater {
+        override val status = MutableStateFlow(UpdateStatus("0.1.5", latestVersion = "0.1.7"))
+        var refreshes = 0
+        var installs = 0
+
+        override fun refresh() {
+            refreshes++
+        }
+
+        override fun install() {
+            installs++
+            status.value = status.value.copy(phase = UpdatePhase.DOWNLOADING)
+        }
+    }
+
     private fun api(block: suspend (HttpClient) -> Unit) = testApplication {
-        application { parentApi(controller, pin, FakeCodeAuth()) }
+        application { parentApi(controller, pin, FakeCodeAuth(), updater = updater) }
         block(createClient { install(HttpCookies) })
     }
 
@@ -58,6 +77,25 @@ class ApiTest {
         val forged = client.get("/api/state") { header(HttpHeaders.Cookie, "kt_session=forged") }
         assertEquals(HttpStatusCode.Unauthorized, forged.status)
         assertTrue(controller.commands.isEmpty())
+    }
+
+    @Test
+    fun `updating needs a session`() = api { client ->
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/update").status)
+        assertEquals(HttpStatusCode.Unauthorized, client.send("/api/update", "{}").status)
+        assertEquals(0, updater.refreshes)
+        assertEquals(0, updater.installs)
+    }
+
+    @Test
+    fun `looking for and installing an update`() = api { client ->
+        client.logIn()
+        assertJson("""{"current":"0.1.5","latest":"0.1.7","phase":"IDLE","error":null}""", client.get("/api/update"))
+        assertEquals(1, updater.refreshes)
+        val response = client.send("/api/update", "{}")
+        assertEquals(HttpStatusCode.Accepted, response.status)
+        assertJson("""{"current":"0.1.5","latest":"0.1.7","phase":"DOWNLOADING","error":null}""", response)
+        assertEquals(1, updater.installs)
     }
 
     @Test

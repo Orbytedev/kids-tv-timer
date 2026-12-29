@@ -1,5 +1,6 @@
 package com.orbytedev.tvtimer.server
 
+import com.orbytedev.tvtimer.core.AppUpdater
 import com.orbytedev.tvtimer.core.CodeAuth
 import com.orbytedev.tvtimer.core.CommandResult
 import com.orbytedev.tvtimer.core.LoginResult
@@ -65,6 +66,7 @@ fun Application.parentApi(
     controller: TimerController,
     pin: PinAuth,
     code: CodeAuth,
+    updater: AppUpdater? = null,
     localName: () -> String? = { null },
 ) {
     install(SameSiteOnly)
@@ -117,6 +119,18 @@ fun Application.parentApi(
             if (!authorized(pin)) return@get
             val uri = withContext(Dispatchers.IO) { code.enrollmentUri() }
             call.respondJson(TotpDto(uri, secret = uri.substringAfter("secret=").substringBefore('&')))
+        }
+        if (updater != null) {
+            get("/api/update") {
+                if (!authorized(pin)) return@get
+                updater.refresh()
+                call.respondJson(updater.status.value.toDto())
+            }
+            post("/api/update") {
+                if (!authorized(pin)) return@post
+                updater.install()
+                call.respondJson(updater.status.value.toDto(), HttpStatusCode.Accepted)
+            }
         }
         staticResources("/", "web")
     }

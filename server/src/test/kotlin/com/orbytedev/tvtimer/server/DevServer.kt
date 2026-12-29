@@ -39,6 +39,7 @@ class DevServer(
     private var pin = PIN
     private var wrongLogins = 0
     private var tokenRevoked = false
+    private var updatePhase = "IDLE"
     private var session = "WAITING_APPROVAL"
     private var viewers = listOf("CHI")
     private var approvalRequired = true
@@ -80,6 +81,13 @@ class DevServer(
                 exchange.reply(204)
             }
             path == "/api/state" && !post -> exchange.reply(200, state())
+            path == "/api/update" -> {
+                if (post) updatePhase = "CONFIRM_ON_TV"
+                exchange.reply(
+                    if (post) 202 else 200,
+                    """{"current":"0.1.5","latest":"0.1.7","phase":"$updatePhase","error":null}""",
+                )
+            }
             path == "/api/command" && post -> command(exchange, body)
             path == "/api/totp" && !post -> exchange.reply(
                 200,
