@@ -387,6 +387,14 @@ class ApiTest {
     }
 
     @Test
+    fun `the browser tab gets the star`() = api { client ->
+        assertTrue("rel=\"icon\" href=\"favicon.ico\"" in client.get("/index.html").bodyAsText())
+        val icon = client.get("/favicon.ico")
+        assertEquals(HttpStatusCode.OK, icon.status)
+        assertEquals("image", icon.contentType()?.contentType)
+    }
+
+    @Test
     fun `static files are public`() = api { client ->
         assertEquals("ok", client.get("/static-probe.txt").bodyAsText().trim())
         assertEquals(HttpStatusCode.NotFound, client.get("/nothing-here").status)

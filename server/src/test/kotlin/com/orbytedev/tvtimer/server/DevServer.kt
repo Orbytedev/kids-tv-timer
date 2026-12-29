@@ -236,6 +236,7 @@ class DevServer(
             "css" -> "text/css; charset=utf-8"
             "woff2" -> "font/woff2"
             "png" -> "image/png"
+            "ico" -> "image/x-icon"
             "webmanifest" -> "application/manifest+json"
             else -> "text/plain; charset=utf-8"
         }
