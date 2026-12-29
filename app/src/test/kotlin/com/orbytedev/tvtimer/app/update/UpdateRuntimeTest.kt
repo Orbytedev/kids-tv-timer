@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -49,6 +50,7 @@ class UpdateRuntimeTest {
         var offline = false
         var checks = 0
         var onLatest: () -> Unit = {}
+        var onDownload: () -> Unit = {}
         val downloaded = mutableListOf<Int>()
 
         override fun latest(): Release {
@@ -61,6 +63,7 @@ class UpdateRuntimeTest {
         override fun download(release: Release, into: File) {
             if (offline) throw IOException("offline")
             downloaded += release.versionCode
+            onDownload()
         }
     }
     private val installer = object : ApkInstaller {
@@ -302,5 +305,29 @@ class UpdateRuntimeTest {
         runCurrent()
         watch.cancel()
         assertEquals(listOf(UpdatePhase.CHECKING, UpdatePhase.DOWNLOADING, UpdatePhase.CONFIRM_ON_TV), seen)
+    }
+
+    @Test
+    fun `a retry does not keep the first try's parent mode while downloading`() = runTest {
+        val updater = updater()
+        updater.install()
+        runCurrent()
+        var duringDownload: Session? = null
+        source.onDownload = {
+            duringDownload = controller.state.value.session
+            // Khoá từ điện thoại trong lúc tải lại.
+            runBlocking { controller.dispatch(Command.LockNow) }
+        }
+        updater.install()
+        runCurrent()
+        assertEquals(Session.Choosing, duringDownload)
+        assertEquals(UpdateError.LOCKED, updater.status.value.error)
+
+        source.onDownload = {}
+        controller.dispatch(Command.Unlock)
+        controller.dispatch(Command.EnterParentMode)
+        updater.install()
+        advanceUntilIdle()
+        assertTrue(controller.state.value.session is Session.ParentMode)
     }
 }

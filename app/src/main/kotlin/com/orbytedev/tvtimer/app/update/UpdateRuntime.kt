@@ -107,6 +107,8 @@ class UpdateRuntime(
     }
 
     private suspend fun downloadAndInstall() {
+        // Lần bấm trước có thể còn đang giữ chế độ bố mẹ, mà không còn ai canh: tắt đi, tải xong lại bật.
+        endParentMode()
         try {
             val release = source.latest()
             if (release.versionCode <= currentCode) {
