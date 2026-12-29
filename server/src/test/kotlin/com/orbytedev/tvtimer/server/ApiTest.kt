@@ -18,8 +18,10 @@ import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
 import io.ktor.server.testing.testApplication
 import java.net.HttpURLConnection
 import java.net.ServerSocket
@@ -379,6 +381,20 @@ class ApiTest {
     fun `static files are public`() = api { client ->
         assertEquals("ok", client.get("/static-probe.txt").bodyAsText().trim())
         assertEquals(HttpStatusCode.NotFound, client.get("/nothing-here").status)
+    }
+
+    @Test
+    fun `the page can be added to a phone's home screen`() = api { client ->
+        val page = client.get("/index.html").bodyAsText()
+        for (tag in listOf("rel=\"manifest\" href=\"manifest.webmanifest\"", "rel=\"apple-touch-icon\" href=\"apple-touch-icon.png\"")) {
+            assertTrue(tag, tag in page)
+        }
+        val manifest = client.get("/manifest.webmanifest")
+        assertEquals("application/manifest+json", manifest.contentType()?.withoutParameters().toString())
+        val icons = Regex(""""src": "([^"]+)"""").findAll(manifest.bodyAsText()).map { it.groupValues[1] }.toSet()
+        for (icon in icons + "apple-touch-icon.png") {
+            assertEquals(icon, ContentType.Image.PNG, client.get("/$icon").contentType())
+        }
     }
 
     @Test

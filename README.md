@@ -37,6 +37,15 @@ adb shell settings delete secure enabled_accessibility_services
 
 TV còn dùng dịch vụ khác thì thay vì xoá, ghi lại danh sách không có app này bằng `settings put secure enabled_accessibility_services`.
 
+### Thêm vào màn hình chính của điện thoại
+
+Mở `http://tv.local:8080` (nếu điện thoại không hiểu tên này thì dùng địa chỉ IP trong mã QR), rồi:
+
+- iPhone (Safari): nút Chia sẻ, chọn "Thêm vào MH chính". Biểu tượng mở trang toàn màn hình; lần đầu có thể phải nhập PIN thêm một lần.
+- Android (Chrome): menu ⋮, chọn "Thêm vào màn hình chính". Vì TV chỉ có HTTP, biểu tượng có thể mở trang trong một tab Chrome thay vì như app.
+
+Thêm bằng địa chỉ IP thì khi TV đổi IP phải thêm lại.
+
 ### Đăng nhập trên điện thoại
 
 - Sai PIN 5 lần thì riêng máy đó bị khoá 5 phút, đợt sau dài gấp đôi, tối đa 1 giờ. Tất cả các máy cộng lại sai 20 lần thì mọi máy bị khoá đăng nhập bằng PIN từ 1 giờ, tối đa 24 giờ.

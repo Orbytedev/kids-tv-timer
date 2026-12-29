@@ -77,6 +77,8 @@ async function movedToName({ localName: name, id }) {
   return true;
 }
 
+const openedAsApp = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+
 let triedName = false;
 
 async function boot() {
@@ -84,7 +86,8 @@ async function boot() {
     const status = await api('/api/status');
     if (status.status !== 200) throw new Error('status ' + status.status);
     // Chỉ thử lúc mới mở trang: chuyển sau khi đăng nhập thì lại phải nhập PIN ngay.
-    if (!triedName) {
+    // Mở từ biểu tượng trên màn hình chính thì không chuyển: sang địa chỉ khác là mất kiểu mở như app.
+    if (!triedName && !openedAsApp()) {
       triedName = true;
       if (await movedToName(status.data)) return;
     }
