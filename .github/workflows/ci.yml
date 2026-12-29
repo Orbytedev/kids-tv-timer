@@ -61,13 +61,6 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      # Test giờ đi ngủ cần TV đang ở buổi chiều (12:00 là giờ sớm nhất đặt được), nên chọn múi giờ để
-      # máy ảo đang khoảng 15:00, bất kể CI chạy lúc nào. Cũng tránh chuyển ngày giữa lúc test.
-      - name: Pick a time zone where it is afternoon
-        id: clock
-        run: |
-          offset=$(( (15 - 10#$(date -u +%H) + 11 + 24) % 24 - 11 ))
-          printf 'zone=Etc/GMT%+d\n' "$((-offset))" >> "$GITHUB_OUTPUT"
       # API 28 là bản Android trên TV Sony (docs/tv-sony-findings.md).
       - uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -76,7 +69,6 @@ jobs:
           arch: x86
           # Không có profile thì máy ảo có màn hình dọc nhỏ như điện thoại.
           profile: tv_1080p
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot-save -timezone ${{ steps.clock.outputs.zone }}
           script: ./scripts/tv-e2e.sh
       - uses: actions/upload-artifact@v7
         if: always()

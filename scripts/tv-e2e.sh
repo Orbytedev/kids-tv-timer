@@ -42,6 +42,15 @@ app_has_focus() { adb shell dumpsys window windows | grep -E "mCurrentFocus=.*$P
 
 adb logcat -G 8M
 
+# Test giờ đi ngủ cần TV đang ở buổi chiều (12:00 là giờ sớm nhất đặt được), nên chọn múi giờ để máy ảo
+# đang khoảng 15:00, bất kể CI chạy lúc nào. Cũng tránh chuyển ngày giữa lúc test.
+offset=$(( (15 - 10#$(date -u +%H) + 11 + 24) % 24 - 11 ))
+zone=$(printf 'Etc/GMT%+d' "$((-offset))") # Tên múi Etc đảo dấu so với độ lệch.
+adb shell service call alarm 3 s16 "$zone"
+sleep 2
+hour=$(adb shell date +%H | tr -d '\r')
+[ "$hour" = 15 ] || fail "The TV's clock is at ${hour}h after setting the time zone $zone"
+
 echo "== Các test trên máy"
 ./gradlew :app:connectedDebugAndroidTest \
   "-Pandroid.testInstrumentationRunnerArguments.notClass=$PACKAGE.app.EndToEndTest"

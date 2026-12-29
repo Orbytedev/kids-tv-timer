@@ -9,6 +9,7 @@ import com.orbytedev.tvtimer.app.EmulatorDevice.shell
 import com.orbytedev.tvtimer.core.ChildId
 import com.orbytedev.tvtimer.core.Session
 import org.json.JSONObject
+import org.junit.AfterClass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -26,6 +27,9 @@ private const val BEDTIME = "Đến giờ đi ngủ rồi!"
 private const val WAITING = "Chờ bố mẹ một chút nhé!"
 private const val SETUP = "Cài đặt lần đầu"
 
+/** Dòng mở đầu một cửa sổ của app trong `dumpsys window windows`. */
+private val PACKAGE_WINDOW = Regex("""Window #\d+ Window\{\S+ \S+ com\.orbytedev\.tvtimer\}""")
+
 /** Ảnh chụp lúc test hỏng, để CI lấy về. */
 private const val FAILURES = "/sdcard/e2e-failures"
 
@@ -41,6 +45,14 @@ class EndToEndTest {
     private val phone = Phone()
     private val session get() = graph.runtime.state.value.session
 
+    companion object {
+        // Một service cho cả lớp: tắt bật giữa các test thì test sau có thể nói chuyện với web server
+        // của service cũ đang tắt dở.
+        @JvmStatic
+        @AfterClass
+        fun turnTheServiceOff() = EmulatorDevice.restoreSettings()
+    }
+
     @get:Rule
     val device = TestRule { base, description ->
         object : Statement() {
@@ -52,8 +64,6 @@ class EndToEndTest {
                     shell("mkdir -p $FAILURES")
                     shell("screencap -p $FAILURES/${description.methodName}.png")
                     throw AssertionError("${e.message}\nOn the TV: ${TvScreenReader.texts()}", e)
-                } finally {
-                    EmulatorDevice.restoreSettings()
                 }
             }
         }
@@ -127,7 +137,9 @@ class EndToEndTest {
         await("Settings to be blocked") {
             onMain { TimerAccessibilityService.instance!!.lastBlocked }.orEmpty().contains("settings")
         }
-        sees("Phần này của bố mẹ")
+        // Dải "Phần này của bố mẹ" không nhận chạm nên không có trong cây accessibility. Đang xem thì app
+        // không phủ gì, nên cửa sổ duy nhất của nó là dải này.
+        await("the parents-only notice") { PACKAGE_WINDOW.containsMatchIn(shell("dumpsys window windows")) }
         await("Settings to be sent home") { !resumedActivity().contains("settings", ignoreCase = true) }
         watching(ChildId.CHI)
     }
