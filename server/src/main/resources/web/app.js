@@ -27,6 +27,16 @@ let timer = null;
 // Tăng mỗi lần trạng thái có thể đã đổi, để câu trả lời cũ tới muộn không đè lên trạng thái mới.
 let version = 0;
 
+// Bản app trên TV lúc trang này được tải. TV cập nhật thì trang cũ tự tải lại.
+let appVersion = null;
+
+function reloadIfUpdated(response) {
+  const served = response.headers.get('X-App-Version');
+  if (!served) return;
+  if (appVersion && served !== appVersion) location.reload();
+  appVersion = served;
+}
+
 async function api(path, body) {
   // Không dùng AbortSignal.timeout: điện thoại cũ (trước iOS 16) không có.
   const abort = new AbortController();
@@ -39,6 +49,7 @@ async function api(path, body) {
   const deadline = setTimeout(() => abort.abort(), TIMEOUT_MS);
   try {
     const response = await fetch(path, options);
+    reloadIfUpdated(response);
     const data = response.headers.get('Content-Type')?.includes('json') ? await response.json() : null;
     return { status: response.status, data };
   } finally {
@@ -77,6 +88,8 @@ async function movedToName({ localName: name, id }) {
   return true;
 }
 
+const openedAsApp = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+
 let triedName = false;
 
 async function boot() {
@@ -84,7 +97,8 @@ async function boot() {
     const status = await api('/api/status');
     if (status.status !== 200) throw new Error('status ' + status.status);
     // Chỉ thử lúc mới mở trang: chuyển sau khi đăng nhập thì lại phải nhập PIN ngay.
-    if (!triedName) {
+    // Mở từ biểu tượng trên màn hình chính thì không chuyển: sang địa chỉ khác là mất kiểu mở như app.
+    if (!triedName && !openedAsApp()) {
       triedName = true;
       if (await movedToName(status.data)) return;
     }
