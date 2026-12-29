@@ -89,6 +89,7 @@ class AppGraph private constructor(context: Context) {
         UpdateRuntime(
             code, versionName, GitHubReleases(), PackageApkInstaller(context), runtime,
             apk = File(context.cacheDir, "update.apk"), scope = scope, elapsedMs = SystemClock::elapsedRealtime,
+            holdCounting = runtime::holdCounting,
         )
     }
     val lan = LanAddress(context.getSystemService(ConnectivityManager::class.java))

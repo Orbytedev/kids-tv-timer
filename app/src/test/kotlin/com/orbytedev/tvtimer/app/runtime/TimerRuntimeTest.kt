@@ -86,6 +86,22 @@ class TimerRuntimeTest {
     }
 
     @Test
+    fun `bị che để cập nhật thì không trừ giờ, hết che thì trừ tiếp`() = runTest {
+        val runtime = runtime()
+        runtime.watch(ChildId.CHI)
+        runtime.ticks(10)
+        // Phần trước khi bị che vẫn tính, kể cả khi nhịp chưa kịp chạy.
+        nowMs += 5_000
+        runtime.holdCounting(true)
+        runtime.ticks(300)
+        assertEquals(CHI_SEC - 15, runtime.left(ChildId.CHI))
+        nowMs += 40_000
+        runtime.holdCounting(false)
+        runtime.ticks(5)
+        assertEquals(CHI_SEC - 20, runtime.left(ChildId.CHI))
+    }
+
+    @Test
     fun `sang ngày mới thì ngày cũ được lưu vào lịch sử và còn sau khi mở lại app`() = runTest {
         val runtime = runtime()
         runtime.watch(ChildId.CHI)

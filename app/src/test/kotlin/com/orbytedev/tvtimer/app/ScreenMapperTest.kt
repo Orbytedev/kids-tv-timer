@@ -68,6 +68,18 @@ class ScreenMapperTest {
     }
 
     @Test
+    fun anUpdateCoversTheSessionScreenButNotTheLock() {
+        fun updating(session: Session, setupCode: String? = null) =
+            toScreen(state(session), setupCode, null, url, today, updatePercent = 45)
+
+        for (session in listOf(Session.Choosing, Session.Watching(setOf(CHI)), Session.ParentMode(), Session.Bedtime)) {
+            assertEquals(TvScreen.Updating(45), updating(session))
+        }
+        assertEquals(TvScreen.Locked, updating(Session.Locked))
+        assertEquals(TvScreen.Setup("048213", url), updating(Session.Choosing, setupCode = "048213"))
+    }
+
+    @Test
     fun partOfAMinuteCountsAsAMinuteLeft() {
         val pick = screen(state(Session.Choosing, usedChi = 3599)) as TvScreen.Pick
         assertEquals(KidCard(CHI, "Coca", 1, 1, 4), pick.kids.first())

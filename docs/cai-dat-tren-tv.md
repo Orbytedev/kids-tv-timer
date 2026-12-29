@@ -47,7 +47,7 @@ Cài đặt, Google Play và màn hình gỡ app chỉ mở được ở chế �
 
 ## Cập nhật app này
 
-Mỗi lần `main` đổi và CI xanh, một bản mới được phát hành lên Releases. Trên điện thoại: Cài đặt → "Cập nhật lên …". TV tải bản mới, tự chuyển sang chế độ bố mẹ và hỏi cài; cầm remote bấm cài đặt. Cài xong TV về màn chọn bé, dữ liệu giữ nguyên. Sau 2 phút không bấm thì TV thôi chế độ bố mẹ; TV đang khoá thì phải mở khoá trước.
+Mỗi lần `main` đổi và CI xanh, một bản mới được phát hành lên Releases. Trên điện thoại: Cài đặt → "Cập nhật lên …". TV hiện màn "Đang cập nhật" với phần trăm tải (đang xem thì bị che), tải xong thì dặn trước vài giây, rồi tự chuyển sang chế độ bố mẹ và hỏi cài; cầm remote bấm cài đặt. Cài xong TV về màn chọn bé, dữ liệu giữ nguyên. Sau 2 phút không bấm thì TV thôi chế độ bố mẹ; TV đang khoá thì phải mở khoá trước.
 
 Nếu TV báo không cho cài ứng dụng từ nguồn này: bấm vào phần cài đặt trong hộp thoại và cho phép Kids TV Timer, hoặc chạy lệnh `appops` ở trên, rồi bấm cập nhật lại.
 

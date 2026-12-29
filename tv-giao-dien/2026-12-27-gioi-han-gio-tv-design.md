@@ -121,6 +121,8 @@ Bản tương tác (riêng tư, có thể cần đăng nhập): https://claude.a
 ![Hết giờ](ui/07-tv-het-gio.png)
 ![Em hết trước](ui/08-tv-em-het-truoc.png)
 
+**Đang cập nhật** (issue #72; nền sáng, không có nút). Hiện trong lúc tải bản mới, che cả app đang chiếu; TV đang khoá thì không cập nhật nên không hiện. Trong lúc màn này che, bé không bị trừ giờ; tải quá 5 phút thì bỏ. Trái: ngôi sao, "Đang cập nhật ...", "Giữ TV bật và đừng rút mạng nhé.". Phải: thẻ trắng có phần trăm và thanh tải. Tải xong thì thẻ thêm lời dặn "Bấm Cài đặt khi TV hỏi. TV sẽ về màn chính khoảng 15 giây." trong 6 giây, rồi mới tới hộp thoại cài của Android. Lúc Android cài, app bị tắt nên không vẽ được gì.
+
 ### 8.2 Điện thoại của bố mẹ (rộng 390)
 
 ![Đăng nhập PIN](ui/09-dt-pin.png)

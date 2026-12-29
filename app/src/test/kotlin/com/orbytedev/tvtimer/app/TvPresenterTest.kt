@@ -36,6 +36,7 @@ class TvPresenterTest {
         var verdict = CodeResult.OK
         var unreadable = false
         val setupCode = MutableStateFlow<String?>(null)
+        val updatePercent = MutableStateFlow<Int?>(null)
         val runtime = TimerRuntime(
             object : StateStore {
                 override fun load(): PersistedState? = null
@@ -51,13 +52,38 @@ class TvPresenterTest {
         }
         val presenter = TvPresenter(
             runtime, code, setupCode, MutableStateFlow(null), { LocalDate.of(2026, 12, 28) },
-            scope.backgroundScope, StandardTestDispatcher(scope.testScheduler),
+            scope.backgroundScope, StandardTestDispatcher(scope.testScheduler), updatePercent,
         )
         var screen: TvScreen? = null
 
         init {
             scope.backgroundScope.launch { presenter.screen.collect { screen = it } }
         }
+    }
+
+    @Test
+    fun theUpdateScreenComesAndGoesWithTheDownload() = test { fixture ->
+        val before = fixture.screen
+        fixture.updatePercent.value = 45
+        runCurrent()
+        assertEquals(TvScreen.Updating(45), fixture.screen)
+        fixture.updatePercent.value = null
+        runCurrent()
+        assertEquals(before, fixture.screen)
+    }
+
+    @Test
+    fun anUpdateDropsAHalfTypedCode() = test { fixture ->
+        send(fixture, Command.LockNow)
+        send(fixture, Command.Unlock)
+        act(fixture, TvAction.OpenParentCode)
+        val pick = TvScreen.ParentCode()
+        assertEquals(pick, fixture.screen)
+        fixture.updatePercent.value = 45
+        runCurrent()
+        fixture.updatePercent.value = null
+        runCurrent()
+        assertTrue(fixture.screen is TvScreen.Pick)
     }
 
     private fun test(block: suspend TestScope.(Fixture) -> Unit) = runTest {

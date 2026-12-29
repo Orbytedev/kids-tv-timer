@@ -18,15 +18,21 @@ data class CodeEntry(val approve: Boolean, val error: CodeError?)
 
 private const val DENIED_NOTICE = "Bố mẹ bảo chưa được, lát nữa mình thử lại nhé"
 
-/** Màn hình phủ lên TV, hoặc null khi không phủ gì. [setupCode] khác null nghĩa là chưa có PIN. */
+/**
+ * Màn hình phủ lên TV, hoặc null khi không phủ gì. [setupCode] khác null nghĩa là chưa có PIN.
+ * [updatePercent] khác null nghĩa là đang tải bản mới.
+ */
 fun toScreen(
     state: TimerState,
     setupCode: String?,
     codeEntry: CodeEntry?,
     url: String?,
     today: LocalDate,
+    updatePercent: Int? = null,
 ): TvScreen? {
     if (setupCode != null) return TvScreen.Setup(setupCode, url)
+    // TV bị khoá thì không cập nhật, nên màn khoá đứng trước.
+    if (updatePercent != null && state.session != Session.Locked) return TvScreen.Updating(updatePercent)
     if (codeEntry != null) return TvScreen.ParentCode(codeEntry.error)
     return when (val session = state.session) {
         Session.Choosing -> TvScreen.Pick(
