@@ -5,7 +5,7 @@
 ## Trước khi cài
 
 1. Cắm mạng cho TV. Chưa có PIN thì TV bị che kín, không có mạng thì điện thoại không tạo được PIN và remote không vào được Cài đặt để sửa.
-2. Đặt IP cố định cho TV trong trang quản trị router (mục đặt chỗ DHCP), để điện thoại không hiểu tên `tv.local` vẫn dùng được địa chỉ cũ.
+2. Đặt IP cố định cho TV trong trang quản trị router (mục đặt chỗ DHCP), để trang đã lưu trên điện thoại (theo địa chỉ IP) vẫn mở được.
 3. Bật gỡ lỗi trên TV: Cài đặt → Tuỳ chọn thiết bị → Giới thiệu, bấm "Bản dựng" 7 lần, rồi vào Tuỳ chọn nhà phát triển → bật Gỡ lỗi USB.
 
 ## Cài
