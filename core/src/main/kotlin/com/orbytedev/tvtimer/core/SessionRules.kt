@@ -157,7 +157,9 @@ private fun TimerState.watchOrTimeUp(viewers: Set<ChildId>): Session {
 /** Only the most urgent mark, when one command passes several. Nobody is warned about time that is already up. */
 private fun warningsFrom(old: TimerState, new: TimerState): List<Int> {
     val viewers = (new.session as? Session.Watching)?.viewers ?: return emptyList()
-    val before = if (old.session is Session.Watching) old.leastRemainingSec(viewers) else Long.MAX_VALUE
+    // Someone who has only just started has heard none of the marks, whoever was watching before.
+    val same = (old.session as? Session.Watching)?.viewers == viewers
+    val before = if (same) old.leastRemainingSec(viewers) else Long.MAX_VALUE
     val after = new.leastRemainingSec(viewers)
     if (after == 0L) return emptyList()
     return listOfNotNull(marksPassed(before, after).lastOrNull())

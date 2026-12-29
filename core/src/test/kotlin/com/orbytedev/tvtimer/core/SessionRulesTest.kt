@@ -591,4 +591,12 @@ class SessionRulesTest {
             }.after(Command.SwitchViewer(CHI)).session)
         }
     }
+
+    @Test
+    fun `switching to a child who is nearly out of time warns at once`() {
+        val watching = state(Watching(setOf(CHI)), emLeft = 180)
+        assertEquals(listOf(5), watching.send(Command.SwitchViewer(EM)).warnings)
+        assertEquals(listOf(1), state(Watching(setOf(CHI)), emLeft = 40).send(Command.SwitchViewer(EM)).warnings)
+        assertEquals(emptyList<Int>(), state(Watching(setOf(EM)), emLeft = 180).send(Command.SwitchViewer(EM)).warnings)
+    }
 }

@@ -157,6 +157,19 @@ class TimerRuntimeTest {
     }
 
     @Test
+    fun `màn hình tắt từ lúc chưa đọc được dữ liệu thì điện thoại vẫn không chọn được bé`() = runTest {
+        store.loadError = IOException("hỏng")
+        val runtime = runtime()
+        runtime.dispatch(Command.ScreenOff)
+        store.loadError = null
+
+        assertEquals(
+            CommandResult.Rejected(RejectReason.NOT_ALLOWED_NOW),
+            runtime.dispatch(Command.SwitchViewer(ChildId.CHI)),
+        )
+    }
+
+    @Test
     fun `bật màn hình không tính thời gian đã tắt dù lỡ tin tắt`() = runTest {
         val runtime = runtime()
         runtime.watch(ChildId.CHI)

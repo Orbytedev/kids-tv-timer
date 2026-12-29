@@ -220,11 +220,14 @@ async function send(command) {
       done = true;
       render(result.data);
     } else if (result.status === 409) {
-      if (command.type === 'TRANSFER_USED') $('transfer-error').textContent = REJECTIONS[result.data?.reason] ?? '';
+      if (command.type === 'TRANSFER_USED') {
+        // Cả khi bấm Hoàn tác, lúc đó ô này đã đóng.
+        setMoving(true);
+        $('transfer-error').textContent = REJECTIONS[result.data?.reason] ?? '';
+      }
       // TV từ chối làm mới quỹ khi nó chưa đồng bộ được giờ.
       if (command.type === 'RESET_DAY') $('reset-error').textContent = 'TV chưa lấy được giờ đúng. Chờ một lát rồi bấm lại.';
-      // TV chỉ từ chối đổi bé khi màn hình đang tắt.
-      if (command.type === 'SWITCH_VIEWER') $('command-error').textContent = 'TV đang tắt. Bật TV lên rồi chọn bé.';
+      if (command.type === 'SWITCH_VIEWER') showCommandError('TV chưa đổi được bé. Kiểm tra TV đã bật chưa.');
     } else {
       throw new Error('command ' + result.status);
     }
@@ -242,9 +245,17 @@ async function send(command) {
   return done;
 }
 
+// Nằm ngoài ba màn, để đang ở màn nào cũng thấy.
 function showOffline() {
-  $('status').textContent = OFFLINE;
-  $('hint').textContent = '';
+  $('lost').hidden = false;
+}
+
+let errorTimer = null;
+
+function showCommandError(text) {
+  clearTimeout(errorTimer);
+  $('command-error').textContent = text;
+  errorTimer = setTimeout(() => { $('command-error').textContent = ''; }, TOAST_MS);
 }
 
 // ---- Báo đã làm xong, kèm Hoàn tác ----
@@ -432,7 +443,8 @@ const dayButtons = [];
 function buildDays() {
   for (let i = 0; i < 7; i++) {
     const node = button('', undefined, () => {
-      historyDay = dayButtons[i].time;
+      // Cột cuối là hôm nay: giữ null để qua nửa đêm vẫn theo hôm nay.
+      historyDay = i === 6 ? null : dayButtons[i].time;
       drawHistory();
     });
     const column = element('span', 'column');
@@ -514,6 +526,7 @@ function drawHistory() {
 
 function render(data) {
   state = data;
+  $('lost').hidden = true;
   // Câu trả lời tới lúc trang đang ẩn thì có thể đã cũ khi trang hiện lại.
   if (!document.hidden) stale = false;
   const today = data.history[data.history.length - 1];
@@ -527,7 +540,8 @@ function render(data) {
     const full = kid.limitTodayMin * 60;
     const share = full > 0 ? kid.remainingSec / full : Number(kid.remainingSec > 0);
     fill.style.width = Math.min(100, Math.round(share * 100)) + '%';
-    minus.dataset.off = kid.remainingSec <= 0;
+    // Dưới 1 phút thì lệnh tính theo phút không hoàn tác lại được.
+    minus.dataset.off = kid.remainingSec < 60;
     pick.setAttribute('aria-pressed', String(data.session !== 'PARENT_MODE' && data.viewers.includes(kid.id)));
   }
   for (const row of limitRows) {
