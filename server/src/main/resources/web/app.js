@@ -30,14 +30,32 @@ let timer = null;
 // Tăng mỗi lần trạng thái có thể đã đổi, để câu trả lời cũ tới muộn không đè lên trạng thái mới.
 let version = 0;
 
-// Bản app trên TV lúc trang này được tải. TV cập nhật thì trang cũ tự tải lại.
-let appVersion = null;
+// Bản của trang này, TV ghi vào HTML. Điện thoại giữ trang lại để mở cho nhanh, nên TV cập nhật
+// thì trang phải tự nhận ra mình đã cũ và tải lại.
+let pageVersion = document.querySelector('meta[name="app-version"]')?.content || null;
+let refreshing = false;
 
 function reloadIfUpdated(response) {
   const served = response.headers.get('X-App-Version');
   if (!served) return;
-  if (appVersion && served !== appVersion) location.reload();
-  appVersion = served;
+  if (!pageVersion) pageVersion = served;
+  else if (served !== pageVersion) refreshPage(served);
+}
+
+async function refreshPage(served) {
+  // Mỗi bản chỉ tải lại một lần, phòng khi trình duyệt vẫn đưa ra trang cũ.
+  if (refreshing || sessionStorage.getItem('reloadedFor') === served) return;
+  refreshing = true;
+  try {
+    // Thay luôn bản đang giữ, không thì lần mở sau lại gặp trang cũ.
+    const response = await fetch(location.pathname, { cache: 'reload' });
+    if (!response.ok) throw new Error('page ' + response.status);
+  } catch {
+    refreshing = false;
+    return;
+  }
+  sessionStorage.setItem('reloadedFor', served);
+  location.reload();
 }
 
 async function api(path, body, timeout = TIMEOUT_MS) {

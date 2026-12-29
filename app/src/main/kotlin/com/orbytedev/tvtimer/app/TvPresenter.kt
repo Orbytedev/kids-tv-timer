@@ -35,19 +35,16 @@ class TvPresenter(
     today: () -> LocalDate,
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher,
-    nameUrl: StateFlow<String?> = MutableStateFlow(null),
 ) {
     /** [session]: loại phiên lúc mở màn hình nhập mã; phiên đổi loại (điện thoại vừa bấm) thì đóng lại. */
     private class Entry(val session: KClass<out Session>, val value: CodeEntry)
 
     private val entry = MutableStateFlow<Entry?>(null)
 
-    private val addresses = combine(url, nameUrl, ::Pair)
-
-    val screen: Flow<TvScreen?> = combine(controller.state, setupCode, entry, addresses) { state, setup, open, at ->
+    val screen: Flow<TvScreen?> = combine(controller.state, setupCode, entry, url) { state, setup, open, at ->
         val current = open?.takeIf { it.session == state.session::class }
         if (open != null && current == null) entry.compareAndSet(open, null)
-        toScreen(state, setup, current?.value, at.first, today(), at.second)
+        toScreen(state, setup, current?.value, at, today())
     }.distinctUntilChanged()
 
     fun onAction(action: TvAction) {

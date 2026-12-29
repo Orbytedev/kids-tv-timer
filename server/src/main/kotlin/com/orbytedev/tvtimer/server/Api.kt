@@ -6,6 +6,7 @@ import com.orbytedev.tvtimer.core.CommandResult
 import com.orbytedev.tvtimer.core.LoginResult
 import com.orbytedev.tvtimer.core.PinAuth
 import com.orbytedev.tvtimer.core.TimerController
+import io.ktor.http.CacheControl
 import io.ktor.http.ContentType
 import io.ktor.http.CookieEncoding
 import io.ktor.http.HttpHeaders
@@ -36,6 +37,10 @@ private const val COOKIE = "kt_session"
 private const val COOKIE_MAX_AGE_SEC = 365L * 24 * 60 * 60
 private const val MAX_BODY_BYTES = 4 * 1024
 private const val VERSION_HEADER = "X-App-Version"
+
+// Trang và phông chữ được giữ trên điện thoại để mở lên không phải chờ TV. Có hạn để một trang hỏng
+// không kẹt mãi. File khác không đặt hạn, để TV cập nhật là điện thoại lấy bản mới.
+private const val PAGE_MAX_AGE_SEC = 30 * 24 * 60 * 60
 
 private val IPV4 = Regex("""\d{1,3}(\.\d{1,3}){3}""")
 private val BRACKETED_IPV6 = Regex("""\[[0-9a-fA-F:.]+(%[\w.]+)?]""")
@@ -69,11 +74,16 @@ fun Application.parentApi(
     updater: AppUpdater? = null,
 ) {
     install(SameSiteOnly)
-    // The phone page reloads itself when this changes: opened from the home screen it has no reload button.
-    fun ApplicationCall.sayVersion() {
-        updater?.let { response.headers.append(VERSION_HEADER, it.status.value.currentVersion) }
-    }
+    val page = PhonePage()
+    // The phone page reloads itself when this differs from its own: opened from the home screen it has no reload button.
+    fun ApplicationCall.sayVersion() = response.headers.append(VERSION_HEADER, page.version)
     routing {
+        for (path in listOf("/", "/index.html")) {
+            get(path) {
+                call.response.headers.append(HttpHeaders.CacheControl, "max-age=$PAGE_MAX_AGE_SEC")
+                call.respondText(page.html, ContentType.Text.Html)
+            }
+        }
         get("/api/status") {
             call.sayVersion()
             call.respondJson(StatusDto(withContext(Dispatchers.IO) { pin.isPinSet() }))
@@ -129,7 +139,11 @@ fun Application.parentApi(
                 call.respondJson(updater.status.value.toDto(), HttpStatusCode.Accepted)
             }
         }
-        staticResources("/", "web")
+        staticResources("/", "web") {
+            cacheControl { file ->
+                if (file.path.endsWith(".woff2")) listOf(CacheControl.MaxAge(PAGE_MAX_AGE_SEC)) else emptyList()
+            }
+        }
     }
 }
 

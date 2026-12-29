@@ -52,7 +52,7 @@ private val CardHeight = 420.dp
  * Việc đã chọn báo ra ngoài qua [onAction]. Dùng trong [TvTheme].
  */
 @Composable
-fun PickScreen(screen: TvScreen.Pick, onAction: (TvAction) -> Unit) {
+fun PickScreen(screen: TvScreen.Pick, onAction: (TvAction) -> Unit, version: String? = null) {
     val firstCard = remember { FocusRequester() }
     // Focus bắt đầu ở bé còn giờ, để bấm OK ngay không rơi vào màn hình hết giờ.
     val startAt = screen.kids.indexOfFirst { it.minutesLeft > 0 }.coerceAtLeast(0)
@@ -90,7 +90,16 @@ fun PickScreen(screen: TvScreen.Pick, onAction: (TvAction) -> Unit) {
                 ParentPickCard { onAction(TvAction.OpenParentCode) }
             }
         }
-        PhoneAddress(screen.url, screen.nameUrl, Modifier.align(Alignment.BottomEnd).padding(end = 36.dp, bottom = 24.dp))
+        version?.let {
+            TvText(
+                "v$it",
+                16,
+                Modifier.align(Alignment.BottomStart).padding(start = 36.dp, bottom = 24.dp),
+                FontWeight.Medium,
+                TvColors.TextSecondary.copy(alpha = 0.6f),
+            )
+        }
+        PhoneAddress(screen.url, Modifier.align(Alignment.BottomEnd).padding(end = 36.dp, bottom = 24.dp))
     }
 }
 
@@ -136,7 +145,7 @@ private fun ParentPickCard(onClick: () -> Unit) {
 
 /** Góc dưới phải: địa chỉ và mã QR để điện thoại của bố mẹ mở trang điều khiển. */
 @Composable
-private fun PhoneAddress(url: String?, nameUrl: String?, modifier: Modifier) {
+private fun PhoneAddress(url: String?, modifier: Modifier) {
     Row(
         modifier.height(92.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -145,10 +154,8 @@ private fun PhoneAddress(url: String?, nameUrl: String?, modifier: Modifier) {
         if (url == null) {
             TvText("TV chưa có mạng", 20, weight = FontWeight.Medium, color = TvColors.TextSecondary)
         } else {
-            // Điện thoại không hiểu tên .local thì gõ địa chỉ số ở dòng dưới.
-            val address = listOfNotNull(nameUrl, url).joinToString("\n", transform = ::displayAddress)
             TvText(
-                "Bố mẹ quét mã\n$address",
+                "Bố mẹ quét mã\n${displayAddress(url)}",
                 20,
                 weight = FontWeight.Medium,
                 color = TvColors.TextSecondary,
@@ -168,5 +175,6 @@ private fun PickScreenPreview() = TvTheme {
             url = "http://192.168.1.20:8080",
         ),
         onAction = {},
+        version = "0.1.141",
     )
 }
