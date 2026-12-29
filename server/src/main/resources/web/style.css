@@ -47,6 +47,34 @@ button { cursor: pointer; border: 0; color: #1A1533; font-weight: 700; font-size
 button:disabled { opacity: 0.5; cursor: default; }
 button:focus-visible, input:focus-visible, a:focus-visible { outline: 4px solid #3A2B94; outline-offset: 2px; }
 
+/* Màn chờ khi đang tìm TV. */
+#finding { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; min-height: 100vh; min-height: 100dvh; padding: 32px 24px; text-align: center; }
+.art { position: relative; display: flex; align-items: center; justify-content: center; width: 240px; height: 240px; }
+.ring, .disc { position: absolute; border-radius: 50%; }
+.ring { inset: 0; border: 3px solid #C3BCE2; animation: ring 2.4s ease-out infinite; }
+.disc { inset: 40px; background: #FFFFFF; }
+.star { position: relative; animation: bob 1.8s ease-in-out infinite; }
+.spark { position: absolute; animation: twinkle 1.6s ease-in-out infinite; }
+.spark.one { top: 24px; right: 22px; fill: #7A3EB0; }
+.spark.two { bottom: 36px; left: 22px; fill: #0F7470; animation-delay: 0.8s; }
+#searching, #not-found { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+#not-found { gap: 12px; }
+#finding strong { font-size: 26px; font-weight: 800; }
+#not-found strong { font-size: 24px; }
+#finding p { margin: 0; font-size: 15px; color: #464066; }
+.dots { display: flex; gap: 10px; }
+.dots span { width: 12px; height: 12px; border-radius: 6px; background: #3A2B94; animation: dot 1.2s ease-in-out infinite; }
+.dots span:nth-child(2) { animation-delay: 0.2s; }
+.dots span:nth-child(3) { animation-delay: 0.4s; }
+#retry { height: 50px; padding: 0 32px; border-radius: 14px; background: #3A2B94; color: #FFFFFF; font-size: 17px; font-weight: 800; }
+@keyframes bob { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-14px) rotate(6deg); } }
+@keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+@keyframes ring { from { transform: scale(0.55); opacity: 1; } to { transform: scale(1.15); opacity: 0; } }
+@keyframes dot { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+/* Không tìm thấy thì thôi vòng sóng. */
+#finding.failed .ring { display: none; }
+@media (prefers-reduced-motion: reduce) { .ring, .star, .spark, .dots span { animation: none; } }
+
 /* Màn hình PIN, cài đặt lần đầu, ứng dụng xác thực. */
 .entry { display: flex; flex-direction: column; gap: 18px; padding: 96px 28px 32px; text-align: center; }
 .entry h1 { font-size: 30px; line-height: 1.3; }

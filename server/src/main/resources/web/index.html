@@ -11,15 +11,48 @@
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/750x1334.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/828x1792.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1125x2436.png">
+<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1170x2532.png">
+<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1179x2556.png">
+<link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1206x2622.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1242x2208.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1242x2688.png">
+<link rel="apple-touch-startup-image" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1260x2736.png">
+<link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1284x2778.png">
+<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1290x2796.png">
+<link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1320x2868.png">
 <link rel="stylesheet" href="style.css">
 <script src="app.js" defer></script>
 </head>
 <body>
 <main>
 
-<section id="offline" class="entry" hidden>
-<h1>Dành cho bố mẹ</h1>
-<p class="lead" role="status">Không kết nối được TV</p>
+<!-- Hiện sẵn, không chờ app.js. Sửa hình ở đây thì tạo lại ảnh trong splash/ (scripts/splash.js). -->
+<section id="finding">
+<div class="art" aria-hidden="true">
+<div class="ring"></div>
+<div class="disc"></div>
+<svg class="star" width="120" height="120" viewBox="0 0 120 120">
+<path d="M60 10L74 42L109 46L83 69L90 104L60 86L30 104L37 69L11 46L46 42Z" fill="#FFC93C" stroke="#1A1533" stroke-width="5" stroke-linejoin="round"/>
+<circle cx="49" cy="60" r="4.5" fill="#1A1533"/>
+<circle cx="71" cy="60" r="4.5" fill="#1A1533"/>
+<path d="M50 72Q60 80 70 72" fill="none" stroke="#1A1533" stroke-width="4" stroke-linecap="round"/>
+</svg>
+<svg class="spark one" width="28" height="28" viewBox="0 0 24 24"><path d="M12 1l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/></svg>
+<svg class="spark two" width="20" height="20" viewBox="0 0 24 24"><path d="M12 1l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/></svg>
+</div>
+<div id="searching" role="status">
+<strong>Đang tìm TV ...</strong>
+<div class="dots" aria-hidden="true"><span></span><span></span><span></span></div>
+<p>Nhớ bật TV và dùng cùng mạng Wi-Fi nhé.</p>
+</div>
+<div id="not-found" role="status" hidden>
+<strong>Chưa tìm thấy TV</strong>
+<p>Kiểm tra TV đã bật và cùng mạng Wi-Fi.</p>
+<button id="retry" type="button">Tìm lại</button>
+</div>
 </section>
 
 <form id="login" class="entry" hidden>

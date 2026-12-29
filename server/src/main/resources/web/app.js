@@ -1,6 +1,8 @@
 'use strict';
 
 const POLL_MS = 2000;
+// Tìm TV lâu hơn chừng này mà chưa được thì báo chưa tìm thấy. Vẫn tiếp tục tìm ngầm.
+const NOT_FOUND_MS = 8000;
 const TIMEOUT_MS = 5000;
 const NAME_TIMEOUT_MS = 3000;
 const STEP_MIN = 15;
@@ -59,7 +61,9 @@ async function api(path, body) {
 
 function show(name) {
   screen = name;
-  for (const id of ['offline', 'login', 'setup', 'totp', 'control']) $(id).hidden = id !== name;
+  // Đã vào được màn khác: lần mất TV sau tính giờ lại từ đầu.
+  if (name !== 'finding') searchingSince = null;
+  for (const id of ['finding', 'login', 'setup', 'totp', 'control']) $(id).hidden = id !== name;
   if (name !== 'control') {
     clearTimeout(timer);
     hideToast();
@@ -92,7 +96,22 @@ const openedAsApp = () => navigator.standalone === true || matchMedia('(display-
 
 let triedName = false;
 
+// Lúc bắt đầu tìm TV; null là không đang tìm.
+let searchingSince = null;
+let booting = false;
+let bootTimer = null;
+
+function showSearching(failed) {
+  $('finding').classList.toggle('failed', failed);
+  $('searching').hidden = failed;
+  $('not-found').hidden = !failed;
+}
+
 async function boot() {
+  if (booting) return;
+  booting = true;
+  clearTimeout(bootTimer);
+  searchingSince ??= Date.now();
   try {
     const status = await api('/api/status');
     if (status.status !== 200) throw new Error('status ' + status.status);
@@ -108,10 +127,21 @@ async function boot() {
     if (current.status !== 200) throw new Error('state ' + current.status);
     openControl(current.data);
   } catch {
-    show('offline');
-    setTimeout(boot, POLL_MS);
+    searchingSince ??= Date.now();
+    showSearching(Date.now() - searchingSince >= NOT_FOUND_MS);
+    show('finding');
+    bootTimer = setTimeout(boot, POLL_MS);
+    return;
+  } finally {
+    booting = false;
   }
 }
+
+$('retry').addEventListener('click', () => {
+  searchingSince = null;
+  showSearching(false);
+  boot();
+});
 
 function submitForm(form, send) {
   form.addEventListener('submit', async (event) => {
