@@ -30,6 +30,7 @@ import kotlinx.io.readByteArray
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.util.UUID
 
 private const val COOKIE = "kt_session"
 private const val COOKIE_MAX_AGE_SEC = 365L * 24 * 60 * 60
@@ -42,7 +43,7 @@ private val PORT = Regex(""":\d*$""")
 /**
  * Keeps pages from elsewhere away from the API. A browser sends Origin with every cross-site POST. A page whose
  * own domain name was repointed at the TV (DNS rebinding) passes that check, so names are refused as well: the
- * phone reaches the TV by its address.
+ * phone reaches the TV by its address or by [TV_HOSTNAME], which no public DNS server can point anywhere.
  */
 private val SameSiteOnly = createApplicationPlugin("SameSiteOnly") {
     onCall { call ->
@@ -56,15 +57,28 @@ private val SameSiteOnly = createApplicationPlugin("SameSiteOnly") {
 
 private fun isAddress(host: String): Boolean {
     val name = host.replace(PORT, "")
-    return name.equals("localhost", ignoreCase = true) || IPV4.matches(name) || BRACKETED_IPV6.matches(name)
+    return name.equals("localhost", ignoreCase = true) || name.equals(TV_HOSTNAME, ignoreCase = true) || IPV4.matches(name) || BRACKETED_IPV6.matches(name)
 }
 
 /** The phone page and its API. The page itself is in the `web` resource directory. */
-fun Application.parentApi(controller: TimerController, pin: PinAuth, code: CodeAuth) {
+fun Application.parentApi(
+    controller: TimerController,
+    pin: PinAuth,
+    code: CodeAuth,
+    localName: () -> String? = { null },
+) {
     install(SameSiteOnly)
+    // New with every start of the server; it only has to match between two requests made moments apart.
+    val id = UUID.randomUUID().toString()
     routing {
         get("/api/status") {
-            call.respondJson(StatusDto(withContext(Dispatchers.IO) { pin.isPinSet() }))
+            // The page opened by address reads this from the name, to see that both are this TV.
+            val origin = call.request.headers[HttpHeaders.Origin]
+            if (origin != null && isAddress(origin.substringAfter("://"))) {
+                call.response.headers.append(HttpHeaders.AccessControlAllowOrigin, origin)
+            }
+            val name = localName()
+            call.respondJson(StatusDto(withContext(Dispatchers.IO) { pin.isPinSet() }, name, id.takeIf { name != null }))
         }
         post("/api/setup") {
             val body = receiveJson<SetupDto>() ?: return@post

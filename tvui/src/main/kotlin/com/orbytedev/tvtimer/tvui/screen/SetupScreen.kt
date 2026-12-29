@@ -75,7 +75,16 @@ fun SetupScreen(screen: TvScreen.Setup) {
                 TvText("TV chưa có mạng", size = 34, weight = FontWeight.Bold)
             } else {
                 QrCode(url, Modifier.size(320.dp))
-                TvText(displayAddress(url), size = 30, weight = FontWeight.Bold)
+                TvText(displayAddress(screen.nameUrl ?: url), size = 30, weight = FontWeight.Bold)
+                // Điện thoại không hiểu tên .local thì gõ địa chỉ số này.
+                if (screen.nameUrl != null) {
+                    TvText(
+                        "hoặc ${displayAddress(url)}",
+                        size = 22,
+                        weight = FontWeight.Medium,
+                        color = TvColors.TextSecondary,
+                    )
+                }
             }
         }
     }

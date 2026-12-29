@@ -88,7 +88,7 @@ fun PickScreen(screen: TvScreen.Pick, onAction: (TvAction) -> Unit) {
                 ParentPickCard { onAction(TvAction.OpenParentCode) }
             }
         }
-        PhoneAddress(screen.url, Modifier.align(Alignment.BottomEnd).padding(end = 36.dp, bottom = 24.dp))
+        PhoneAddress(screen.url, screen.nameUrl, Modifier.align(Alignment.BottomEnd).padding(end = 36.dp, bottom = 24.dp))
     }
 }
 
@@ -128,7 +128,7 @@ private fun ParentPickCard(onClick: () -> Unit) {
 
 /** Góc dưới phải: địa chỉ và mã QR để điện thoại của bố mẹ mở trang điều khiển. */
 @Composable
-private fun PhoneAddress(url: String?, modifier: Modifier) {
+private fun PhoneAddress(url: String?, nameUrl: String?, modifier: Modifier) {
     Row(
         modifier.height(92.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -137,7 +137,8 @@ private fun PhoneAddress(url: String?, modifier: Modifier) {
         if (url == null) {
             TvText("TV chưa có mạng", 20, weight = FontWeight.Medium, color = TvColors.TextSecondary)
         } else {
-            val address = displayAddress(url)
+            // Điện thoại không hiểu tên .local thì gõ địa chỉ số ở dòng dưới.
+            val address = listOfNotNull(nameUrl, url).joinToString("\n", transform = ::displayAddress)
             TvText(
                 "Bố mẹ quét mã\n$address",
                 20,

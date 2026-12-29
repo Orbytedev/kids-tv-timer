@@ -22,6 +22,8 @@ import java.net.HttpURLConnection
 import java.net.ServerSocket
 import java.net.URI
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -279,10 +281,10 @@ class ApiTest {
     fun `only an address or localhost is accepted as Host`() = api { client ->
         suspend fun statusFor(host: String) =
             client.get("/api/status") { header(HttpHeaders.Host, host) }.status
-        for (host in listOf("192.168.1.20:8080", "192.168.1.20", "localhost:8080", "LOCALHOST", "[::1]:8080", "[fe80::1]")) {
+        for (host in listOf("192.168.1.20:8080", "192.168.1.20", "localhost:8080", "LOCALHOST", "tv.local:8080", "TV.local", "[::1]:8080", "[fe80::1]")) {
             assertEquals(host, HttpStatusCode.OK, statusFor(host))
         }
-        for (host in listOf("evil.example:8080", "evil.example", "192.168.1.20.evil.example", "localhost.evil.example", "")) {
+        for (host in listOf("evil.example:8080", "evil.example", "192.168.1.20.evil.example", "localhost.evil.example", "tv.local.evil.example", "nottv.local", "")) {
             assertEquals(host, HttpStatusCode.Forbidden, statusFor(host))
         }
         // DNS rebinding: the page's own name points at the TV, so Origin and Host agree.
@@ -293,6 +295,21 @@ class ApiTest {
         }
         assertEquals(HttpStatusCode.Forbidden, rebound.status)
         assertEquals(null, rebound.headers[HttpHeaders.SetCookie])
+    }
+
+    @Test
+    fun `status names the host name only while the TV holds it`() = testApplication {
+        var held: String? = TV_HOSTNAME
+        application { parentApi(controller, pin, FakeCodeAuth()) { held } }
+        suspend fun statusFrom(origin: String) = client.get("/api/status") { header(HttpHeaders.Origin, origin) }
+        val phone = statusFrom("http://192.168.1.20:8080")
+        assertEquals("http://192.168.1.20:8080", phone.headers[HttpHeaders.AccessControlAllowOrigin])
+        assertEquals(null, statusFrom("http://evil.example").headers[HttpHeaders.AccessControlAllowOrigin])
+        val status = Json.parseToJsonElement(phone.bodyAsText()).jsonObject
+        assertEquals("tv.local", status["localName"]?.jsonPrimitive?.content)
+        assertTrue(status["id"]!!.jsonPrimitive.content.isNotEmpty())
+        held = null
+        assertJson("""{"pinSet":true}""", client.get("/api/status"))
     }
 
     @Test

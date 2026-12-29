@@ -195,6 +195,12 @@ class PickScreenTest {
     }
 
     @Test
+    fun theHostNameIsShownAboveTheIpOnceHeld() {
+        show(TvScreen.Pick(Kids, URL, nameUrl = "http://tv.local:8080"))
+        node("Bố mẹ quét mã\ntv.local:8080\n192.168.1.20:8080").assertExists()
+    }
+
+    @Test
     fun withoutNetworkThereIsNoQrCode() {
         show(TvScreen.Pick(Kids, url = null))
         node("TV chưa có mạng").assertExists()
