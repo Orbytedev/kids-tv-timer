@@ -5,6 +5,8 @@ const TIMEOUT_MS = 5000;
 const NAME_TIMEOUT_MS = 3000;
 const STEP_MIN = 15;
 const MAX_LIMIT_MIN = 1440;
+// Giờ đi ngủ tính bằng phút từ 0 giờ; TV nhận từ 12:00, trang chỉnh từng 15 phút tới 23:45.
+const BEDTIME = { first: 12 * 60, start: 21 * 60, last: 23 * 60 + 45 };
 
 const KIDS = { CHI: { name: 'Coca' }, EM: { name: 'Sóc' } };
 const TOAST_MS = 6000;
@@ -241,6 +243,7 @@ async function send(command) {
     busy = false;
     // Ô đánh dấu đã tự đổi khi chạm: trả về đúng trạng thái TV, phòng khi lệnh không tới nơi.
     $('approval').checked = state.approvalRequired;
+    $('bedtime-on').checked = state.bedtimeMin != null;
     setDisabled();
   }
   // Mất kết nối thì để câu báo đó đứng tới lần hỏi sau.
@@ -328,6 +331,7 @@ function statusText({ session, viewers }) {
     case 'WAITING_APPROVAL': return 'TV đang chờ duyệt';
     case 'WATCHING': return viewerNames(viewers) + ' đang xem';
     case 'LOCKED': return 'TV đang khoá';
+    case 'BEDTIME': return 'Đến giờ đi ngủ, TV đang khoá';
     case 'PARENT_MODE': return 'Đang ở chế độ bố mẹ';
     case 'TIME_UP': return 'Hết giờ';
     default: return 'Đang chọn người xem';
@@ -339,6 +343,7 @@ function hintText({ session, viewers }) {
     case 'WAITING_APPROVAL': return 'Trả lời yêu cầu ở bên dưới.';
     case 'WATCHING': return `Giờ xem đang trừ cho ${viewerNames(viewers)}.`;
     case 'LOCKED': return 'Mở khoá để xem tiếp.';
+    case 'BEDTIME': return 'Mở khoá để xem tiếp, chỉ cho tối nay.';
     case 'PARENT_MODE': return 'Chế độ bố mẹ: không trừ giờ, vẫn khoá TV được.';
     case 'TIME_UP': return 'Thêm giờ, hoặc chọn bé còn giờ.';
     default: return 'Chọn bé để bắt đầu tính giờ.';
@@ -529,6 +534,18 @@ function drawHistory() {
   $('detail-rest').textContent = allowed === null ? '—' : durationText(Math.max(0, allowed - used));
 }
 
+const isLocked = ({ session }) => session === 'LOCKED' || session === 'BEDTIME';
+
+function renderBedtime({ bedtimeMin, bedtimeSkipped }) {
+  const on = bedtimeMin != null;
+  $('bedtime-on').checked = on;
+  $('bedtime-row').hidden = !on;
+  $('bedtime-note').hidden = !bedtimeSkipped;
+  if (!on) return;
+  $('bedtime').textContent = `${Math.floor(bedtimeMin / 60)}:${String(bedtimeMin % 60).padStart(2, '0')}`;
+  $('bedtime-earlier').dataset.off = bedtimeMin <= BEDTIME.first;
+  $('bedtime-later').dataset.off = bedtimeMin >= BEDTIME.last;
+}
 // ---- Vẽ trạng thái ----
 
 function render(data) {
@@ -566,12 +583,13 @@ function render(data) {
   $('clock').hidden = !data.clockBehind;
   $('ask').hidden = data.session !== 'WAITING_APPROVAL';
   $('ask-text').textContent = `${viewerNames(data.viewers)} xin được xem TV`;
-  const locked = data.session === 'LOCKED';
+  const locked = isLocked(data);
   $('lock').textContent = locked ? 'Mở khoá TV' : 'Khoá TV ngay';
   $('lock').classList.toggle('unlock', locked);
   const parent = data.session === 'PARENT_MODE';
   $('parent').textContent = parent ? 'Tắt chế độ bố mẹ' : 'Chế độ bố mẹ';
   $('parent').setAttribute('aria-pressed', String(parent));
+  renderBedtime(data);
   $('approval').checked = data.approvalRequired;
   setDisabled();
 }
@@ -665,7 +683,7 @@ $('logout-yes').addEventListener('click', async () => {
 $('approve').addEventListener('click', () => send({ type: 'APPROVE' }));
 $('deny').addEventListener('click', () => send({ type: 'DENY' }));
 $('reset').addEventListener('click', () => send({ type: 'RESET_DAY' }));
-$('lock').addEventListener('click', () => send({ type: state.session === 'LOCKED' ? 'UNLOCK' : 'LOCK_NOW' }));
+$('lock').addEventListener('click', () => send({ type: isLocked(state) ? 'UNLOCK' : 'LOCK_NOW' }));
 $('parent').addEventListener('click', () =>
   send({ type: state.session === 'PARENT_MODE' ? 'EXIT_PARENT_MODE' : 'ENTER_PARENT_MODE' }));
 $('chi-em').addEventListener('click', () => transfer('CHI', 'EM'));
@@ -675,6 +693,18 @@ $('approval').addEventListener('change', (event) => {
   const on = event.target.checked;
   if (busy) event.target.checked = !on;
   else send({ type: 'SET_APPROVAL_REQUIRED', on });
+});
+
+const setBedtime = (bedtimeMin) => send({ type: 'SET_BEDTIME', on: true, bedtimeMin });
+const moveBedtime = (delta) => () =>
+  setBedtime(Math.min(BEDTIME.last, Math.max(BEDTIME.first, state.bedtimeMin + delta)));
+$('bedtime-earlier').addEventListener('click', moveBedtime(-STEP_MIN));
+$('bedtime-later').addEventListener('click', moveBedtime(STEP_MIN));
+$('bedtime-on').addEventListener('change', (event) => {
+  const on = event.target.checked;
+  if (busy) event.target.checked = !on;
+  else if (on) setBedtime(BEDTIME.start);
+  else send({ type: 'SET_BEDTIME', on: false });
 });
 
 document.addEventListener('visibilitychange', () => {

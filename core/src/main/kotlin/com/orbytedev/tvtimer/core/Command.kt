@@ -2,7 +2,7 @@ package com.orbytedev.tvtimer.core
 
 sealed interface Command {
     data class Select(val viewers: Set<ChildId>) : Command
-    /** A parent picks on the phone who is watching. No approval is needed, and a locked TV stays locked. */
+    /** A parent picks on the phone who is watching. No approval is needed, and a locked TV stays locked, at bedtime too. */
     data class SwitchViewer(val child: ChildId) : Command
     data object Approve : Command
     data object Deny : Command
@@ -12,6 +12,7 @@ sealed interface Command {
     data class TransferUsed(val from: ChildId, val to: ChildId, val minutes: Int) : Command
     data class SetLimit(val child: ChildId, val limit: DailyLimit) : Command
     data class SetApprovalRequired(val on: Boolean) : Command
+    data class SetBedtime(val minute: Int?) : Command
     data object LockNow : Command
     data object Unlock : Command
     data object EnterParentMode : Command

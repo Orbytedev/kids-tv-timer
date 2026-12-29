@@ -60,10 +60,19 @@ fun TimeUpScreen(screen: TvScreen.TimeUp, onAction: (TvAction) -> Unit) {
 
 /** Bố mẹ khoá TV từ điện thoại: bố cục của màn hình hết giờ, chỉ có nút mở khoá. */
 @Composable
-fun LockedScreen(onAction: (TvAction) -> Unit) {
+fun LockedScreen(onAction: (TvAction) -> Unit) = ParentOnlyScreen("Bố mẹ tạm khoá TV rồi", onAction = onAction)
+
+/** Quá giờ đi ngủ: như màn hình khoá, tới sáng thì tự mở. */
+@Composable
+fun BedtimeScreen(onAction: (TvAction) -> Unit) =
+    ParentOnlyScreen("Đến giờ đi ngủ rồi!", "Hẹn mai mình bay tiếp!", onAction)
+
+@Composable
+private fun ParentOnlyScreen(headline: String, subtitle: String? = null, onAction: (TvAction) -> Unit) {
     val unlock = remember { FocusRequester() }
     SleepLayout(R.drawable.ic_rabbit_sleep) {
-        Headline("Bố mẹ tạm khoá TV rồi")
+        Headline(headline)
+        subtitle?.let { Subtitle(it) }
         PillButton(
             "Bố mẹ mở khoá",
             primary = false,
@@ -101,3 +110,7 @@ private fun TimeUpScreenPreview() =
 @Preview(widthDp = 960, heightDp = 540)
 @Composable
 private fun LockedScreenPreview() = TvTheme { LockedScreen {} }
+
+@Preview(widthDp = 960, heightDp = 540)
+@Composable
+private fun BedtimeScreenPreview() = TvTheme { BedtimeScreen {} }

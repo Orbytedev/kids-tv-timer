@@ -34,7 +34,7 @@ import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.URI
 import java.security.SecureRandom
-import java.time.LocalDate
+import java.time.LocalDateTime
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
@@ -83,7 +83,7 @@ class AppGraph private constructor(context: Context) {
     val runtime = TimerRuntime(
         FileStateStore(context.filesDir),
         elapsedMs = SystemClock::elapsedRealtime,
-        today = { LocalDate.now() },
+        now = { LocalDateTime.now() },
         scope = scope,
     )
     val updater = context.packageManager.getPackageInfo(context.packageName, 0).let { info ->

@@ -1,12 +1,10 @@
 package com.orbytedev.tvtimer.core
 
 import java.time.LocalDate
+import java.time.LocalTime
 
 private const val PARENT_IDLE_LIMIT_SEC = 30 * 60L
 private val WARNING_MINUTES = listOf(5, 1)
-
-// A TV that has not synced its clock yet reports 1970.
-private const val EARLIEST_SYNCED_YEAR = 2026
 
 /** [warnings] are the minute marks the command itself took the viewers past, which [tick] will not report. */
 data class Reduction(val state: TimerState, val result: CommandResult, val warnings: List<Int> = emptyList())
@@ -14,8 +12,8 @@ data class Reduction(val state: TimerState, val result: CommandResult, val warni
 data class TickResult(val state: TimerState, val warnings: List<Int>)
 
 /** Applies one command. A rejected command gives [state] back as it was. */
-fun reduce(state: TimerState, command: Command, today: LocalDate): Reduction {
-    val current = state.onDay(today)
+fun reduce(state: TimerState, command: Command, today: LocalDate, time: LocalTime = LocalTime.NOON): Reduction {
+    val current = state.onDay(today).atTime(today, time)
     val session = current.session
     val next = when (command) {
         is Command.Select -> current.moveTo(
@@ -24,7 +22,7 @@ fun reduce(state: TimerState, command: Command, today: LocalDate): Reduction {
 
         // Never while the screen is off: nobody is watching, and the time would still be counted.
         is Command.SwitchViewer -> current.takeUnless { it.screenOff }?.let {
-            if (session == Session.Locked) {
+            if (session == Session.Locked || session == Session.Bedtime) {
                 it.copy(lockedViewers = setOf(command.child))
             } else {
                 it.moveTo(it.watchOrTimeUp(setOf(command.child)))
@@ -36,7 +34,7 @@ fun reduce(state: TimerState, command: Command, today: LocalDate): Reduction {
         Command.Deny -> current.moveTo(Session.Choosing.takeIf { session is Session.WaitingApproval })
             ?.copy(notice = Notice.DENIED)
 
-        Command.ChangeViewer -> current.moveTo(Session.Choosing.takeIf { session != Session.Locked })
+        Command.ChangeViewer -> current.moveTo(Session.Choosing.takeIf { session != Session.Locked && session != Session.Bedtime })
 
         Command.LockNow -> current.moveTo(Session.Locked)?.copy(
             lockedViewers = when (session) {
@@ -46,15 +44,21 @@ fun reduce(state: TimerState, command: Command, today: LocalDate): Reduction {
             },
         )
 
-        // Straight back to whoever was watching. The parent unlocking is approval enough.
+        // Straight back to whoever was watching. The parent unlocking is approval enough, at bedtime too.
         Command.Unlock -> current.moveTo(
-            if (session != Session.Locked) {
+            if (session != Session.Locked && session != Session.Bedtime) {
                 null
             } else if (current.lockedViewers.isEmpty()) {
                 Session.Choosing
             } else {
                 current.watchOrTimeUp(current.lockedViewers)
             },
+        )?.skipTonight(today, time)
+
+        // A new bedtime counts from now, whatever was allowed under the old one.
+        is Command.SetBedtime -> current.copy(
+            settings = current.settings.copy(bedtimeMin = command.minute),
+            bedtimeSkipped = null,
         )
 
         Command.EnterParentMode -> current.moveTo(Session.ParentMode())
@@ -106,31 +110,35 @@ fun reduce(state: TimerState, command: Command, today: LocalDate): Reduction {
     return if (next == null) {
         Reduction(state, CommandResult.Rejected(RejectReason.NOT_ALLOWED_NOW))
     } else {
-        Reduction(next, CommandResult.Ok, warningsFrom(current, next))
+        val result = next.atTime(today, time).readingBedtime(today, time)
+        Reduction(result, CommandResult.Ok, warningsFrom(current, result, today, time))
     }
 }
 
 /** Lets [elapsedSec] pass. Only watching costs time, and only parent mode can sit idle. */
-fun tick(state: TimerState, elapsedSec: Long, today: LocalDate): TickResult {
-    val current = state.onDay(today)
+fun tick(state: TimerState, elapsedSec: Long, today: LocalDate, time: LocalTime = LocalTime.NOON): TickResult {
+    val current = state.onDay(today).atTime(today, time)
     return when (val session = current.session) {
-        is Session.Watching -> current.watch(session.viewers, elapsedSec)
+        is Session.Watching -> current.watch(session.viewers, elapsedSec, secondsToBedtime(current, today, time))
+            .let { it.copy(state = it.state.readingBedtime(today, time)) }
         is Session.ParentMode -> {
             val idle = session.idleSec + elapsedSec.coerceAtLeast(0)
             val next = if (idle >= PARENT_IDLE_LIMIT_SEC) Session.Choosing else Session.ParentMode(idle)
-            TickResult(current.copy(session = next), emptyList())
+            // atTime again: parent mode that runs out at night goes straight to bed.
+            TickResult(current.copy(session = next).atTime(today, time), emptyList())
         }
         else -> TickResult(current, emptyList())
     }
 }
 
 /** The state to start from after the app or the TV restarts. */
-fun restore(saved: PersistedState?, today: LocalDate): TimerState = TimerState(
+fun restore(saved: PersistedState?, today: LocalDate, time: LocalTime = LocalTime.NOON): TimerState = TimerState(
     settings = saved?.settings ?: defaultSettings(),
     budget = saved?.budget ?: freshBudget(today),
     session = if (saved?.locked == true) Session.Locked else Session.Choosing,
     history = saved?.history.orEmpty(),
-).onDay(today)
+    bedtimeSkipped = saved?.bedtimeSkipped,
+).onDay(today).atTime(today, time)
 
 private fun freshBudget(today: LocalDate) = Budget(today.toString(), usedSec = emptyMap(), bonusSec = emptyMap())
 
@@ -159,12 +167,14 @@ private fun TimerState.watchOrTimeUp(viewers: Set<ChildId>): Session {
 }
 
 /** Only the most urgent mark, when one command passes several. Nobody is warned about time that is already up. */
-private fun warningsFrom(old: TimerState, new: TimerState): List<Int> {
+private fun warningsFrom(old: TimerState, new: TimerState, today: LocalDate, time: LocalTime): List<Int> {
     val viewers = (new.session as? Session.Watching)?.viewers ?: return emptyList()
+    fun TimerState.left() =
+        minOf(leastRemainingSec(viewers), toBedtimeSec ?: secondsToBedtime(this, today, time))
     // Someone who has only just started has heard none of the marks, whoever was watching before.
     val same = (old.session as? Session.Watching)?.viewers == viewers
-    val before = if (same) old.leastRemainingSec(viewers) else Long.MAX_VALUE
-    val after = new.leastRemainingSec(viewers)
+    val before = if (same) old.left() else Long.MAX_VALUE
+    val after = minOf(new.leastRemainingSec(viewers), secondsToBedtime(new, today, time))
     if (after == 0L) return emptyList()
     return listOfNotNull(marksPassed(before, after).lastOrNull())
 }
@@ -189,14 +199,18 @@ private fun TimerState.refreshTimeUp(): TimerState {
     return copy(session = if (expired.isEmpty()) Session.Choosing else timeUp(expired))
 }
 
-private fun TimerState.watch(viewers: Set<ChildId>, elapsedSec: Long): TickResult {
-    val before = leastRemainingSec(viewers)
+/** [bedtimeInSec] is counted from the end of the elapsed time, so the warnings go by whichever ends first. */
+private fun TimerState.watch(viewers: Set<ChildId>, elapsedSec: Long, bedtimeInSec: Long): TickResult {
+    // Without an earlier reading, the elapsed time is the best guess at what it was.
+    val beforeBedtime = toBedtimeSec
+        ?: if (bedtimeInSec == Long.MAX_VALUE) bedtimeInSec else bedtimeInSec + elapsedSec.coerceAtLeast(0)
+    val before = minOf(leastRemainingSec(viewers), beforeBedtime)
     val charged = copy(budget = charge(settings, budget, viewers, elapsedSec))
     val expired = charged.expiredAmong(viewers)
     if (expired.isNotEmpty()) {
         return TickResult(charged.copy(session = charged.timeUp(expired)), emptyList())
     }
-    return TickResult(charged, marksPassed(before, charged.leastRemainingSec(viewers)))
+    return TickResult(charged, marksPassed(before, minOf(charged.leastRemainingSec(viewers), bedtimeInSec)))
 }
 
 private fun TimerState.leastRemainingSec(viewers: Set<ChildId>): Long =

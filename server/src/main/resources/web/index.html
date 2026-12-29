@@ -120,6 +120,21 @@
 <h2>Mức hằng ngày</h2>
 <div id="limits"></div>
 
+<h2>Giờ đi ngủ</h2>
+<div class="card list">
+<label class="switch">
+<span><span class="title">Tự khoá TV khi tới giờ</span><span class="note">TV khoá tới 6:00 sáng, dù bé còn quỹ.</span></span>
+<input id="bedtime-on" type="checkbox" role="switch">
+</label>
+<div id="bedtime-row" class="limit" hidden>
+<span class="name">Khoá TV lúc</span>
+<button id="bedtime-earlier" class="outline" type="button" aria-label="Đi ngủ sớm hơn">−</button>
+<span id="bedtime" class="value"></span>
+<button id="bedtime-later" class="outline" type="button" aria-label="Đi ngủ muộn hơn">+</button>
+</div>
+<span id="bedtime-note" class="note" hidden>Tối nay bố mẹ đã mở cho xem.</span>
+</div>
+
 <h2>TV và tài khoản</h2>
 <div class="card list">
 <label class="switch">
