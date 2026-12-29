@@ -4,7 +4,7 @@ Giới hạn giờ xem TV cho hai bé trên Android TV / Google TV. Mỗi bé m�
 
 Tài liệu:
 - [docs/cai-dat-tren-tv.md](docs/cai-dat-tren-tv.md): cài lên TV, thiết lập, gỡ khi bị kẹt, cập nhật.
-- [README.md](README.md#khóa-ký-apk): tạo khoá ký APK.
+- [README.md](README.md) (tiếng Anh) và [README.vi.md](README.vi.md#khóa-ký-apk): giới thiệu, tạo khoá ký APK. Đổi một bản thì đổi cả bản kia.
 - [Thiết kế](tv-giao-dien/2026-12-27-gioi-han-gio-tv-design.md) và ảnh chuẩn `tv-giao-dien/ui/*.png`.
 - [docs/tv-sony-findings.md](docs/tv-sony-findings.md): hành vi đã đo trên TV thật.
 - [Plan](docs/plans/2026-12-27-kids-tv-timer.md): ràng buộc chung và các quyết định D1 đến D9. Chữ ký API trong plan đã cũ, lấy theo source.

@@ -1,55 +1,156 @@
-# kids-tv-timer
-Screen time limits for kids on Android TV / Google TV: a daily allowance per child, controlled by parents from a phone on the same Wi-Fi. Kotlin.
+<div align="center">
 
-## Khóa ký APK
+<img src="server/src/main/resources/web/icon-192.png" width="96" alt="">
 
-CI ký APK bằng khóa lấy từ secret `DEBUG_KEYSTORE_BASE64`, để bản mới cài đè được lên bản cũ mà không mất dữ liệu trên TV. Chỉ cần tạo một lần (macOS, Linux):
+# Kids TV Timer
+
+**Daily screen-time limits for kids on Android TV / Google TV, controlled from a parent's phone on the same Wi-Fi.**
+
+[![CI](https://github.com/Orbytedev/kids-tv-timer/actions/workflows/ci.yml/badge.svg)](https://github.com/Orbytedev/kids-tv-timer/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/Orbytedev/kids-tv-timer?label=release)](https://github.com/Orbytedev/kids-tv-timer/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Android 8.0+](https://img.shields.io/badge/Android%20TV-8.0%2B-3DDC84?logo=android&logoColor=white)
+
+English · [Tiếng Việt](README.vi.md)
+
+<img src="docs/screenshots/readme/tv-pick.png" width="800" alt="TV screen asking who is watching, with the time left for each child">
+
+</div>
+
+No account, no cloud service, no subscription. The TV runs a small web server and your phone talks to it over your home network.
+
+> [!IMPORTANT]
+> The app was built for one family. The interface is **Vietnamese only**, and it has **two children** with fixed names (Coca and Sóc). To use your own names, edit the code (see [Customizing](#customizing)).
+
+## Features
+
+- **A daily allowance per child**, with separate weekday and weekend limits.
+- **"Who is watching?" screen** covering the TV until a child is picked, with optional parent approval.
+- **Warnings at 5 minutes and 1 minute**, then the screen locks.
+- **Bedtime lock** until 06:00 (off by default).
+- **Parent page on your phone:** add or remove time, lock or unlock, switch child, move time counted against the wrong child, see the last 7 days.
+- **Parent mode on the TV** with a one-time code from an authenticator app. The PIN is never typed on the TV.
+- **Self-update** from GitHub Releases, started from the phone.
+
+## Screenshots
+
+Rendered from the app's own code with sample data.
+
+| Five-minute warning | Time is up |
+|---|---|
+| <img src="docs/screenshots/readme/tv-warning.png" width="400" alt="Five-minute warning banner over the running programme"> | <img src="docs/screenshots/readme/tv-time-up.png" width="400" alt="Lock screen with a sleeping rabbit"> |
+
+| Today | Settings | History |
+|---|---|---|
+| <img src="docs/screenshots/readme/phone-today.png" width="260" alt="Parent page showing time left today"> | <img src="docs/screenshots/readme/phone-settings.png" width="260" alt="Parent page settings"> | <img src="docs/screenshots/readme/phone-history.png" width="260" alt="Seven-day watch history"> |
+
+## Requirements
+
+- An Android TV or Google TV on Android 8.0 or newer. Tested on a Sony BRAVIA with Android 9; other models are untested.
+- A computer with [`adb`](https://developer.android.com/tools/releases/platform-tools) for the first install.
+- A phone on the same network as the TV.
+
+## Install
+
+> [!WARNING]
+> Connect the TV to the network **before** you turn the app on. Until a PIN exists the whole screen is covered, and without a network your phone cannot create one.
+
+1. On the TV, turn on Developer options and USB (network) debugging.
+2. Download `app.apk` from the [latest release](https://github.com/Orbytedev/kids-tv-timer/releases/latest).
+3. Install it and turn it on:
 
 ```sh
-openssl req -x509 -newkey rsa:2048 -nodes -days 10000 -subj "/CN=Kids TV Timer" -keyout key.pem -out cert.pem
-openssl pkcs12 -export -inkey key.pem -in cert.pem -name androiddebugkey -passout pass:android -out ~/kids-tv-timer.keystore
-rm key.pem cert.pem
-base64 < ~/kids-tv-timer.keystore | tr -d '\n' | pbcopy   # Linux: thay pbcopy bằng xclip
-```
-
-Dán vào [Settings > Secrets > Actions](https://github.com/Orbytedev/kids-tv-timer/settings/secrets/actions/new) với tên `DEBUG_KEYSTORE_BASE64`. Giữ file `~/kids-tv-timer.keystore` và đừng commit nó: mất khóa thì phải gỡ app trên TV rồi cài lại.
-
-## Cài lên TV
-
-Hướng dẫn đầy đủ (bật gỡ lỗi, IP cố định, PIN, gỡ khi bị kẹt): [docs/cai-dat-tren-tv.md](docs/cai-dat-tren-tv.md).
-
-Tải `app.apk` từ [bản phát hành mới nhất](https://github.com/Orbytedev/kids-tv-timer/releases/latest), bật gỡ lỗi ADB trên TV, rồi:
-
-```sh
-adb connect <IP của TV>:5555
+adb connect <TV-IP>:5555
 adb install -r app.apk
 adb shell settings put secure enabled_accessibility_services com.orbytedev.tvtimer/com.orbytedev.tvtimer.app.TimerAccessibilityService
 adb shell settings put secure accessibility_enabled 1
 adb shell appops set com.orbytedev.tvtimer REQUEST_INSTALL_PACKAGES allow
 ```
 
-Lệnh cuối cho app tự cài bản cập nhật từ điện thoại. Lệnh thứ ba thay danh sách dịch vụ hỗ trợ tiếp cận đang bật; TV đang dùng dịch vụ khác thì nối thêm vào sau, cách nhau dấu `:`.
+The third command replaces the list of enabled accessibility services. If the TV already uses another one, append this service to it, separated by `:`.
 
-Bật xong, TV hiện màn hình "Cài đặt lần đầu". Điện thoại cùng Wi-Fi quét mã QR, nhập 6 số và tạo PIN. **Trước khi có PIN, TV bị che kín, nên cắm mạng cho TV trước khi bật**: TV không có mạng thì điện thoại không tạo được PIN, và remote không vào được Cài đặt để sửa mạng. Nếu điện thoại không mở được trang, tắt app bằng cách bỏ nó khỏi danh sách dịch vụ (đặt `accessibility_enabled 0` không đủ trên Android 9):
+4. Scan the QR code on the TV with your phone, enter the 6 digits and create a PIN.
+5. Add the "TV code" to an authenticator app.
+
+To turn the app off and keep its data:
 
 ```sh
-adb shell settings delete secure enabled_accessibility_services
+adb shell settings delete secure enabled_accessibility_services   # also turns off other accessibility services
 ```
 
-TV còn dùng dịch vụ khác thì thay vì xoá, ghi lại danh sách không có app này bằng `settings put secure enabled_accessibility_services`.
+The full guide (Vietnamese), including a fixed IP, login lockout, a forgotten PIN and uninstalling, is in [docs/cai-dat-tren-tv.md](docs/cai-dat-tren-tv.md).
 
-### Thêm vào màn hình chính của điện thoại
+## Development
 
-Quét mã QR trên TV để mở trang bằng địa chỉ IP (gõ `http://tv.local:8080` cũng được, nhưng điện thoại có lúc dò tên chậm), rồi:
+### Prerequisites
 
-- iPhone (Safari): nút Chia sẻ, chọn "Thêm vào MH chính". Biểu tượng mở trang toàn màn hình; lần đầu có thể phải nhập PIN thêm một lần.
-- Android (Chrome): menu ⋮, chọn "Thêm vào màn hình chính". Vì TV chỉ có HTTP, biểu tượng có thể mở trang trong một tab Chrome thay vì như app.
+- JDK 17 or newer (CI uses 17).
+- For `app` and `tvui`: Android SDK with `platforms;android-37.1`, found through `ANDROID_HOME` or `sdk.dir` in `local.properties`.
 
-Thêm bằng địa chỉ IP thì khi TV đổi IP phải thêm lại, nên đặt IP cố định cho TV trên router.
+### Run the parent page without a TV
 
-### Đăng nhập trên điện thoại
+```sh
+git clone https://github.com/Orbytedev/kids-tv-timer.git
+cd kids-tv-timer
+./gradlew :server:runDev                                # http://localhost:8080, fake data; the PIN is printed
+./gradlew :server:runDev --args="setup clockBehind"     # first-run setup, or a TV clock that went back
+```
 
-- Sai PIN 5 lần thì riêng máy đó bị khoá 5 phút, đợt sau dài gấp đôi, tối đa 1 giờ. Tất cả các máy cộng lại sai 20 lần thì mọi máy bị khoá đăng nhập bằng PIN từ 1 giờ, tối đa 24 giờ.
-- Đang bị khoá vẫn vào được bằng PIN kèm mã 6 số trong ứng dụng xác thực, nên hãy thêm mã này ngay khi cài đặt. Cách này cần TV đúng giờ. Khởi động lại TV cũng xoá các lượt khoá.
-- Mã xác thực dùng một lần cho cả TV và điện thoại: vừa dùng mã ở một nơi thì chờ mã mới (tối đa 30 giây) rồi mới dùng ở nơi kia.
-- Mất điện thoại: bấm "Đăng xuất mọi máy" ở cuối trang điều khiển. Nút này **không đổi mã xác thực**: nếu điện thoại mất có ứng dụng xác thực hoặc từng xem "Mã cho TV", mã của nó vẫn mở được chế độ bố mẹ trên TV.
+### Build and test
+
+```sh
+./gradlew :app:assembleDebug                              # app/build/outputs/apk/debug/app-debug.apk
+./gradlew test lint :app:assembleDebug                    # what the CI build job runs
+./gradlew :core:test :server:test --configure-on-demand   # no Android SDK needed
+./gradlew :app:connectedDebugAndroidTest                  # needs a device or an Android TV emulator
+```
+
+If tests fail with `InvalidPathException` (some test names are Vietnamese), set `LC_ALL=C.UTF-8`.
+
+### Project layout
+
+| Module | What it holds |
+|---|---|
+| [`core`](core) | Pure Kotlin: time rules, state, PIN and one-time codes |
+| [`server`](server) | Ktor server, JSON API and the phone page (plain HTML, CSS, JS) |
+| [`tvui`](tvui) | Stateless Compose screens for the TV |
+| [`app`](app) | Android app: accessibility service, overlay, storage, updates |
+
+Stack: Kotlin, Jetpack Compose, Ktor, Gradle. Versions are in [`gradle/libs.versions.toml`](gradle/libs.versions.toml). Architecture notes and pitfalls (Vietnamese) are in [CLAUDE.md](CLAUDE.md), and the design is in [tv-giao-dien/](tv-giao-dien/2026-12-27-gioi-han-gio-tv-design.md).
+
+### Customizing
+
+- **Child names:** change them in every place listed in the table in [CLAUDE.md](CLAUDE.md#quy-ước-và-khi-sửa).
+- **Your own releases from a fork:**
+  1. Point `base` in [`GitHubReleases.kt`](app/src/main/kotlin/com/orbytedev/tvtimer/app/update/GitHubReleases.kt) to your repository. Otherwise your TV looks for updates here, and they cannot install over your build.
+  2. Create a signing key and save it as the Actions secret `DEBUG_KEYSTORE_BASE64`:
+
+```sh
+openssl req -x509 -newkey rsa:2048 -nodes -days 10000 -subj "/CN=Kids TV Timer" -keyout key.pem -out cert.pem
+openssl pkcs12 -export -inkey key.pem -in cert.pem -name androiddebugkey -passout pass:android -out ~/kids-tv-timer.keystore
+rm key.pem cert.pem
+base64 < ~/kids-tv-timer.keystore | tr -d '\n' | pbcopy   # Linux: replace pbcopy with xclip
+```
+
+Keep the keystore and never commit it. If you lose it, you have to uninstall the app before installing a new build.
+
+With the secret set, every green push to `main` publishes a release.
+
+## Security and limitations
+
+- It is meant to stop a child using the remote, **not** someone who knows `adb` or does a factory reset.
+- The phone page is **plain HTTP** on your home network, so the PIN travels unencrypted over your Wi-Fi. Do not expose port 8080 to the internet.
+- Releases are **debug builds**. Turn ADB debugging off after installing.
+- The Power button still turns the TV off.
+- Covering HDMI inputs, live TV and Netflix has **not been tested** on a real TV.
+- Updates come from this repository's releases when you tap update on the phone.
+
+## Contributing
+
+Issues and pull requests are welcome. Before opening a pull request, run `./gradlew test lint :app:assembleDebug`. Commit messages follow `feat(web): …`, `fix(web): …`, `docs: …`.
+
+Found a security problem? Please do not post details in a public issue; open an issue asking for a private contact.
+
+## License
+
+[MIT](LICENSE) © 2026 Orbytedev. Free to use, change and share, including commercially, as long as the license notice stays. The bundled Baloo 2 font is under the [SIL Open Font License](server/src/main/resources/web/fonts/OFL.txt).
