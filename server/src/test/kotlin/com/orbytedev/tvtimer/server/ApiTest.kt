@@ -26,6 +26,7 @@ import io.ktor.http.contentType
 import io.ktor.server.testing.testApplication
 import java.net.HttpURLConnection
 import java.nio.ByteBuffer
+import java.security.MessageDigest
 import java.net.ServerSocket
 import java.net.URI
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -377,6 +378,10 @@ class ApiTest {
         val html = page.bodyAsText()
         val version = Regex("""name="app-version" content="([0-9a-f]{16})"""").find(html)!!.groupValues[1]
         assertEquals(html, client.get("/index.html").bodyAsText())
+        // Mã bản là hash của đúng trang được phục vụ (lúc chưa ghi mã vào).
+        val unstamped = html.replace("content=\"$version\"", "content=\"\"")
+        val hash = MessageDigest.getInstance("SHA-256").digest(unstamped.encodeToByteArray())
+        assertEquals(version, hash.take(8).joinToString("") { "%02x".format(it) })
         // Một file duy nhất: trang đang giữ không thể chạy cùng CSS hay script của bản khác.
         assertTrue("stylesheet", "<style>" in html && "href=\"style.css" !in html)
         assertTrue("script", "async function boot()" in html && "script.src" !in html)
