@@ -205,6 +205,12 @@ class ApiTest {
             """{"type":"SET_BEDTIME","on":true}""",
             """{"type":"SET_BEDTIME","on":true,"bedtimeMin":719}""",
             """{"type":"TRANSFER_USED","from":"CHI","minutes":15}""",
+            """{"type":"TRANSFER_USED","to":"EM","minutes":15}""",
+            """{"type":"TRANSFER_USED","from":"CHI","to":"EM"}""",
+            """{"type":"RESTORE_TIME","seconds":60}""",
+            """{"type":"SET_LIMIT","weekdayMin":60,"weekendMin":90}""",
+            """{"type":"SET_LIMIT","child":"CHI","weekdayMin":60}""",
+            """{"type":"SET_BEDTIME","on":true,"bedtimeMin":1440}""",
         )
         for (body in bad) assertEquals(body, HttpStatusCode.BadRequest, client.send("/api/command", body).status)
         assertTrue(controller.commands.isEmpty())
@@ -256,6 +262,15 @@ class ApiTest {
             val response = client.send(path, body)
             assertEquals(HttpStatusCode.TooManyRequests, response.status)
             assertJson("""{"retryAfterSec":300}""", response)
+        }
+    }
+
+    @Test
+    fun `a body that is not a login or a setup is refused`() = api { client ->
+        for (path in listOf("/api/login", "/api/setup")) {
+            for (body in listOf("", "nonsense", "[]", """{"pin":2468""")) {
+                assertEquals("$path $body", HttpStatusCode.BadRequest, client.send(path, body).status)
+            }
         }
     }
 

@@ -56,7 +56,11 @@ PIN, mã cài đặt, mã xác thực của server giả được in ra khi ch�
 ./gradlew test lint :app:assembleDebug                    # giống job build của CI
 ./gradlew :core:test :server:test --configure-on-demand   # không cần Android SDK
 ./gradlew :tvui:testDebugUnitTest --tests '*PickScreenTest'
-./gradlew :app:connectedDebugAndroidTest                  # cần máy ảo/thiết bị; CI dùng Android TV API 28
+# cần máy ảo/thiết bị (CI dùng Android TV API 28); test giờ đi ngủ cần giờ trên máy từ 12:00 trở đi
+./gradlew :app:connectedDebugAndroidTest
+(cd web-tests && npm ci && npx playwright install chromium && npm test)
+                                                          # trang điện thoại trong Chromium, với TV giả
+scripts/tv-e2e.sh                                         # cả app trên máy ảo đang chạy (job emulator); xoá dữ liệu, đừng chạy trên TV thật
 ```
 
 - Nếu test báo `InvalidPathException` (tên test tiếng Việt), đặt `LC_ALL=C.UTF-8`.
@@ -67,7 +71,7 @@ PIN, mã cài đặt, mã xác thực của server giả được in ra khi ch�
 
 ## CI và phát hành
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml): job `build` và `emulator` chạy cho mọi PR. Push lên `main` mà cả hai xanh và APK ký bằng khoá cố định thì **tự phát hành** release `build-<run_number>` (`app.apk`, `version.json`), TV sẽ thấy bản mới. Tức là merge vào `main` là đưa bản mới tới TV.
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml): job `build`, `emulator` và `web` chạy cho mọi PR. Push lên `main` mà cả ba xanh và APK ký bằng khoá cố định thì **tự phát hành** release `build-<run_number>` (`app.apk`, `version.json`), TV sẽ thấy bản mới. Tức là merge vào `main` là đưa bản mới tới TV.
 
 ## Biến môi trường
 
@@ -97,7 +101,8 @@ Chỗ phải sửa cùng nhau:
 |---|---|
 | Thêm `Command` | `Command.kt`, `reduce()`, `allowedWithoutData()` trong `TimerRuntime.kt`; nếu điện thoại gửi thì `CommandDto` và `app.js` |
 | Thêm `Session` hoặc `TvScreen` | `ScreenMapper.kt`, `toDto()`, `TvScreenContent.kt`, `app.js` |
-| Đổi API điện thoại | `Api.kt`/`Dto.kt`, `app.js`, và server giả `server/src/test/.../DevServer.kt` (viết tay, `DevServerTest` kiểm) |
+| Đổi API điện thoại | `Api.kt`/`Dto.kt`, `app.js`, server giả `server/src/test/.../DevServer.kt` (viết tay, `DevServerTest` kiểm) và TV giả `web-tests/fake-tv.js` |
+| Đổi cách ghép trang (`PhonePage.kt`) | `web-tests/fake-tv.js` ghép trang y như vậy |
 | Đổi tên bé | `ScreenMapper.kt`, `tvui/.../ChildNames.kt`, `Dto.kt`, `app.js`, `index.html`, `DevServer.kt` |
 | Đổi màu bé | `tvui/.../theme/Colors.kt` và `web/style.css` |
 | Sửa màn "Đang tìm TV" trong `index.html` | chạy `node scripts/splash.js` (cần gói `playwright`) để tạo lại `web/splash/*.png` |

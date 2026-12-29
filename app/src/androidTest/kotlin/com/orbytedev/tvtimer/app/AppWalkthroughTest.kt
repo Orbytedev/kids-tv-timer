@@ -10,7 +10,6 @@ import com.orbytedev.tvtimer.app.EmulatorDevice.shell
 import com.orbytedev.tvtimer.core.ChildId
 import com.orbytedev.tvtimer.core.Session
 import com.orbytedev.tvtimer.core.remainingSec
-import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -18,11 +17,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.net.HttpURLConnection
-import java.net.URL
-import java.nio.ByteBuffer
-import javax.crypto.Mac
-import javax.crypto.spec.SecretKeySpec
 
 private const val VIDEO = "/sdcard/walkthrough.mp4"
 
@@ -37,7 +31,7 @@ private const val LOOK_MS = 2500L
 class AppWalkthroughTest {
     private val graph = AppGraph.get(InstrumentationRegistry.getInstrumentation().targetContext)
     private var recording: ParcelFileDescriptor? = null
-    private var cookie: String? = null
+    private val phone = Phone()
 
     private val session get() = graph.runtime.state.value.session
     private val chiSec get() = graph.runtime.state.value.let { remainingSec(it.settings, it.budget, ChildId.CHI) }
@@ -58,14 +52,16 @@ class AppWalkthroughTest {
 
     @Test
     fun aDayWithTheTimer() {
-        phoneSignsIn()
-        assertTrue(request("GET", "/").second.contains("<html", ignoreCase = true))
+        val setupCode = graph.pin.shownSetupCode.value
+        if (setupCode != null) covered()
+        phone.signIn(setupCode)
+        assertTrue(phone.get("/").contains("<html", ignoreCase = true))
         await("the TV's address") { graph.lan.url.value != null }
 
         // Đưa về màn hình chọn, Coca còn 30 phút.
-        command("ENTER_PARENT_MODE")
-        command("EXIT_PARENT_MODE")
-        command("SET_APPROVAL_REQUIRED", "on" to false)
+        phone.command("ENTER_PARENT_MODE")
+        phone.command("EXIT_PARENT_MODE")
+        phone.command("SET_APPROVAL_REQUIRED", "on" to false)
         adjustChi(30 - minutesLeft())
         covered()
 
@@ -100,11 +96,11 @@ class AppWalkthroughTest {
         assertFalse(resumed, resumed.contains("settings", ignoreCase = true))
 
         // Bố mẹ khoá từ điện thoại, rồi mở bằng mã trên TV.
-        command("LOCK_NOW")
+        phone.command("LOCK_NOW")
         covered()
         press(KeyEvent.KEYCODE_DPAD_CENTER) // "Bố mẹ mở khoá"
         look()
-        totp(request("GET", "/api/totp").second).forEach { press(KeyEvent.KEYCODE_0 + (it - '0'), pause = 300) }
+        phone.totp().forEach { press(KeyEvent.KEYCODE_0 + (it - '0'), pause = 300) }
         await("parent mode") { session is Session.ParentMode }
         look()
 
@@ -129,69 +125,7 @@ class AppWalkthroughTest {
     private fun minutesLeft() = ((chiSec + 59) / 60).toInt()
 
     private fun adjustChi(minutes: Int) {
-        command("ADJUST_TIME", "child" to "CHI", "deltaMin" to minutes)
-    }
-
-    private fun phoneSignsIn() {
-        val setupCode = graph.pin.shownSetupCode.value
-        await("the web server") { runCatching { request("GET", "/api/status") }.isSuccess }
-        if (setupCode != null) {
-            covered()
-            post("/api/setup", JSONObject().put("code", setupCode).put("pin", "2468"))
-        } else {
-            post("/api/login", JSONObject().put("pin", "2468"))
-        }
-        check(cookie != null) { "The phone did not get a session cookie" }
-    }
-
-    private fun command(type: String, vararg fields: Pair<String, Any>) {
-        val body = JSONObject().put("type", type)
-        fields.forEach { (name, value) -> body.put(name, value) }
-        post("/api/command", body)
-    }
-
-    private fun post(path: String, body: JSONObject) {
-        val (status, text) = request("POST", path, body.toString())
-        check(status in 200..299) { "$path $body: $status $text" }
-    }
-
-    private fun request(method: String, path: String, body: String? = null): Pair<Int, String> {
-        val connection = URL("http://127.0.0.1:8080$path").openConnection() as HttpURLConnection
-        try {
-            connection.requestMethod = method
-            cookie?.let { connection.setRequestProperty("Cookie", it) }
-            if (body != null) {
-                connection.doOutput = true
-                connection.setRequestProperty("Content-Type", "application/json")
-                connection.outputStream.use { it.write(body.toByteArray()) }
-            }
-            val status = connection.responseCode
-            connection.getHeaderField("Set-Cookie")?.let { cookie = it.substringBefore(';') }
-            val stream = if (status < 400) connection.inputStream else connection.errorStream
-            return status to (stream?.use { it.readBytes().decodeToString() } ?: "")
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    /** Mã 6 số hiện tại, như ứng dụng xác thực trên điện thoại (RFC 6238). */
-    private fun totp(json: String): String {
-        val secret = JSONObject(json).getString("secret")
-        var buffer = 0
-        var bits = 0
-        val key = ArrayList<Byte>()
-        for (char in secret) {
-            buffer = (buffer shl 5) or "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(char)
-            bits += 5
-            if (bits >= 8) {
-                bits -= 8
-                key.add((buffer shr bits).toByte())
-            }
-        }
-        val mac = Mac.getInstance("HmacSHA1").apply { init(SecretKeySpec(key.toByteArray(), "HmacSHA1")) }
-        val hash = mac.doFinal(ByteBuffer.allocate(8).putLong(System.currentTimeMillis() / 30_000).array())
-        val value = ByteBuffer.wrap(hash, hash.last().toInt() and 0x0F, 4).int and Int.MAX_VALUE
-        return "%06d".format(value % 1_000_000)
+        phone.command("ADJUST_TIME", "child" to "CHI", "deltaMin" to minutes)
     }
 
     private fun press(code: Int, pause: Long = 700) {

@@ -23,11 +23,18 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.time.LocalDate
 
+// Robolectric cho android.util.Log, dùng khi không kiểm tra được mã.
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class TvPresenterTest {
     private class Fixture(scope: TestScope) {
         var verdict = CodeResult.OK
+        var unreadable = false
         val setupCode = MutableStateFlow<String?>(null)
         val runtime = TimerRuntime(
             object : StateStore {
@@ -39,7 +46,7 @@ class TvPresenterTest {
             scope = scope.backgroundScope,
         )
         private val code = object : CodeAuth {
-            override fun verify(code: String) = verdict
+            override fun verify(code: String) = if (unreadable) throw java.io.IOException("disk") else verdict
             override fun enrollmentUri() = ""
         }
         val presenter = TvPresenter(
@@ -115,6 +122,17 @@ class TvPresenterTest {
             assertEquals(TvScreen.ParentCode(error), f.screen)
             assertEquals(Session.Locked, f.runtime.state.value.session)
         }
+    }
+
+    // Không đọc được dữ liệu đăng nhập thì TV vẫn khoá, không chết.
+    @Test
+    fun aCodeThatCannotBeCheckedCountsAsWrong() = test { f ->
+        send(f, Command.LockNow)
+        act(f, TvAction.OpenParentCode)
+        f.unreadable = true
+        act(f, TvAction.SubmitCode("123456"))
+        assertEquals(TvScreen.ParentCode(CodeError.WRONG), f.screen)
+        assertEquals(Session.Locked, f.runtime.state.value.session)
     }
 
     @Test
