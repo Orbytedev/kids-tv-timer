@@ -240,9 +240,10 @@ function watchedText(seconds) {
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEKDAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
+// today là null khi đồng hồ TV đang sai: lúc đó không biết ngày nào là hôm nay.
 function dayName(time, today) {
   if (time === today) return 'Hôm nay';
-  if (time === today - DAY_MS) return 'Hôm qua';
+  if (today !== null && time === today - DAY_MS) return 'Hôm qua';
   const date = new Date(time);
   return `${WEEKDAYS[date.getUTCDay()]} ${date.getUTCDate()}/${date.getUTCMonth() + 1}`;
 }
@@ -306,8 +307,8 @@ function buildKid(id) {
 
 let shownHistory = '';
 
-function renderHistory(history) {
-  const key = JSON.stringify(history);
+function renderHistory(history, clockBehind) {
+  const key = JSON.stringify([history, clockBehind]);
   if (key === shownHistory) return;
   shownHistory = key;
   // Ngày TV không bật không có trong dữ liệu: vẫn hiện, với 0 phút.
@@ -322,7 +323,7 @@ function renderHistory(history) {
 
   $('history').replaceChildren(...days.map((time) => {
     const item = element('li');
-    item.append(element('span', 'day', dayName(time, today)));
+    item.append(element('span', 'day', dayName(time, clockBehind ? null : today)));
     for (const id of ids) {
       const line = element('div', 'watched kid-' + id.toLowerCase());
       const track = element('span', 'track');
@@ -335,7 +336,9 @@ function renderHistory(history) {
     }
     return item;
   }));
-  const totals = ids.map((id) => `${KIDS[id].name} ${watchedText(days.reduce((sum, time) => sum + seconds(time, id), 0))}`);
+  // Cộng số phút đã làm tròn của từng ngày, để tổng khớp với các dòng.
+  const total = (id) => days.reduce((sum, time) => sum + Math.floor(seconds(time, id) / 60) * 60, 0);
+  const totals = ids.map((id) => `${KIDS[id].name} ${watchedText(total(id))}`);
   $('history-total').textContent = `Tổng ${days.length} ngày: ${totals.join(' · ')}`;
 }
 
@@ -357,7 +360,7 @@ function render(data) {
     row.minus.dataset.off = minutes <= 0;
     row.plus.dataset.off = minutes >= MAX_LIMIT_MIN;
   }
-  renderHistory(data.history);
+  renderHistory(data.history, data.clockBehind);
   $('status').textContent = statusText(data);
   $('clock').hidden = !data.clockBehind;
   $('ask').hidden = data.session !== 'WAITING_APPROVAL';

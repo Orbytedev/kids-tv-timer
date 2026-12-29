@@ -3,10 +3,10 @@ package com.orbytedev.tvtimer.server
 import com.orbytedev.tvtimer.core.ChildId
 import com.orbytedev.tvtimer.core.Command
 import com.orbytedev.tvtimer.core.DailyLimit
-import com.orbytedev.tvtimer.core.DayUsage
 import com.orbytedev.tvtimer.core.Session
 import com.orbytedev.tvtimer.core.TimerState
 import com.orbytedev.tvtimer.core.limitTodayMin
+import com.orbytedev.tvtimer.core.recentDays
 import com.orbytedev.tvtimer.core.remainingSec
 import kotlinx.serialization.Serializable
 
@@ -124,7 +124,7 @@ fun TimerState.toDto(): StateDto {
                 weekendMin = limit.weekendMin,
             )
         },
-        history = (history + DayUsage(budget.day, budget.usedSec)).map { day ->
+        history = recentDays(history, budget).map { day ->
             DayDto(day.day, ChildId.entries.associateWith { day.usedSec[it] ?: 0 })
         },
     )

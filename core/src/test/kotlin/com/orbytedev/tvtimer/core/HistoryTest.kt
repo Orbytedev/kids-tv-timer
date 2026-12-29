@@ -30,16 +30,30 @@ class HistoryTest {
     }
 
     @Test
-    fun `only the six days before today are kept`() {
-        val history = (6L downTo 1L).map { usage(MONDAY.minusDays(it)) }
+    fun `only the latest seven ended days are stored`() {
+        val history = (7L downTo 1L).map { usage(MONDAY.minusDays(it)) }
         val next = tick(state(history = history), 1, MONDAY.plusDays(1)).state
-        assertEquals((5L downTo 0L).map { MONDAY.minusDays(it).toString() }, next.history.map { it.day })
+        assertEquals((6L downTo 0L).map { MONDAY.minusDays(it).toString() }, next.history.map { it.day })
     }
 
     @Test
-    fun `days older than a week are dropped after the TV was off for long`() {
-        val next = tick(state(history = listOf(usage(MONDAY.minusDays(1)))), 1, MONDAY.plusDays(10)).state
-        assertEquals(emptyList<DayUsage>(), next.history)
+    fun `a clock far ahead hides the real days but does not erase them`() {
+        val next = tick(state(history = listOf(usage(MONDAY.minusDays(1)))), 1, MONDAY.plusDays(400)).state
+        assertEquals(listOf("2027-01-03", "2027-01-04"), next.history.map { it.day })
+    }
+
+    @Test
+    fun `shown days are the last seven, today included`() {
+        val history = (6L downTo 1L).map { usage(MONDAY.minusDays(it)) }
+        val shown = recentDays(history, state().budget)
+        assertEquals((6L downTo 0L).map { MONDAY.minusDays(it).toString() }, shown.map { it.day })
+        assertEquals(mapOf(CHI to 600L, EM to 300L), shown.last().usedSec)
+    }
+
+    @Test
+    fun `an older record makes the window start a week back, even with the TV off since`() {
+        val shown = recentDays(listOf(usage(MONDAY.minusDays(10))), state().budget)
+        assertEquals(listOf(DayUsage("2026-12-29", emptyMap()), DayUsage("2027-01-04", mapOf(CHI to 600L, EM to 300L))), shown)
     }
 
     @Test
@@ -50,10 +64,20 @@ class HistoryTest {
     }
 
     @Test
-    fun `resetting a day from a wrong clock leaves no days from the future`() {
-        val history = listOf(usage(MONDAY.minusDays(1)), usage(MONDAY.plusDays(1)))
+    fun `resetting a day from a wrong clock keeps what was watched today`() {
+        // Coca xem 10 phút hôm thứ Hai, đồng hồ nhảy sang thứ Tư, xem thêm, rồi đồng hồ đúng lại.
+        val history = listOf(DayUsage(MONDAY.toString(), mapOf(CHI to 500L)), usage(MONDAY.plusDays(1)))
         val wrong = state(day = MONDAY.plusDays(2), history = history).copy(clockBehind = true)
         val reset = reduce(wrong, Command.ResetDay, MONDAY).state
-        assertEquals(listOf("2027-01-03"), reset.history.map { it.day })
+        assertEquals(listOf(DayUsage(MONDAY.toString(), mapOf(CHI to 1100L, EM to 300L))), reset.history)
+        assertEquals(emptyMap<ChildId, Long>(), reset.budget.usedSec)
+    }
+
+    @Test
+    fun `time kept by a reset and time watched after it show as one day`() {
+        val shown = recentDays(listOf(usage(MONDAY, chiSec = 100)), state().budget)
+        assertEquals(listOf(DayUsage(MONDAY.toString(), mapOf(CHI to 700L, EM to 300L))), shown)
+        val next = tick(state(history = listOf(usage(MONDAY, chiSec = 100))), 1, MONDAY.plusDays(1)).state
+        assertEquals(shown, next.history)
     }
 }

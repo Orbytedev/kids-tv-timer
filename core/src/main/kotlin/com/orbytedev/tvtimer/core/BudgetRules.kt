@@ -75,14 +75,37 @@ fun rollDay(budget: Budget, today: LocalDate): Budget =
         budget
     }
 
-/** [history] with [ended] added, keeping only the days that still count on [today]. */
-fun recordDay(history: List<DayUsage>, ended: Budget, today: LocalDate): List<DayUsage> {
+/**
+ * [history] with [ended] added. Trimmed by count and not by date: a TV clock that jumps ahead must not erase days.
+ */
+fun recordDay(history: List<DayUsage>, ended: Budget): List<DayUsage> =
+    mergeDays(history + DayUsage(ended.day, ended.usedSec)).takeLast(HISTORY_DAYS)
+
+/**
+ * The days to show for the week ending on the day of [budget], oldest first. When anything older was recorded, the
+ * list starts at the first day of that week, so that days with the TV off still count.
+ */
+fun recentDays(history: List<DayUsage>, budget: Budget): List<DayUsage> {
+    val today = LocalDate.parse(budget.day)
     val oldest = today.minusDays(HISTORY_DAYS - 1L)
-    return (history + DayUsage(ended.day, ended.usedSec)).filter {
-        val day = LocalDate.parse(it.day)
-        !day.isBefore(oldest) && day.isBefore(today)
+    val all = mergeDays(history + DayUsage(budget.day, budget.usedSec))
+    val shown = all.filter { LocalDate.parse(it.day) in oldest..today }
+    val older = all.any { LocalDate.parse(it.day).isBefore(oldest) }
+    return if (older && shown.first().day != oldest.toString()) {
+        listOf(DayUsage(oldest.toString(), emptyMap())) + shown
+    } else {
+        shown
     }
 }
+
+/** One entry per day, oldest first. A day can be there twice after [Command.ResetDay]. */
+private fun mergeDays(days: List<DayUsage>): List<DayUsage> =
+    days.groupBy { it.day }.toSortedMap().map { (day, entries) ->
+        DayUsage(
+            day,
+            entries.flatMap { it.usedSec.entries }.groupBy({ it.key }, { it.value }).mapValues { it.value.sum() },
+        )
+    }
 
 fun isClockBehind(budget: Budget, today: LocalDate): Boolean = today.isBefore(LocalDate.parse(budget.day))
 

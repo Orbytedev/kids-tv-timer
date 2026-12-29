@@ -76,11 +76,13 @@ fun reduce(state: TimerState, command: Command, today: LocalDate): Reduction {
 
         Command.ResetDay ->
             if (current.clockBehind && today.year >= EARLIEST_SYNCED_YEAR) {
+                // The wrong clock can have filed days that have not happened yet. What the dropped budget
+                // counted was watched all the same, so it goes to today.
+                val past = current.history.filter { !LocalDate.parse(it.day).isAfter(today) }
                 current.copy(
                     budget = freshBudget(today),
                     clockBehind = false,
-                    // The wrong clock can have filed days that have not happened yet.
-                    history = current.history.filter { LocalDate.parse(it.day).isBefore(today) },
+                    history = recordDay(past, current.budget.copy(day = today.toString())),
                 ).refreshTimeUp()
             } else {
                 null
@@ -119,7 +121,7 @@ private fun freshBudget(today: LocalDate) = Budget(today.toString(), usedSec = e
 
 private fun TimerState.onDay(today: LocalDate): TimerState {
     val rolled = rollDay(budget, today)
-    val past = if (rolled.day == budget.day) history else recordDay(history, budget, today)
+    val past = if (rolled.day == budget.day) history else recordDay(history, budget)
     return copy(budget = rolled, clockBehind = isClockBehind(rolled, today), history = past)
 }
 

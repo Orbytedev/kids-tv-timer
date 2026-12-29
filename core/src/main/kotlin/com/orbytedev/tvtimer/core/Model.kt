@@ -49,7 +49,10 @@ data class TimerState(
     val clockBehind: Boolean = false,
     /** Who was watching when the TV was locked, for unlocking to resume. Not saved. */
     val lockedViewers: Set<ChildId> = emptySet(),
-    /** The days before the one in [budget], oldest first, no older than a week. A day the TV was off may be missing. */
+    /**
+     * Ended days, oldest first, at most a week of entries. A day the TV was off is missing. It can also hold the day
+     * in [budget], after a reset. Read it through [recentDays].
+     */
     val history: List<DayUsage> = emptyList(),
 )
 
