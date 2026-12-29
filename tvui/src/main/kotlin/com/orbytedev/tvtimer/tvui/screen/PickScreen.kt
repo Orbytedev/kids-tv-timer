@@ -20,6 +20,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
@@ -94,7 +96,12 @@ fun PickScreen(screen: TvScreen.Pick, onAction: (TvAction) -> Unit) {
 
 @Composable
 private fun KidPickCard(kid: KidCard, modifier: Modifier, onClick: () -> Unit) {
-    PickCard(onClick, modifier.size(330.dp, CardHeight)) {
+    val color = when (kid.id) {
+        ChildId.CHI -> TvColors.Coca
+        ChildId.EM -> TvColors.Soc
+    }
+    // Viền cùng tông, sáng hơn một chút để thẻ tách khỏi nền.
+    PickCard(onClick, modifier.size(330.dp, CardHeight), color, lerp(color, Color.White, 0.2f)) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             val avatar = when (kid.id) {
                 ChildId.CHI -> R.drawable.ic_rabbit
