@@ -6,6 +6,9 @@ import java.time.LocalDate
 private const val STAR_SEC = 15 * 60L
 private const val MAX_STARS = 8
 
+/** How many days the history covers, today included. */
+const val HISTORY_DAYS = 7
+
 /** Seconds the child can still watch on the day of [budget]. */
 fun remainingSec(settings: Settings, budget: Budget, child: ChildId): Long =
     (quotaSec(settings, budget, child) - budget.used(child)).coerceAtLeast(0)
@@ -71,6 +74,15 @@ fun rollDay(budget: Budget, today: LocalDate): Budget =
     } else {
         budget
     }
+
+/** [history] with [ended] added, keeping only the days that still count on [today]. */
+fun recordDay(history: List<DayUsage>, ended: Budget, today: LocalDate): List<DayUsage> {
+    val oldest = today.minusDays(HISTORY_DAYS - 1L)
+    return (history + DayUsage(ended.day, ended.usedSec)).filter {
+        val day = LocalDate.parse(it.day)
+        !day.isBefore(oldest) && day.isBefore(today)
+    }
+}
 
 fun isClockBehind(budget: Budget, today: LocalDate): Boolean = today.isBefore(LocalDate.parse(budget.day))
 

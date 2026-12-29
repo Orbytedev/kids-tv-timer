@@ -131,4 +131,15 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 4px solid 
 .approval input { width: 32px; height: 32px; accent-color: #3B35A0; }
 
 #kids { display: flex; flex-direction: column; gap: 14px; }
+#history { margin: 0; padding: 0; list-style: none; }
+#history li { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 1px solid #E4E1F4; }
+#history .day { font-size: 16px; font-weight: 700; }
+.watched { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.watched .name { width: 40px; color: #4F4C73; }
+.watched .track { flex: 1; }
+.watched .track span { display: block; height: 10px; border-radius: 0 4px 4px 0; }
+.watched .value { width: 60px; text-align: right; font-weight: 700; }
+.watched.kid-chi .track span { background: #C2397A; }
+.watched.kid-em .track span { background: #14855F; }
+
 #limits { display: flex; flex-direction: column; gap: 10px; }

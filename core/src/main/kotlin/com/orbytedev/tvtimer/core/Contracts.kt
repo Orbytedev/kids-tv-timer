@@ -11,7 +11,12 @@ interface TimerController {
 }
 
 @Serializable
-data class PersistedState(val settings: Settings, val budget: Budget, val locked: Boolean)
+data class PersistedState(
+    val settings: Settings,
+    val budget: Budget,
+    val locked: Boolean,
+    val history: List<DayUsage> = emptyList(),
+)
 
 interface StateStore {
     fun load(): PersistedState?

@@ -76,7 +76,12 @@ fun reduce(state: TimerState, command: Command, today: LocalDate): Reduction {
 
         Command.ResetDay ->
             if (current.clockBehind && today.year >= EARLIEST_SYNCED_YEAR) {
-                current.copy(budget = freshBudget(today), clockBehind = false).refreshTimeUp()
+                current.copy(
+                    budget = freshBudget(today),
+                    clockBehind = false,
+                    // The wrong clock can have filed days that have not happened yet.
+                    history = current.history.filter { LocalDate.parse(it.day).isBefore(today) },
+                ).refreshTimeUp()
             } else {
                 null
             }
@@ -107,13 +112,15 @@ fun restore(saved: PersistedState?, today: LocalDate): TimerState = TimerState(
     settings = saved?.settings ?: defaultSettings(),
     budget = saved?.budget ?: freshBudget(today),
     session = if (saved?.locked == true) Session.Locked else Session.Choosing,
+    history = saved?.history.orEmpty(),
 ).onDay(today)
 
 private fun freshBudget(today: LocalDate) = Budget(today.toString(), usedSec = emptyMap(), bonusSec = emptyMap())
 
 private fun TimerState.onDay(today: LocalDate): TimerState {
     val rolled = rollDay(budget, today)
-    return copy(budget = rolled, clockBehind = isClockBehind(rolled, today))
+    val past = if (rolled.day == budget.day) history else recordDay(history, budget, today)
+    return copy(budget = rolled, clockBehind = isClockBehind(rolled, today), history = past)
 }
 
 /** Null when [next] is null, so the command is not allowed. A notice belongs to the screen it was shown on. */

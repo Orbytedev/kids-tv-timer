@@ -3,6 +3,7 @@ package com.orbytedev.tvtimer.server
 import com.orbytedev.tvtimer.core.ChildId
 import com.orbytedev.tvtimer.core.Command
 import com.orbytedev.tvtimer.core.DailyLimit
+import com.orbytedev.tvtimer.core.DayUsage
 import com.orbytedev.tvtimer.core.Session
 import com.orbytedev.tvtimer.core.TimerState
 import com.orbytedev.tvtimer.core.limitTodayMin
@@ -41,12 +42,17 @@ data class KidDto(
 )
 
 @Serializable
+data class DayDto(val day: String, val usedSec: Map<ChildId, Long>)
+
+@Serializable
 data class StateDto(
     val session: String,
     val viewers: List<ChildId>,
     val approvalRequired: Boolean,
     val clockBehind: Boolean,
     val kids: List<KidDto>,
+    /** Oldest first; the last one is the day now being counted. */
+    val history: List<DayDto>,
 )
 
 /** Which fields are needed depends on [type]. */
@@ -117,6 +123,9 @@ fun TimerState.toDto(): StateDto {
                 weekdayMin = limit.weekdayMin,
                 weekendMin = limit.weekendMin,
             )
+        },
+        history = (history + DayUsage(budget.day, budget.usedSec)).map { day ->
+            DayDto(day.day, ChildId.entries.associateWith { day.usedSec[it] ?: 0 })
         },
     )
 }

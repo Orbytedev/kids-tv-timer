@@ -196,7 +196,12 @@ class TimerRuntime(
         if (!loaded) return
         val current = mutableState.value
         val persisted =
-            PersistedState(current.settings, current.budget, locked = current.session == Session.Locked)
+            PersistedState(
+                current.settings,
+                current.budget,
+                locked = current.session == Session.Locked,
+                history = current.history,
+            )
         dirtySec = 0
         dirty = try {
             if (persisted != onDisk) store.save(persisted)

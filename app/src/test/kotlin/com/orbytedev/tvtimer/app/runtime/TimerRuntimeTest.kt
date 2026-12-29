@@ -4,6 +4,7 @@ import com.orbytedev.tvtimer.core.ChildId
 import com.orbytedev.tvtimer.core.Command
 import com.orbytedev.tvtimer.core.CommandResult
 import com.orbytedev.tvtimer.core.DailyLimit
+import com.orbytedev.tvtimer.core.DayUsage
 import com.orbytedev.tvtimer.core.PersistedState
 import com.orbytedev.tvtimer.core.RejectReason
 import com.orbytedev.tvtimer.core.Session
@@ -80,6 +81,20 @@ class TimerRuntimeTest {
         val seen = mutableListOf<Int>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { runtime.warnings.collect { seen += it } }
         return seen
+    }
+
+    @Test
+    fun `sang ngày mới thì ngày cũ được lưu vào lịch sử và còn sau khi mở lại app`() = runTest {
+        val runtime = runtime()
+        runtime.watch(ChildId.CHI)
+        runtime.ticks(30)
+
+        today = FRIDAY.plusDays(1)
+        runtime.ticks(1)
+
+        val expected = listOf(DayUsage(FRIDAY.toString(), mapOf(ChildId.CHI to 30L)))
+        assertEquals(expected, store.saved?.history)
+        assertEquals(expected, runtime().state.value.history)
     }
 
     @Test
