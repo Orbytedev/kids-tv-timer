@@ -1,19 +1,31 @@
 package com.orbytedev.tvtimer.app.update
 
+import android.accessibilityservice.AccessibilityService
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.os.Build
+import android.os.PowerManager
 import android.util.Log
 import com.orbytedev.tvtimer.app.AppGraph
+import com.orbytedev.tvtimer.app.TimerAccessibilityService
 import java.io.File
 
 private const val TAG = "ApkInstaller"
 
 /** Cài đè app này bằng một phiên của [PackageInstaller]. Hệ thống trả lời cho [InstallReceiver]. */
 class PackageApkInstaller(private val context: Context) : ApkInstaller {
+    override fun cancel() {
+        val installer = context.packageManager.packageInstaller
+        installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
+        // Hộp thoại có thể còn nằm dưới lớp phủ. Màn hình đang tắt thì không bấm Home, kẻo TV bật lại.
+        if (context.getSystemService(PowerManager::class.java).isInteractive) {
+            TimerAccessibilityService.instance?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+        }
+    }
+
     override fun install(apk: File) {
         val installer = context.packageManager.packageInstaller
         // Phiên cũ còn chờ (bấm Home ở hộp thoại) không bao giờ tự mất.

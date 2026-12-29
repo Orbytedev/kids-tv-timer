@@ -4,7 +4,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 enum class UpdatePhase { IDLE, CHECKING, DOWNLOADING, CONFIRM_ON_TV, FAILED }
 
-enum class UpdateError { NETWORK, INSTALL }
+enum class UpdateError { NETWORK, INSTALL, LOCKED }
 
 /** [latestVersion] is null unless a version newer than the one running has been found. */
 data class UpdateStatus(

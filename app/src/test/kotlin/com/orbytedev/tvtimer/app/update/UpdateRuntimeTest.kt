@@ -15,9 +15,15 @@ import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -42,10 +48,12 @@ class UpdateRuntimeTest {
         var latest = Release(7, "0.1.7")
         var offline = false
         var checks = 0
+        var onLatest: () -> Unit = {}
         val downloaded = mutableListOf<Int>()
 
         override fun latest(): Release {
             checks++
+            onLatest()
             if (offline) throw IOException("offline")
             return latest
         }
@@ -58,6 +66,11 @@ class UpdateRuntimeTest {
     private val installer = object : ApkInstaller {
         var broken = false
         var installs = 0
+        var cancels = 0
+
+        override fun cancel() {
+            cancels++
+        }
 
         override fun install(apk: File) {
             if (broken) throw IOException("no space")
@@ -123,7 +136,7 @@ class UpdateRuntimeTest {
         val updater = updater()
         updater.install()
         assertEquals(UpdatePhase.DOWNLOADING, updater.status.value.phase)
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(listOf(7), source.downloaded)
         assertEquals(1, installer.installs)
         assertTrue(controller.state.value.session is Session.ParentMode)
@@ -134,7 +147,7 @@ class UpdateRuntimeTest {
     fun `nothing is installed when there is nothing newer`() = runTest {
         val updater = updater(current = 7)
         updater.install()
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(0, installer.installs)
         assertEquals(emptyList<Command>(), controller.commands)
         assertEquals(UpdateStatus("0.1.7"), updater.status.value)
@@ -145,7 +158,7 @@ class UpdateRuntimeTest {
         val updater = updater()
         updater.install()
         updater.install()
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(1, installer.installs)
     }
 
@@ -153,9 +166,9 @@ class UpdateRuntimeTest {
     fun `pressing again while the TV waits for the remote asks again`() = runTest {
         val updater = updater()
         updater.install()
-        advanceUntilIdle()
+        runCurrent()
         updater.install()
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(2, installer.installs)
     }
 
@@ -166,7 +179,7 @@ class UpdateRuntimeTest {
         advanceUntilIdle()
         source.offline = true
         updater.install()
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(
             UpdateStatus("0.1.5", "0.1.7", UpdatePhase.FAILED, UpdateError.NETWORK),
             updater.status.value,
@@ -178,9 +191,9 @@ class UpdateRuntimeTest {
     fun `a refused install ends the parent mode it started`() = runTest {
         val updater = updater()
         updater.install()
-        advanceUntilIdle()
+        runCurrent()
         updater.onInstallFailed()
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(Session.Choosing, controller.state.value.session)
         assertEquals(UpdateError.INSTALL, updater.status.value.error)
     }
@@ -190,7 +203,7 @@ class UpdateRuntimeTest {
         installer.broken = true
         val updater = updater()
         updater.install()
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(Session.Choosing, controller.state.value.session)
         assertEquals(UpdateError.INSTALL, updater.status.value.error)
     }
@@ -200,9 +213,94 @@ class UpdateRuntimeTest {
         controller.dispatch(Command.EnterParentMode)
         val updater = updater()
         updater.install()
-        advanceUntilIdle()
+        runCurrent()
         updater.onInstallFailed()
+        runCurrent()
+        assertTrue(controller.state.value.session is Session.ParentMode)
+    }
+
+    @Test
+    fun `a dialog left unanswered ends the parent mode, whatever the remote does`() = runTest {
+        val updater = updater()
+        updater.install()
+        runCurrent()
+        repeat(4) {
+            advanceTimeBy(30_000)
+            controller.dispatch(Command.ParentActivity)
+        }
+        runCurrent()
+        assertEquals(Session.Choosing, controller.state.value.session)
+        assertEquals(1, installer.cancels)
+        assertEquals(UpdateError.INSTALL, updater.status.value.error)
+    }
+
+    @Test
+    fun `an unanswered dialog leaves the parent's own parent mode on`() = runTest {
+        controller.dispatch(Command.EnterParentMode)
+        val updater = updater()
+        updater.install()
         advanceUntilIdle()
         assertTrue(controller.state.value.session is Session.ParentMode)
+        assertEquals(0, installer.cancels)
+        assertEquals(UpdatePhase.FAILED, updater.status.value.phase)
+    }
+
+    @Test
+    fun `parent mode ending some other way ends the wait`() = runTest {
+        val updater = updater()
+        updater.install()
+        runCurrent()
+        controller.dispatch(Command.ScreenOff)
+        runCurrent()
+        assertEquals(UpdatePhase.IDLE, updater.status.value.phase)
+        assertEquals(1, installer.cancels)
+
+        controller.dispatch(Command.EnterParentMode)
+        updater.install()
+        runCurrent()
+        updater.onInstallFailed()
+        runCurrent()
+        assertTrue(controller.state.value.session is Session.ParentMode)
+    }
+
+    @Test
+    fun `a locked TV is not updated and stays locked`() = runTest {
+        controller.dispatch(Command.LockNow)
+        val updater = updater()
+        updater.install()
+        advanceUntilIdle()
+        assertEquals(Session.Locked, controller.state.value.session)
+        assertEquals(UpdateError.LOCKED, updater.status.value.error)
+        assertEquals(0, installer.installs)
+    }
+
+    @Test
+    fun `a retry that cannot download ends the parent mode of the first try`() = runTest {
+        val updater = updater()
+        updater.install()
+        runCurrent()
+        source.offline = true
+        updater.install()
+        runCurrent()
+        assertEquals(Session.Choosing, controller.state.value.session)
+        assertEquals(UpdateError.NETWORK, updater.status.value.error)
+    }
+
+    @Test
+    fun `an answer to an earlier check does not replace the install's status`() = runTest {
+        val updater = updater()
+        updater.refresh()
+        // The install is pressed while the check is waiting for GitHub.
+        source.onLatest = {
+            source.onLatest = {}
+            updater.install()
+        }
+        val seen = mutableListOf<UpdatePhase>()
+        val watch = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            updater.status.map { it.phase }.distinctUntilChanged().collect { seen += it }
+        }
+        runCurrent()
+        watch.cancel()
+        assertEquals(listOf(UpdatePhase.CHECKING, UpdatePhase.DOWNLOADING, UpdatePhase.CONFIRM_ON_TV), seen)
     }
 }

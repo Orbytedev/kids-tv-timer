@@ -3,6 +3,7 @@ package com.orbytedev.tvtimer.app.update
 import android.util.Log
 import com.orbytedev.tvtimer.core.AppUpdater
 import com.orbytedev.tvtimer.core.Command
+import com.orbytedev.tvtimer.core.CommandResult
 import com.orbytedev.tvtimer.core.Session
 import com.orbytedev.tvtimer.core.TimerController
 import com.orbytedev.tvtimer.core.UpdateError
@@ -13,13 +14,20 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val CHECK_EVERY_MS = 10 * 60_000L
 private const val RETRY_CHECK_MS = 60_000L
+
+/** Hộp thoại cài không được trả lời sau chừng này thì thôi: bấm Home ở đó không báo gì về. */
+private const val CONFIRM_TIMEOUT_MS = 2 * 60_000L
 
 data class Release(val versionCode: Int, val versionName: String)
 
@@ -32,11 +40,17 @@ interface ReleaseSource {
 interface ApkInstaller {
     /** Hands [apk] to the system, which asks on the TV. A refusal comes back through [UpdateRuntime.onInstallFailed]. */
     fun install(apk: File)
+
+    /** Drops what is waiting for an answer and closes its dialog. */
+    fun cancel()
 }
 
 /**
  * Tải bản mới và giao cho hệ thống cài. Hộp thoại cài của Android bị chặn ngoài chế độ bố mẹ, nên tải
- * xong thì TV chuyển sang chế độ bố mẹ; cài không được thì trả TV về như cũ.
+ * xong thì TV chuyển sang chế độ bố mẹ. Chế độ bố mẹ đó chỉ dành cho lần cài: cài không được, tải lỗi
+ * hay quá [CONFIRM_TIMEOUT_MS] không ai bấm thì tắt đi.
+ *
+ * TV đang khoá thì không cài: chế độ bố mẹ xoá khoá đã lưu, và app khởi động lại sau khi cài sẽ mở khoá.
  */
 class UpdateRuntime(
     private val currentCode: Int,
@@ -55,11 +69,12 @@ class UpdateRuntime(
 
     private var checking: Job? = null
     private var installing: Job? = null
+    private var waiting: Job? = null
     private var nextCheckMs = Long.MIN_VALUE
 
     /** Chế độ bố mẹ đang bật là do lần cài này. */
     @Volatile
-    private var enteredParentMode = false
+    private var ownsParentMode = false
 
     @Synchronized
     override fun refresh() {
@@ -69,12 +84,15 @@ class UpdateRuntime(
         nextCheckMs = elapsedMs() + CHECK_EVERY_MS
         mutableStatus.update { it.copy(phase = UpdatePhase.CHECKING, error = null) }
         checking = scope.launch(io) {
-            try {
-                found(source.latest(), UpdatePhase.IDLE)
-            } catch (e: Exception) {
-                log("Không hỏi được bản mới", e)
-                nextCheckMs = elapsedMs() + RETRY_CHECK_MS
-                fail(UpdateError.NETWORK)
+            val answer = runCatching { source.latest() }
+            synchronized(this@UpdateRuntime) {
+                // Lần cài đã chen vào thì câu trả lời này bỏ đi.
+                if (!isActive) return@launch
+                answer.onSuccess { found(it, UpdatePhase.IDLE) }.onFailure {
+                    log("Không hỏi được bản mới", it)
+                    nextCheckMs = elapsedMs() + RETRY_CHECK_MS
+                    fail(UpdateError.NETWORK)
+                }
             }
         }
     }
@@ -82,39 +100,72 @@ class UpdateRuntime(
     @Synchronized
     override fun install() {
         if (installing?.isActive == true) return
-        // Câu trả lời của lần hỏi đang chạy không được đè lên lần cài.
         checking?.cancel()
+        waiting?.cancel()
         mutableStatus.update { it.copy(phase = UpdatePhase.DOWNLOADING, error = null) }
-        installing = scope.launch(io) {
-            try {
-                val release = source.latest()
-                if (release.versionCode <= currentCode) return@launch found(release, UpdatePhase.IDLE)
-                found(release, UpdatePhase.DOWNLOADING)
-                source.download(release, apk)
-            } catch (e: Exception) {
-                log("Không tải được bản mới", e)
-                return@launch fail(UpdateError.NETWORK)
+        installing = scope.launch(io) { downloadAndInstall() }
+    }
+
+    private suspend fun downloadAndInstall() {
+        try {
+            val release = source.latest()
+            if (release.versionCode <= currentCode) {
+                found(release, UpdatePhase.IDLE)
+                return endParentMode()
             }
-            if (controller.state.value.session !is Session.ParentMode) {
-                controller.dispatch(Command.EnterParentMode)
-                enteredParentMode = true
-            }
-            // Đặt trước khi giao file, để một lời từ chối tới ngay không bị đè.
-            mutableStatus.update { it.copy(phase = UpdatePhase.CONFIRM_ON_TV) }
-            try {
-                installer.install(apk)
-            } catch (e: Exception) {
-                log("Không giao được file cho hệ thống", e)
-                onInstallFailed()
-            }
+            found(release, UpdatePhase.DOWNLOADING)
+            if (controller.state.value.session == Session.Locked) return fail(UpdateError.LOCKED)
+            source.download(release, apk)
+        } catch (e: Exception) {
+            log("Không tải được bản mới", e)
+            fail(UpdateError.NETWORK)
+            return endParentMode()
+        }
+        // Có thể vừa bị khoá trong lúc tải.
+        val session = controller.state.value.session
+        if (session == Session.Locked) return fail(UpdateError.LOCKED)
+        if (session !is Session.ParentMode) {
+            ownsParentMode = controller.dispatch(Command.EnterParentMode) == CommandResult.Ok
+        }
+        // Đặt trước khi giao file, để một lời từ chối tới ngay không bị đè.
+        mutableStatus.update { it.copy(phase = UpdatePhase.CONFIRM_ON_TV) }
+        waiting = scope.launch(io) { awaitAnswer() }
+        try {
+            installer.install(apk)
+        } catch (e: Exception) {
+            log("Không giao được file cho hệ thống", e)
+            onInstallFailed()
         }
     }
 
+    /** Cài xong thì tiến trình bị giết, nên còn chạy tới đây là chưa cài. */
+    private suspend fun awaitAnswer() {
+        val endedElsewhere = withTimeoutOrNull(CONFIRM_TIMEOUT_MS) {
+            if (ownsParentMode) controller.state.first { it.session !is Session.ParentMode } else awaitCancellation()
+        } != null
+        val ours = ownsParentMode
+        // Đổi trạng thái trước, để lời báo huỷ của phiên bị bỏ không được tính là lỗi nữa.
+        if (endedElsewhere) {
+            mutableStatus.update { it.copy(phase = UpdatePhase.IDLE) }
+        } else {
+            fail(UpdateError.INSTALL)
+        }
+        if (ours) installer.cancel()
+        endParentMode()
+    }
+
+    @Synchronized
     fun onInstallFailed() {
+        if (mutableStatus.value.phase != UpdatePhase.CONFIRM_ON_TV) return
+        waiting?.cancel()
         fail(UpdateError.INSTALL)
-        if (!enteredParentMode) return
-        enteredParentMode = false
-        scope.launch(io) { controller.dispatch(Command.ExitParentMode) }
+        scope.launch(io) { endParentMode() }
+    }
+
+    private suspend fun endParentMode() {
+        if (!ownsParentMode) return
+        ownsParentMode = false
+        if (controller.state.value.session is Session.ParentMode) controller.dispatch(Command.ExitParentMode)
     }
 
     private fun found(release: Release, phase: UpdatePhase) = mutableStatus.update {

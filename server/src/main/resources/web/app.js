@@ -604,6 +604,7 @@ const UPDATE_TEXT = {
 const UPDATE_ERRORS = {
   NETWORK: 'TV không tải được bản mới. Kiểm tra mạng của TV rồi thử lại.',
   INSTALL: 'TV chưa cài được bản mới. Bấm cập nhật để thử lại.',
+  LOCKED: 'TV đang khoá. Mở khoá rồi bấm cập nhật lại.',
 };
 
 function renderUpdate({ current, latest, phase, error }) {
