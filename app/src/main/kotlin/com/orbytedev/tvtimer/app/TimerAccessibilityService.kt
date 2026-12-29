@@ -94,7 +94,7 @@ class TimerAccessibilityService : AccessibilityService() {
         graph.startServer()
     }
 
-    private fun show(screen: TvScreen?) {
+    internal fun show(screen: TvScreen?) {
         if (screen == null) {
             overlay.hideBlocking()
             return
