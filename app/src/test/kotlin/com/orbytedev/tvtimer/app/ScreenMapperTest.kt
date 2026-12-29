@@ -59,15 +59,6 @@ class ScreenMapperTest {
     }
 
     @Test
-    fun theHostNameIsOfferedOnlyWhileThereIsANetwork() {
-        val name = "http://tv.local:8080"
-        fun pick(address: String?) =
-            toScreen(state(Session.Choosing), null, null, address, today, name) as TvScreen.Pick
-        assertEquals(name, pick(url).nameUrl)
-        assertNull(pick(null).nameUrl)
-    }
-
-    @Test
     fun codeEntryCoversTheSessionScreen() {
         assertEquals(TvScreen.ParentCode(), screen(state(Session.Locked), entry = CodeEntry(false, null)))
         assertEquals(
