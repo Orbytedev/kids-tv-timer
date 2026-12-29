@@ -4,6 +4,7 @@ import com.orbytedev.tvtimer.core.ChildId
 import com.orbytedev.tvtimer.core.Command
 import com.orbytedev.tvtimer.core.CommandResult
 import com.orbytedev.tvtimer.core.DailyLimit
+import com.orbytedev.tvtimer.core.DayUsage
 import com.orbytedev.tvtimer.core.RejectReason
 import com.orbytedev.tvtimer.core.Session
 import io.ktor.client.HttpClient
@@ -65,8 +66,25 @@ class ApiTest {
         assertJson(
             """{"session":"WATCHING","viewers":["CHI"],"approvalRequired":false,"clockBehind":false,"kids":[
             {"id":"CHI","name":"Coca","remainingSec":2700,"limitTodayMin":60,"weekdayMin":60,"weekendMin":90},
-            {"id":"EM","name":"Sóc","remainingSec":1800,"limitTodayMin":30,"weekdayMin":30,"weekendMin":45}]}""",
+            {"id":"EM","name":"Sóc","remainingSec":1800,"limitTodayMin":30,"weekdayMin":30,"weekendMin":45}],
+            "history":[{"day":"2027-01-01","usedSec":{"CHI":900,"EM":0}}]}""",
             response,
+        )
+    }
+
+    @Test
+    fun `history lists past days then today, with both kids on each`() = api { client ->
+        client.logIn()
+        controller.state.value = controller.state.value.copy(
+            history = listOf(DayUsage("2026-12-31", mapOf(ChildId.EM to 120L))),
+        )
+        val body = client.get("/api/state").bodyAsText()
+        assertTrue(
+            body,
+            body.endsWith(
+                """"history":[{"day":"2026-12-31","usedSec":{"CHI":0,"EM":120}},""" +
+                    """{"day":"2027-01-01","usedSec":{"CHI":900,"EM":0}}]}""",
+            ),
         )
     }
 

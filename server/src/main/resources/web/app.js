@@ -251,6 +251,24 @@ function leftText(seconds) {
 
 const limitText = (minutes) => `${Math.floor(minutes / 60)}g${String(minutes % 60).padStart(2, '0')}`;
 
+// Số phút đã xem, làm tròn xuống để khớp với số "Còn ... phút" đã làm tròn lên.
+function watchedText(seconds) {
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes} phút`;
+  return `${Math.floor(minutes / 60)}g${String(minutes % 60).padStart(2, '0')}`;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const WEEKDAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+
+// today là null khi đồng hồ TV đang sai: lúc đó không biết ngày nào là hôm nay.
+function dayName(time, today) {
+  if (time === today) return 'Hôm nay';
+  if (today !== null && time === today - DAY_MS) return 'Hôm qua';
+  const date = new Date(time);
+  return `${WEEKDAYS[date.getUTCDay()]} ${date.getUTCDate()}/${date.getUTCMonth() + 1}`;
+}
+
 function element(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -308,6 +326,43 @@ function buildKid(id) {
   cards[id] = { left, fill };
 }
 
+let shownHistory = '';
+
+function renderHistory(history, clockBehind) {
+  const key = JSON.stringify([history, clockBehind]);
+  if (key === shownHistory) return;
+  shownHistory = key;
+  // Ngày TV không bật không có trong dữ liệu: vẫn hiện, với 0 phút.
+  const used = new Map(history.map((entry) => [Date.parse(entry.day), entry.usedSec]));
+  const today = Date.parse(history[history.length - 1].day);
+  const days = [];
+  for (let time = today; time >= Date.parse(history[0].day); time -= DAY_MS) days.push(time);
+  const ids = Object.keys(KIDS);
+  const seconds = (time, id) => used.get(time)?.[id] ?? 0;
+  // Mọi thanh chung một thang, để so được ngày này với ngày kia và bé này với bé kia.
+  const longest = Math.max(60 * 60, ...history.flatMap((entry) => ids.map((id) => entry.usedSec[id])));
+
+  $('history').replaceChildren(...days.map((time) => {
+    const item = element('li');
+    item.append(element('span', 'day', dayName(time, clockBehind ? null : today)));
+    for (const id of ids) {
+      const line = element('div', 'watched kid-' + id.toLowerCase());
+      const track = element('span', 'track');
+      track.setAttribute('aria-hidden', 'true');
+      const fill = element('span');
+      fill.style.width = (seconds(time, id) / longest) * 100 + '%';
+      track.append(fill);
+      line.append(element('span', 'name', KIDS[id].name), track, element('span', 'value', watchedText(seconds(time, id))));
+      item.append(line);
+    }
+    return item;
+  }));
+  // Cộng số phút đã làm tròn của từng ngày, để tổng khớp với các dòng.
+  const total = (id) => days.reduce((sum, time) => sum + Math.floor(seconds(time, id) / 60) * 60, 0);
+  const totals = ids.map((id) => `${KIDS[id].name} ${watchedText(total(id))}`);
+  $('history-total').textContent = `Tổng ${days.length} ngày: ${totals.join(' · ')}`;
+}
+
 function render(data) {
   state = data;
   // Câu trả lời tới lúc trang đang ẩn thì có thể đã cũ khi trang hiện lại.
@@ -326,6 +381,7 @@ function render(data) {
     row.minus.dataset.off = minutes <= 0;
     row.plus.dataset.off = minutes >= MAX_LIMIT_MIN;
   }
+  renderHistory(data.history, data.clockBehind);
   $('status').textContent = statusText(data);
   $('clock').hidden = !data.clockBehind;
   $('ask').hidden = data.session !== 'WAITING_APPROVAL';

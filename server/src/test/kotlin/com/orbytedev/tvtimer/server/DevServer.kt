@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.time.LocalDate
 
 private const val PIN = "2468"
 private const val SETUP_CODE = "123456"
@@ -32,6 +33,7 @@ class DevServer(
     private var pinSet: Boolean = true,
     private var clockBehind: Boolean = false,
     private val localName: String? = null,
+    private val today: LocalDate = LocalDate.now(),
 ) : AutoCloseable {
     private var pin = PIN
     private var wrongLogins = 0
@@ -117,8 +119,21 @@ class DevServer(
     private fun state(): String {
         val names = viewers.joinToString(",") { "\"$it\"" }
         return """{"session":"$session","viewers":[$names],"approvalRequired":$approvalRequired,""" +
-            """"clockBehind":$clockBehind,"kids":[${kids.joinToString(",") { it.json() }}]}"""
+            """"clockBehind":$clockBehind,"kids":[${kids.joinToString(",") { it.json() }}],""" +
+            """"history":[${history()}]}"""
     }
+
+    /** Sáu ngày mẫu trước hôm nay, rồi hôm nay theo số đang giữ. Ngày thứ tư TV không bật. */
+    private fun history(): String {
+        val past = listOf(60 to 30, 45 to 30, 90 to 45, null, 30 to 15, 55 to 0)
+        val days = past.mapIndexedNotNull { i, minutes ->
+            minutes?.let { (chi, em) -> day(today.minusDays(past.size - i.toLong()), chi * 60, em * 60) }
+        }
+        return (days + day(today, kids[0].usedSec, kids[1].usedSec)).joinToString(",")
+    }
+
+    private fun day(date: LocalDate, chiSec: Int, emSec: Int) =
+        """{"day":"$date","usedSec":{"CHI":$chiSec,"EM":$emSec}}"""
 
     private fun command(exchange: HttpExchange, body: String) {
         fun kid(key: String) = kids.firstOrNull { it.id == body.field(key) }

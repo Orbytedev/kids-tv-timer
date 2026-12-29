@@ -4,6 +4,7 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.time.LocalDate
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,7 +20,7 @@ class DevServerTest {
     @After fun stop() { server?.close() }
 
     private fun start(pinSet: Boolean = true, clockBehind: Boolean = false) {
-        server = DevServer(port = 0, pinSet = pinSet, clockBehind = clockBehind).also { it.start() }
+        server = DevServer(port = 0, pinSet = pinSet, clockBehind = clockBehind, today = LocalDate.of(2027, 1, 7)).also { it.start() }
     }
 
     private fun request(path: String, body: String? = null): HttpResponse<String> {
@@ -54,7 +55,10 @@ class DevServerTest {
         assertEquals(
             """{"session":"WAITING_APPROVAL","viewers":["CHI"],"approvalRequired":true,"clockBehind":false,"kids":[""" +
                 """{"id":"CHI","name":"Coca","remainingSec":2700,"limitTodayMin":60,"weekdayMin":60,"weekendMin":90},""" +
-                """{"id":"EM","name":"Sóc","remainingSec":900,"limitTodayMin":30,"weekdayMin":30,"weekendMin":45}]}""",
+                """{"id":"EM","name":"Sóc","remainingSec":900,"limitTodayMin":30,"weekdayMin":30,"weekendMin":45}],"history":[""" +
+                listOf("01" to "3600,\"EM\":1800", "02" to "2700,\"EM\":1800", "03" to "5400,\"EM\":2700",
+                    "05" to "1800,\"EM\":900", "06" to "3300,\"EM\":0", "07" to "900,\"EM\":900")
+                    .joinToString(",") { (day, used) -> """{"day":"2027-01-$day","usedSec":{"CHI":$used}}""" } + "]}",
             request("/api/state").body(),
         )
     }
