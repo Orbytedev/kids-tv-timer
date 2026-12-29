@@ -4,11 +4,13 @@ import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.time.LocalDate
 
 private const val PIN = "2468"
 private const val SETUP_CODE = "123456"
 private const val SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
 private const val TOKEN = "dev-token"
+private const val AUTH_CODE = "654321"
 private const val STEP_SEC = 15 * 60
 
 private class Kid(val id: String, val name: String, var weekdayMin: Int, val weekendMinStart: Int, var usedSec: Int) {
@@ -16,7 +18,8 @@ private class Kid(val id: String, val name: String, var weekdayMin: Int, val wee
     var bonusSec = 0
 
     // Server giả luôn coi hôm nay là ngày thường.
-    val remainingSec get() = (weekdayMin * 60 + bonusSec - usedSec).coerceAtLeast(0)
+    val allowedSec get() = weekdayMin * 60 + bonusSec
+    val remainingSec get() = (allowedSec - usedSec).coerceAtLeast(0)
 
     fun json() = """{"id":"$id","name":"$name","remainingSec":$remainingSec,"limitTodayMin":$weekdayMin,""" +
         """"weekdayMin":$weekdayMin,"weekendMin":$weekendMin}"""
@@ -30,15 +33,20 @@ class DevServer(
     port: Int = 8080,
     private var pinSet: Boolean = true,
     private var clockBehind: Boolean = false,
+    private val localName: String? = null,
+    private val today: LocalDate = LocalDate.now(),
 ) : AutoCloseable {
     private var pin = PIN
     private var wrongLogins = 0
+    private var tokenRevoked = false
+    private var updatePhase = "IDLE"
     private var session = "WAITING_APPROVAL"
     private var viewers = listOf("CHI")
     private var approvalRequired = true
+    private var bedtimeMin: Int? = null
     private val kids = listOf(
-        Kid("CHI", "Chị", weekdayMin = 60, weekendMinStart = 90, usedSec = STEP_SEC),
-        Kid("EM", "Em", weekdayMin = 30, weekendMinStart = 45, usedSec = STEP_SEC),
+        Kid("CHI", "Coca", weekdayMin = 60, weekendMinStart = 90, usedSec = STEP_SEC),
+        Kid("EM", "Sóc", weekdayMin = 30, weekendMinStart = 45, usedSec = STEP_SEC),
     )
     private val http = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0)
 
@@ -61,11 +69,26 @@ class DevServer(
             return exchange.reply(403)
         }
         when {
-            path == "/api/status" && !post -> exchange.reply(200, """{"pinSet":$pinSet}""")
+            path == "/api/status" && !post -> {
+                exchange.requestHeaders.getFirst("Origin")?.let { exchange.responseHeaders.add("Access-Control-Allow-Origin", it) }
+                val name = localName?.let { ",\"localName\":\"$it\",\"id\":\"dev\"" }.orEmpty()
+                exchange.reply(200, """{"pinSet":$pinSet$name}""")
+            }
             path == "/api/setup" && post -> setUp(exchange, body)
             path == "/api/login" && post -> login(exchange, body)
             !loggedIn(exchange) -> exchange.reply(401)
+            path == "/api/logout-all" && post -> {
+                tokenRevoked = true
+                exchange.reply(204)
+            }
             path == "/api/state" && !post -> exchange.reply(200, state())
+            path == "/api/update" -> {
+                if (post) updatePhase = "CONFIRM_ON_TV"
+                exchange.reply(
+                    if (post) 202 else 200,
+                    """{"current":"0.1.5","latest":"0.1.7","phase":"$updatePhase","error":null}""",
+                )
+            }
             path == "/api/command" && post -> command(exchange, body)
             path == "/api/totp" && !post -> exchange.reply(
                 200,
@@ -84,6 +107,10 @@ class DevServer(
     }
 
     private fun login(exchange: HttpExchange, body: String) {
+        val code = body.field("code")
+        if (code != null) {
+            return if (body.field("pin") == pin && code == AUTH_CODE) signIn(exchange) else exchange.reply(401)
+        }
         // Như server thật: lần sai thứ 5 vẫn trả 401, từ lần sau mới 429. Khoá tới khi chạy lại server.
         if (wrongLogins >= 5) return exchange.reply(429, """{"retryAfterSec":300}""")
         if (body.field("pin") == pin) {
@@ -95,18 +122,36 @@ class DevServer(
     }
 
     private fun signIn(exchange: HttpExchange) {
+        tokenRevoked = false
         exchange.responseHeaders.add("Set-Cookie", "kt_session=$TOKEN; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000")
         exchange.reply(204)
     }
 
-    private fun loggedIn(exchange: HttpExchange) =
+    private fun loggedIn(exchange: HttpExchange) = !tokenRevoked &&
         exchange.requestHeaders.getFirst("Cookie").orEmpty().split(';').any { it.trim() == "kt_session=$TOKEN" }
 
     private fun state(): String {
         val names = viewers.joinToString(",") { "\"$it\"" }
         return """{"session":"$session","viewers":[$names],"approvalRequired":$approvalRequired,""" +
-            """"clockBehind":$clockBehind,"kids":[${kids.joinToString(",") { it.json() }}]}"""
+            """"bedtimeMin":$bedtimeMin,"bedtimeSkipped":false,""" +
+            """"clockBehind":$clockBehind,"kids":[${kids.joinToString(",") { it.json() }}],""" +
+            """"history":[${history()}]}"""
     }
+
+    /** Sáu ngày mẫu trước hôm nay, rồi hôm nay theo số đang giữ. Ngày thứ tư TV không bật. */
+    private fun history(): String {
+        val past = listOf(60 to 30, 45 to 30, 90 to 45, null, 30 to 15, 55 to 0)
+        val days = past.mapIndexedNotNull { i, minutes ->
+            val date = today.minusDays(past.size - i.toLong())
+            val weekend = date.dayOfWeek.value >= 6
+            minutes?.let { (chi, em) -> day(date, chi * 60, em * 60, if (weekend) 5400 else 3600, if (weekend) 2700 else 1800) }
+        }
+        val now = day(today, kids[0].usedSec, kids[1].usedSec, kids[0].allowedSec, kids[1].allowedSec)
+        return (days + now).joinToString(",")
+    }
+
+    private fun day(date: LocalDate, chiSec: Int, emSec: Int, chiAllowed: Int, emAllowed: Int) =
+        """{"day":"$date","usedSec":{"CHI":$chiSec,"EM":$emSec},"allowedSec":{"CHI":$chiAllowed,"EM":$emAllowed}}"""
 
     private fun command(exchange: HttpExchange, body: String) {
         fun kid(key: String) = kids.firstOrNull { it.id == body.field(key) }
@@ -117,9 +162,15 @@ class DevServer(
         }
 
         when (body.field("type")) {
+            "SWITCH_VIEWER" -> {
+                val kid = kid("child") ?: return exchange.reply(400)
+                if (session != "LOCKED") session = if (kid.remainingSec > 0) "WATCHING" else "TIME_UP"
+                viewers = listOf(kid.id)
+            }
             "APPROVE" -> allowedWhen(session == "WAITING_APPROVAL") { session = "WATCHING" }
             "DENY" -> allowedWhen(session == "WAITING_APPROVAL") { enter("CHOOSING") }
-            "LOCK_NOW" -> enter("LOCKED")
+            "LOCK_NOW" -> session = "LOCKED" // giữ người đang xem, như server thật
+            "SET_BEDTIME" -> bedtimeMin = if (body.field("on") == "true") number("bedtimeMin") else null
             "UNLOCK" -> allowedWhen(session == "LOCKED") { enter("CHOOSING") }
             "ENTER_PARENT_MODE" -> enter("PARENT_MODE")
             "EXIT_PARENT_MODE" -> allowedWhen(session == "PARENT_MODE") { enter("CHOOSING") }
@@ -134,6 +185,10 @@ class DevServer(
                 if (kid == null || delta == null || delta !in -240..240) return exchange.reply(400)
                 val wanted = (kid.remainingSec + delta * 60).coerceAtLeast(0)
                 kid.bonusSec = wanted + kid.usedSec - kid.weekdayMin * 60
+            }
+            "RESTORE_TIME" -> {
+                val kid = kid("child") ?: return exchange.reply(400)
+                kid.bonusSec += number("seconds") ?: return exchange.reply(400)
             }
             "SET_LIMIT" -> {
                 val kid = kid("child")
@@ -202,6 +257,6 @@ private fun HttpExchange.reply(status: Int, json: String? = null) {
 fun main(args: Array<String>) {
     val server = DevServer(pinSet = "setup" !in args, clockBehind = "clockBehind" in args)
     server.start()
-    println("http://localhost:${server.port}  (PIN $PIN, mã cài đặt $SETUP_CODE). Ctrl+C để dừng.")
+    println("http://localhost:${server.port}  (PIN $PIN, mã cài đặt $SETUP_CODE, mã xác thực $AUTH_CODE). Ctrl+C để dừng.")
     Thread.currentThread().join()
 }

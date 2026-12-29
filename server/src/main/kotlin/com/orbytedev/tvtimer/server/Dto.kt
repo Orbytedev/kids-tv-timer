@@ -1,11 +1,17 @@
 package com.orbytedev.tvtimer.server
 
+import com.orbytedev.tvtimer.core.BEDTIME_RANGE
 import com.orbytedev.tvtimer.core.ChildId
 import com.orbytedev.tvtimer.core.Command
 import com.orbytedev.tvtimer.core.DailyLimit
 import com.orbytedev.tvtimer.core.Session
 import com.orbytedev.tvtimer.core.TimerState
+import com.orbytedev.tvtimer.core.UpdateError
+import com.orbytedev.tvtimer.core.UpdatePhase
+import com.orbytedev.tvtimer.core.UpdateStatus
+import com.orbytedev.tvtimer.core.allowedSec
 import com.orbytedev.tvtimer.core.limitTodayMin
+import com.orbytedev.tvtimer.core.recentDays
 import com.orbytedev.tvtimer.core.remainingSec
 import kotlinx.serialization.Serializable
 
@@ -13,13 +19,13 @@ private const val MAX_DELTA_MIN = 240
 private const val MAX_LIMIT_MIN = 1440
 
 @Serializable
-data class StatusDto(val pinSet: Boolean)
+data class StatusDto(val pinSet: Boolean, val localName: String? = null, val id: String? = null)
 
 @Serializable
 data class SetupDto(val code: String, val pin: String)
 
 @Serializable
-data class LoginDto(val pin: String)
+data class LoginDto(val pin: String, val code: String? = null)
 
 @Serializable
 data class RetryDto(val retryAfterSec: Long)
@@ -41,13 +47,32 @@ data class KidDto(
 )
 
 @Serializable
+data class DayDto(
+    val day: String,
+    val usedSec: Map<ChildId, Long>,
+    /** Left out for a day saved before this was kept. */
+    val allowedSec: Map<ChildId, Long> = emptyMap(),
+)
+
+@Serializable
 data class StateDto(
     val session: String,
     val viewers: List<ChildId>,
     val approvalRequired: Boolean,
+    /** Minutes after midnight, null when off. */
+    val bedtimeMin: Int?,
+    /** A parent has let the TV be watched past bedtime tonight. */
+    val bedtimeSkipped: Boolean,
     val clockBehind: Boolean,
     val kids: List<KidDto>,
+    /** Oldest first; the last one is the day now being counted. */
+    val history: List<DayDto>,
 )
+
+@Serializable
+data class UpdateDto(val current: String, val latest: String?, val phase: UpdatePhase, val error: UpdateError?)
+
+fun UpdateStatus.toDto() = UpdateDto(currentVersion, latestVersion, phase, error)
 
 /** Which fields are needed depends on [type]. */
 @Serializable
@@ -55,16 +80,19 @@ data class CommandDto(
     val type: String,
     val child: ChildId? = null,
     val deltaMin: Int? = null,
+    val seconds: Int? = null,
     val from: ChildId? = null,
     val to: ChildId? = null,
     val minutes: Int? = null,
     val weekdayMin: Int? = null,
     val weekendMin: Int? = null,
     val on: Boolean? = null,
+    val bedtimeMin: Int? = null,
 )
 
 /** Null for an unknown type, a missing field or a number out of range. */
 fun CommandDto.toCommand(): Command? = when (type) {
+    "SWITCH_VIEWER" -> child?.let { Command.SwitchViewer(it) }
     "APPROVE" -> Command.Approve
     "DENY" -> Command.Deny
     "LOCK_NOW" -> Command.LockNow
@@ -73,8 +101,10 @@ fun CommandDto.toCommand(): Command? = when (type) {
     "EXIT_PARENT_MODE" -> Command.ExitParentMode
     "RESET_DAY" -> Command.ResetDay
     "ADJUST_TIME" -> adjustTime()
+    "RESTORE_TIME" -> restoreTime()
     "TRANSFER_USED" -> transferUsed()
     "SET_LIMIT" -> setLimit()
+    "SET_BEDTIME" -> setBedtime()
     "SET_APPROVAL_REQUIRED" -> on?.let { Command.SetApprovalRequired(it) }
     else -> null
 }
@@ -82,6 +112,11 @@ fun CommandDto.toCommand(): Command? = when (type) {
 private fun CommandDto.adjustTime(): Command? {
     val delta = deltaMin?.takeIf { it in -MAX_DELTA_MIN..MAX_DELTA_MIN } ?: return null
     return Command.AdjustTime(child ?: return null, delta)
+}
+
+private fun CommandDto.restoreTime(): Command? {
+    val restored = seconds?.takeIf { it in 1..MAX_DELTA_MIN * 60 } ?: return null
+    return Command.RestoreTime(child ?: return null, restored)
 }
 
 private fun CommandDto.transferUsed(): Command? =
@@ -93,19 +128,30 @@ private fun CommandDto.setLimit(): Command? {
     return Command.SetLimit(child ?: return null, DailyLimit(weekday, weekend))
 }
 
+// `on` false turns the bedtime off; true needs the time.
+private fun CommandDto.setBedtime(): Command? = when (on) {
+    false -> Command.SetBedtime(null)
+    true -> bedtimeMin?.takeIf { it in BEDTIME_RANGE }?.let { Command.SetBedtime(it) }
+    null -> null
+}
+
 fun TimerState.toDto(): StateDto {
     val (name, viewers) = when (val current = session) {
         Session.Choosing -> "CHOOSING" to emptySet()
         is Session.WaitingApproval -> "WAITING_APPROVAL" to current.viewers
         is Session.Watching -> "WATCHING" to current.viewers
-        is Session.TimeUp -> "TIME_UP" to current.expired + current.canContinue
-        Session.Locked -> "LOCKED" to emptySet()
+        is Session.TimeUp -> "TIME_UP" to current.expired
+        // Who unlocking goes back to.
+        Session.Locked -> "LOCKED" to lockedViewers
+        Session.Bedtime -> "BEDTIME" to lockedViewers
         is Session.ParentMode -> "PARENT_MODE" to emptySet()
     }
     return StateDto(
         session = name,
         viewers = viewers.sorted(),
         approvalRequired = settings.approvalRequired,
+        bedtimeMin = settings.bedtimeMin,
+        bedtimeSkipped = bedtimeSkipped != null,
         clockBehind = clockBehind,
         kids = ChildId.entries.map { child ->
             val limit = settings.limits.getValue(child)
@@ -118,11 +164,20 @@ fun TimerState.toDto(): StateDto {
                 weekendMin = limit.weekendMin,
             )
         },
+        history = recentDays(history, budget).map { day ->
+            // Today's allowance still changes, so it is worked out here and not read from the history.
+            val allowed = if (day.day == budget.day) {
+                ChildId.entries.associateWith { allowedSec(settings, budget, it) }
+            } else {
+                day.allowedSec
+            }
+            DayDto(day.day, ChildId.entries.associateWith { day.usedSec[it] ?: 0 }, allowed)
+        },
     )
 }
 
 private val ChildId.displayName: String
     get() = when (this) {
-        ChildId.CHI -> "Chị"
-        ChildId.EM -> "Em"
+        ChildId.CHI -> "Coca"
+        ChildId.EM -> "Sóc"
     }

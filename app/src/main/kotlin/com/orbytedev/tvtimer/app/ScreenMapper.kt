@@ -25,18 +25,23 @@ fun toScreen(
     codeEntry: CodeEntry?,
     url: String?,
     today: LocalDate,
+    nameUrl: String? = null,
 ): TvScreen? {
-    if (setupCode != null) return TvScreen.Setup(setupCode, url)
+    // Tên chỉ có nghĩa khi TV đang có mạng.
+    val name = nameUrl.takeIf { url != null }
+    if (setupCode != null) return TvScreen.Setup(setupCode, url, name)
     if (codeEntry != null) return TvScreen.ParentCode(codeEntry.error)
     return when (val session = state.session) {
         Session.Choosing -> TvScreen.Pick(
             kidCards(state, today),
             url,
             notice = DENIED_NOTICE.takeIf { state.notice == Notice.DENIED },
+            nameUrl = name,
         )
         is Session.WaitingApproval -> TvScreen.Waiting(session.viewers)
         is Session.TimeUp -> TvScreen.TimeUp(session.expired, session.canContinue)
         Session.Locked -> TvScreen.Locked
+        Session.Bedtime -> TvScreen.Bedtime
         is Session.Watching, is Session.ParentMode -> null
     }
 }
@@ -48,8 +53,8 @@ private fun kidCards(state: TimerState, today: LocalDate): List<KidCard> {
         val remaining = remainingSec(state.settings, budget, child)
         val (lit, total) = starsFor(remaining, limitTodayMin(state.settings, budget, child))
         val name = when (child) {
-            ChildId.CHI -> "Chị"
-            ChildId.EM -> "Em"
+            ChildId.CHI -> "Coca"
+            ChildId.EM -> "Sóc"
         }
         KidCard(child, name, minutesLeft = ((remaining + 59) / 60).toInt(), litStars = lit, totalStars = total)
     }

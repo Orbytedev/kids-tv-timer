@@ -7,7 +7,6 @@ object TvColors {
     val Background = Color(0xFF17163A)
     val TimeUpBackground = Color(0xFF0F0E2B)
     val Card = Color(0xFF2A2866)
-    val CardSelected = Color(0xFF4A3F8F)
     val CardBorder = Color(0xFF3B3885)
     val Text = Color(0xFFFFF8EC)
     val TextSecondary = Color(0xFFCFCBF5)

@@ -1,5 +1,6 @@
 package com.orbytedev.tvtimer.server
 
+import com.orbytedev.tvtimer.core.AppUpdater
 import com.orbytedev.tvtimer.core.CodeAuth
 import com.orbytedev.tvtimer.core.CommandResult
 import com.orbytedev.tvtimer.core.LoginResult
@@ -30,6 +31,7 @@ import kotlinx.io.readByteArray
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.util.UUID
 
 private const val COOKIE = "kt_session"
 private const val COOKIE_MAX_AGE_SEC = 365L * 24 * 60 * 60
@@ -42,7 +44,7 @@ private val PORT = Regex(""":\d*$""")
 /**
  * Keeps pages from elsewhere away from the API. A browser sends Origin with every cross-site POST. A page whose
  * own domain name was repointed at the TV (DNS rebinding) passes that check, so names are refused as well: the
- * phone reaches the TV by its address.
+ * phone reaches the TV by its address or by [TV_HOSTNAME], which no public DNS server can point anywhere.
  */
 private val SameSiteOnly = createApplicationPlugin("SameSiteOnly") {
     onCall { call ->
@@ -56,23 +58,48 @@ private val SameSiteOnly = createApplicationPlugin("SameSiteOnly") {
 
 private fun isAddress(host: String): Boolean {
     val name = host.replace(PORT, "")
-    return name.equals("localhost", ignoreCase = true) || IPV4.matches(name) || BRACKETED_IPV6.matches(name)
+    return name.equals("localhost", ignoreCase = true) || name.equals(TV_HOSTNAME, ignoreCase = true) || IPV4.matches(name) || BRACKETED_IPV6.matches(name)
 }
 
 /** The phone page and its API. The page itself is in the `web` resource directory. */
-fun Application.parentApi(controller: TimerController, pin: PinAuth, code: CodeAuth) {
+fun Application.parentApi(
+    controller: TimerController,
+    pin: PinAuth,
+    code: CodeAuth,
+    updater: AppUpdater? = null,
+    localName: () -> String? = { null },
+) {
     install(SameSiteOnly)
+    // New with every start of the server; it only has to match between two requests made moments apart.
+    val id = UUID.randomUUID().toString()
     routing {
         get("/api/status") {
-            call.respondJson(StatusDto(withContext(Dispatchers.IO) { pin.isPinSet() }))
+            // The page opened by address reads this from the name, to see that both are this TV.
+            val origin = call.request.headers[HttpHeaders.Origin]
+            if (origin != null && isAddress(origin.substringAfter("://"))) {
+                call.response.headers.append(HttpHeaders.AccessControlAllowOrigin, origin)
+            }
+            val name = localName()
+            call.respondJson(StatusDto(withContext(Dispatchers.IO) { pin.isPinSet() }, name, id.takeIf { name != null }))
         }
         post("/api/setup") {
             val body = receiveJson<SetupDto>() ?: return@post
-            call.respondLogin(withContext(Dispatchers.IO) { pin.setUp(body.code, body.pin) })
+            val client = call.clientAddress
+            call.respondLogin(withContext(Dispatchers.IO) { pin.setUp(body.code, body.pin, client) })
         }
         post("/api/login") {
             val body = receiveJson<LoginDto>() ?: return@post
-            call.respondLogin(withContext(Dispatchers.IO) { pin.login(body.pin) })
+            val client = call.clientAddress
+            val result = withContext(Dispatchers.IO) {
+                if (body.code == null) pin.login(body.pin, client) else pin.loginWithCode(body.pin, body.code, client)
+            }
+            call.respondLogin(result)
+        }
+        post("/api/logout-all") {
+            if (!authorized(pin)) return@post
+            withContext(Dispatchers.IO) { pin.revokeAllTokens() }
+            call.response.cookies.append(name = COOKIE, value = "", maxAge = 0L, path = "/")
+            call.respond(HttpStatusCode.NoContent)
         }
         get("/api/state") {
             if (!authorized(pin)) return@get
@@ -93,9 +120,24 @@ fun Application.parentApi(controller: TimerController, pin: PinAuth, code: CodeA
             val uri = withContext(Dispatchers.IO) { code.enrollmentUri() }
             call.respondJson(TotpDto(uri, secret = uri.substringAfter("secret=").substringBefore('&')))
         }
+        if (updater != null) {
+            get("/api/update") {
+                if (!authorized(pin)) return@get
+                updater.refresh()
+                call.respondJson(updater.status.value.toDto())
+            }
+            post("/api/update") {
+                if (!authorized(pin)) return@post
+                updater.install()
+                call.respondJson(updater.status.value.toDto(), HttpStatusCode.Accepted)
+            }
+        }
         staticResources("/", "web")
     }
 }
+
+/** The address of the connection itself: a header such as X-Forwarded-For is whatever the caller wrote. */
+private val ApplicationCall.clientAddress: String get() = request.local.remoteAddress
 
 /** Answers 401 and returns false without a valid session cookie. */
 private suspend fun RoutingContext.authorized(pin: PinAuth): Boolean {

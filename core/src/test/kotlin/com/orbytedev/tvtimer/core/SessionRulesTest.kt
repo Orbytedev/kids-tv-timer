@@ -30,6 +30,9 @@ class SessionRulesTest {
         ParentMode(100),
     )
 
+    /** The time-up screen follows the time left, so a command that changes it can move on. Tested further down. */
+    private val sessionsThatIgnoreTime = everySession.filterNot { it is TimeUp }
+
     /** A Friday, with the seconds each child still has: at most 3600 for Chi and 1800 for Em. */
     private fun state(
         session: Session = Choosing,
@@ -83,7 +86,7 @@ class SessionRulesTest {
     fun noTimeLeftComesBeforeAskingForApproval() {
         val after = state(emLeft = 0, approval = true).after(Command.Select(setOf(EM)))
 
-        assertEquals(TimeUp(expired = setOf(EM), canContinue = emptySet()), after.session)
+        assertEquals(TimeUp(expired = setOf(EM), canContinue = setOf(CHI)), after.session)
     }
 
     @Test
@@ -174,6 +177,34 @@ class SessionRulesTest {
     }
 
     @Test
+    fun unlockingGoesBackToWhoeverWasWatching() {
+        val locked = state(Watching(both), approval = true).after(Command.LockNow)
+
+        assertEquals(Watching(both), locked.after(Command.Unlock).session)
+    }
+
+    @Test
+    fun lockingTwiceStillRemembersTheViewers() {
+        val locked = state(Watching(setOf(CHI))).after(Command.LockNow).after(Command.LockNow)
+
+        assertEquals(Watching(setOf(CHI)), locked.after(Command.Unlock).session)
+    }
+
+    @Test
+    fun unlockingAViewerWhoseTimeWasTakenAwayShowsTimeUp() {
+        val locked = state(Watching(setOf(CHI))).after(Command.LockNow).after(Command.AdjustTime(CHI, -60))
+
+        assertEquals(TimeUp(setOf(CHI), setOf(EM)), locked.after(Command.Unlock).session)
+    }
+
+    @Test
+    fun turningTheScreenOffForgetsWhoWasWatching() {
+        val locked = state(Watching(setOf(CHI))).after(Command.LockNow).after(Command.ScreenOff)
+
+        assertEquals(Choosing, locked.after(Command.Unlock).session)
+    }
+
+    @Test
     fun unlockingNeedsALockedTv() {
         everySession.filter { it != Locked }.forEach { assertNotAllowed(state(it), Command.Unlock) }
     }
@@ -230,7 +261,7 @@ class SessionRulesTest {
 
     @Test
     fun adjustingTimeKeepsTheSession() {
-        everySession.forEach {
+        sessionsThatIgnoreTime.forEach {
             val after = state(it, chiLeft = 600).after(Command.AdjustTime(CHI, 15))
 
             assertEquals(1500, after.left(CHI))
@@ -240,7 +271,7 @@ class SessionRulesTest {
 
     @Test
     fun transferringUsedTimeKeepsTheSession() {
-        everySession.forEach {
+        sessionsThatIgnoreTime.forEach {
             val after = state(it, chiLeft = 2400).after(Command.TransferUsed(CHI, EM, 15))
 
             assertEquals(3300, after.left(CHI))
@@ -260,7 +291,7 @@ class SessionRulesTest {
 
     @Test
     fun settingALimitKeepsTheSession() {
-        everySession.forEach {
+        sessionsThatIgnoreTime.forEach {
             val after = state(it).after(Command.SetLimit(EM, DailyLimit(45, 60)))
 
             assertEquals(DailyLimit(45, 60), after.settings.limits[EM])
@@ -284,6 +315,48 @@ class SessionRulesTest {
         val after = state(chiLeft = 0).after(Command.AdjustTime(CHI, 15), saturday)
 
         assertEquals(5400 + 900L, after.left(CHI))
+    }
+
+    // Time changed from the phone while the time-up screen is showing
+
+    private val chiOut = TimeUp(expired = setOf(CHI), canContinue = setOf(EM))
+
+    @Test
+    fun takingTheOtherChildsTimeLeavesNobodyToContinue() {
+        val after = state(chiOut, chiLeft = 0).after(Command.AdjustTime(EM, -30))
+
+        assertEquals(TimeUp(expired = setOf(CHI), canContinue = emptySet()), after.session)
+    }
+
+    @Test
+    fun givingTimeToTheOtherChildLetsThemContinue() {
+        val bothOut = state(TimeUp(setOf(CHI), emptySet()), chiLeft = 0, emLeft = 0)
+
+        assertEquals(chiOut, bothOut.after(Command.AdjustTime(EM, 15)).session)
+    }
+
+    @Test
+    fun givingTimeBackToTheChildWhoRanOutReturnsToTheChoice() {
+        val after = state(chiOut, chiLeft = 0).after(Command.AdjustTime(CHI, 15))
+
+        assertEquals(Choosing, after.session)
+    }
+
+    @Test
+    fun raisingTheLimitOfTheChildWhoRanOutReturnsToTheChoice() {
+        val after = state(chiOut, chiLeft = 0).after(Command.SetLimit(CHI, DailyLimit(120, 120)))
+
+        assertEquals(Choosing, after.session)
+    }
+
+    @Test
+    fun movingWatchedTimeUpdatesWhoCanContinue() {
+        val emOut = state(TimeUp(setOf(EM), setOf(CHI)), chiLeft = 900, emLeft = 0)
+
+        // Moves 15 of Em's watched minutes onto Chi, who had exactly that much left.
+        val after = emOut.after(Command.TransferUsed(from = EM, to = CHI, minutes = 15))
+
+        assertEquals(Choosing, after.session)
     }
 
     // Clock
@@ -353,8 +426,15 @@ class SessionRulesTest {
     }
 
     @Test
-    fun theOnlyViewerRunningOutLeavesNobodyToContinue() {
+    fun theOtherChildWithTimeLeftCanContinue() {
         val after = tick(state(Watching(setOf(CHI)), chiLeft = 30), 60, friday).state
+
+        assertEquals(TimeUp(expired = setOf(CHI), canContinue = setOf(EM)), after.session)
+    }
+
+    @Test
+    fun nobodyCanContinueWhenBothAreOutOfTime() {
+        val after = tick(state(Watching(setOf(CHI)), chiLeft = 30, emLeft = 0), 60, friday).state
 
         assertEquals(TimeUp(expired = setOf(CHI), canContinue = emptySet()), after.session)
     }
@@ -364,7 +444,7 @@ class SessionRulesTest {
         val lowered = state(Watching(setOf(CHI)), chiLeft = 3000).after(Command.SetLimit(CHI, DailyLimit(0, 0)))
 
         assertEquals(Watching(setOf(CHI)), lowered.session)
-        assertEquals(TimeUp(setOf(CHI), emptySet()), tick(lowered, 1, friday).state.session)
+        assertEquals(TimeUp(setOf(CHI), setOf(EM)), tick(lowered, 1, friday).state.session)
     }
 
     @Test
@@ -478,5 +558,52 @@ class SessionRulesTest {
 
         assertTrue(restored.clockBehind)
         assertEquals(3000, restored.left(CHI))
+    }
+
+    @Test
+    fun `a parent can switch who is watching from any screen, with no approval needed`() {
+        for (session in everySession.filterNot { it == Locked }) {
+            val next = state(session, approval = true).after(Command.SwitchViewer(EM))
+            assertEquals("$session", Watching(setOf(EM)), next.session)
+        }
+    }
+
+    @Test
+    fun `switching to a child with no time left shows the time-up screen`() {
+        val next = state(Watching(setOf(CHI)), emLeft = 0).after(Command.SwitchViewer(EM))
+        assertEquals(TimeUp(setOf(EM), setOf(CHI)), next.session)
+    }
+
+    @Test
+    fun `switching while locked keeps the lock and changes who unlocking goes back to`() {
+        val switched = state(Watching(setOf(CHI))).after(Command.LockNow).after(Command.SwitchViewer(EM))
+        assertEquals(Locked, switched.session)
+        assertEquals(Watching(setOf(EM)), switched.after(Command.Unlock).session)
+    }
+
+    @Test
+    fun `nobody can be switched to while the screen is off`() {
+        for (before in listOf(Choosing, Locked)) {
+            val off = state(before).after(Command.ScreenOff)
+            assertNotAllowed(off, Command.SwitchViewer(CHI))
+            assertEquals(Watching(setOf(CHI)), off.after(Command.ScreenOn).let {
+                if (it.session == Locked) it.after(Command.Unlock) else it
+            }.after(Command.SwitchViewer(CHI)).session)
+        }
+    }
+
+    @Test
+    fun `switching to a child who is nearly out of time warns at once`() {
+        val watching = state(Watching(setOf(CHI)), emLeft = 180)
+        assertEquals(listOf(5), watching.send(Command.SwitchViewer(EM)).warnings)
+        assertEquals(listOf(1), state(Watching(setOf(CHI)), emLeft = 40).send(Command.SwitchViewer(EM)).warnings)
+        assertEquals(emptyList<Int>(), state(Watching(setOf(EM)), emLeft = 180).send(Command.SwitchViewer(EM)).warnings)
+    }
+
+    @Test
+    fun `restoring time gives back the exact seconds taken away`() {
+        val taken = state(chiLeft = 100).after(Command.AdjustTime(CHI, -15))
+        assertEquals(0L, taken.left(CHI))
+        assertEquals(100L, taken.after(Command.RestoreTime(CHI, 100)).left(CHI))
     }
 }

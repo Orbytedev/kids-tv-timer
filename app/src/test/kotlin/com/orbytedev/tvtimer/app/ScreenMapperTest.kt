@@ -17,7 +17,7 @@ import org.junit.Test
 import java.time.LocalDate
 
 class ScreenMapperTest {
-    // Thứ Hai, nên mức trong ngày là 60 phút cho Chị và 30 phút cho Em.
+    // Thứ Hai, nên mức trong ngày là 60 phút cho Coca và 30 phút cho Sóc.
     private val today = LocalDate.of(2026, 12, 28)
     private val url = "http://192.168.0.103:8080"
 
@@ -31,7 +31,7 @@ class ScreenMapperTest {
     private fun screen(state: TimerState, setupCode: String? = null, entry: CodeEntry? = null, address: String? = url) =
         toScreen(state, setupCode, entry, address, today)
 
-    private val kids = listOf(KidCard(CHI, "Chị", 45, 3, 4), KidCard(EM, "Em", 30, 2, 2))
+    private val kids = listOf(KidCard(CHI, "Coca", 45, 3, 4), KidCard(EM, "Sóc", 30, 2, 2))
 
     @Test
     fun eachSessionHasItsScreen() {
@@ -42,6 +42,7 @@ class ScreenMapperTest {
             screen(state(Session.TimeUp(setOf(EM), setOf(CHI)))),
         )
         assertEquals(TvScreen.Locked, screen(state(Session.Locked)))
+        assertEquals(TvScreen.Bedtime, screen(state(Session.Bedtime)))
         assertNull(screen(state(Session.Watching(setOf(CHI)))))
         assertNull(screen(state(Session.ParentMode())))
     }
@@ -58,6 +59,15 @@ class ScreenMapperTest {
     }
 
     @Test
+    fun theHostNameIsOfferedOnlyWhileThereIsANetwork() {
+        val name = "http://tv.local:8080"
+        fun pick(address: String?) =
+            toScreen(state(Session.Choosing), null, null, address, today, name) as TvScreen.Pick
+        assertEquals(name, pick(url).nameUrl)
+        assertNull(pick(null).nameUrl)
+    }
+
+    @Test
     fun codeEntryCoversTheSessionScreen() {
         assertEquals(TvScreen.ParentCode(), screen(state(Session.Locked), entry = CodeEntry(false, null)))
         assertEquals(
@@ -69,7 +79,7 @@ class ScreenMapperTest {
     @Test
     fun partOfAMinuteCountsAsAMinuteLeft() {
         val pick = screen(state(Session.Choosing, usedChi = 3599)) as TvScreen.Pick
-        assertEquals(KidCard(CHI, "Chị", 1, 1, 4), pick.kids.first())
+        assertEquals(KidCard(CHI, "Coca", 1, 1, 4), pick.kids.first())
     }
 
     @Test

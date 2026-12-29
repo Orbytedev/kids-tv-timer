@@ -4,6 +4,7 @@ import com.orbytedev.tvtimer.core.ChildId
 import com.orbytedev.tvtimer.core.Command
 import com.orbytedev.tvtimer.core.CommandResult
 import com.orbytedev.tvtimer.core.DailyLimit
+import com.orbytedev.tvtimer.core.DayUsage
 import com.orbytedev.tvtimer.core.PersistedState
 import com.orbytedev.tvtimer.core.RejectReason
 import com.orbytedev.tvtimer.core.Session
@@ -28,8 +29,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 import java.time.LocalDate
+import java.time.LocalTime
 
-/** Thứ Sáu: Chị 60 phút, Em 30 phút. */
+/** Thứ Sáu: Coca 60 phút, Sóc 30 phút. */
 private val FRIDAY = LocalDate.of(2027, 1, 1)
 private const val CHI_SEC = 60 * 60L
 
@@ -60,9 +62,10 @@ class TimerRuntimeTest {
     private val logs = mutableListOf<Throwable>()
     private var nowMs = 0L
     private var today = FRIDAY
+    private var timeOfDay = LocalTime.NOON
 
     private fun TestScope.runtime() =
-        TimerRuntime(store, { nowMs }, { today }, backgroundScope, { _, error -> logs += error })
+        TimerRuntime(store, { nowMs }, { today.atTime(timeOfDay) }, backgroundScope, { _, error -> logs += error })
 
     private suspend fun TimerRuntime.watch(vararg viewers: ChildId) =
         assertEquals(CommandResult.Ok, dispatch(Command.Select(viewers.toSet())))
@@ -83,6 +86,21 @@ class TimerRuntimeTest {
     }
 
     @Test
+    fun `sang ngày mới thì ngày cũ được lưu vào lịch sử và còn sau khi mở lại app`() = runTest {
+        val runtime = runtime()
+        runtime.watch(ChildId.CHI)
+        runtime.ticks(30)
+
+        today = FRIDAY.plusDays(1)
+        runtime.ticks(1)
+
+        val allowed = mapOf(ChildId.CHI to 3600L, ChildId.EM to 1800L)
+        val expected = listOf(DayUsage(FRIDAY.toString(), mapOf(ChildId.CHI to 30L), allowed))
+        assertEquals(expected, store.saved?.history)
+        assertEquals(expected, runtime().state.value.history)
+    }
+
+    @Test
     fun `phần lẻ dưới một giây được giữ cho nhịp sau`() = runTest {
         val runtime = runtime()
         runtime.watch(ChildId.CHI)
@@ -97,7 +115,7 @@ class TimerRuntimeTest {
 
     @Test
     fun `start tự đếm mỗi giây, stop thì thôi và lưu`() = runTest {
-        val runtime = TimerRuntime(store, { testScheduler.currentTime }, { today }, backgroundScope)
+        val runtime = TimerRuntime(store, { testScheduler.currentTime }, { today.atTime(timeOfDay) }, backgroundScope)
         runtime.watch(ChildId.CHI)
         runtime.start()
         runtime.start()
@@ -141,6 +159,19 @@ class TimerRuntimeTest {
     }
 
     @Test
+    fun `màn hình tắt từ lúc chưa đọc được dữ liệu thì điện thoại vẫn không chọn được bé`() = runTest {
+        store.loadError = IOException("hỏng")
+        val runtime = runtime()
+        runtime.dispatch(Command.ScreenOff)
+        store.loadError = null
+
+        assertEquals(
+            CommandResult.Rejected(RejectReason.NOT_ALLOWED_NOW),
+            runtime.dispatch(Command.SwitchViewer(ChildId.CHI)),
+        )
+    }
+
+    @Test
     fun `bật màn hình không tính thời gian đã tắt dù lỡ tin tắt`() = runTest {
         val runtime = runtime()
         runtime.watch(ChildId.CHI)
@@ -170,7 +201,7 @@ class TimerRuntimeTest {
         val runtime = TimerRuntime(
             store,
             { onClockRead?.also { onClockRead = null }?.invoke(); nowMs },
-            { today },
+            { today.atTime(timeOfDay) },
             backgroundScope,
         )
         runtime.watch(ChildId.CHI)
@@ -330,7 +361,7 @@ class TimerRuntimeTest {
 
     @Test
     fun `stop rồi start lại thì không tính thời gian đã dừng`() = runTest {
-        val runtime = TimerRuntime(store, { testScheduler.currentTime }, { today }, backgroundScope)
+        val runtime = TimerRuntime(store, { testScheduler.currentTime }, { today.atTime(timeOfDay) }, backgroundScope)
         runtime.watch(ChildId.CHI)
         runtime.start()
         advanceTimeBy(10_000)
@@ -432,5 +463,42 @@ class TimerRuntimeTest {
 
         assertEquals(Session.Choosing, runtime.state.value.session)
         assertEquals(CHI_SEC - 30, runtime.left(ChildId.CHI))
+    }
+
+    @Test
+    fun `tới giờ đi ngủ thì TV khoá, lưu giờ đã xem, sáng ra tự mở`() = runTest {
+        val runtime = runtime()
+        val warnings = warningsOf(runtime)
+        timeOfDay = LocalTime.of(20, 54)
+        assertEquals(CommandResult.Ok, runtime.dispatch(Command.SetBedtime(21 * 60)))
+        runtime.watch(ChildId.CHI)
+
+        timeOfDay = LocalTime.of(20, 55)
+        runtime.ticks(1)
+        runCurrent()
+        assertEquals(listOf(5), warnings)
+
+        timeOfDay = LocalTime.of(21, 0)
+        runtime.ticks(1)
+        assertEquals(Session.Bedtime, runtime.state.value.session)
+        assertEquals(1L, store.saved?.budget?.usedSec?.get(ChildId.CHI))
+        assertEquals(Session.Bedtime, runtime().state.value.session)
+
+        today = FRIDAY.plusDays(1)
+        timeOfDay = LocalTime.of(6, 0)
+        runtime.ticks(1)
+        assertEquals(Session.Choosing, runtime.state.value.session)
+    }
+
+    @Test
+    fun `bố mẹ mở cho xem tối nay thì mở lại app vẫn còn được mở`() = runTest {
+        val runtime = runtime()
+        timeOfDay = LocalTime.of(22, 0)
+        runtime.dispatch(Command.SetBedtime(21 * 60))
+        assertEquals(Session.Bedtime, runtime.state.value.session)
+
+        assertEquals(CommandResult.Ok, runtime.dispatch(Command.Unlock))
+
+        assertEquals(Session.Choosing, runtime().state.value.session)
     }
 }

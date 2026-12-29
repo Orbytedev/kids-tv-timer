@@ -4,6 +4,7 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.time.LocalDate
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,6 +13,8 @@ import org.junit.Test
 
 /** Server giả phải trả đúng bảng API ở Task 7, nếu không thì trang thử được ở máy tính mà hỏng trên TV. */
 class DevServerTest {
+    private data class Day(val day: String, val chi: Int, val em: Int, val chiAllowed: Int, val emAllowed: Int)
+
     private val client = HttpClient.newHttpClient()
     private var server: DevServer? = null
     private var cookie: String? = null
@@ -19,7 +22,7 @@ class DevServerTest {
     @After fun stop() { server?.close() }
 
     private fun start(pinSet: Boolean = true, clockBehind: Boolean = false) {
-        server = DevServer(port = 0, pinSet = pinSet, clockBehind = clockBehind).also { it.start() }
+        server = DevServer(port = 0, pinSet = pinSet, clockBehind = clockBehind, today = LocalDate.of(2027, 1, 7)).also { it.start() }
     }
 
     private fun request(path: String, body: String? = null): HttpResponse<String> {
@@ -52,9 +55,20 @@ class DevServerTest {
         assertEquals(401, request("/api/state").statusCode())
         login()
         assertEquals(
-            """{"session":"WAITING_APPROVAL","viewers":["CHI"],"approvalRequired":true,"clockBehind":false,"kids":[""" +
-                """{"id":"CHI","name":"Chị","remainingSec":2700,"limitTodayMin":60,"weekdayMin":60,"weekendMin":90},""" +
-                """{"id":"EM","name":"Em","remainingSec":900,"limitTodayMin":30,"weekdayMin":30,"weekendMin":45}]}""",
+            """{"session":"WAITING_APPROVAL","viewers":["CHI"],"approvalRequired":true,"bedtimeMin":null,"bedtimeSkipped":false,"clockBehind":false,"kids":[""" +
+                """{"id":"CHI","name":"Coca","remainingSec":2700,"limitTodayMin":60,"weekdayMin":60,"weekendMin":90},""" +
+                """{"id":"EM","name":"Sóc","remainingSec":900,"limitTodayMin":30,"weekdayMin":30,"weekendMin":45}],"history":[""" +
+                listOf(
+                    Day("01", 3600, 1800, 3600, 1800),
+                    Day("02", 2700, 1800, 5400, 2700),
+                    Day("03", 5400, 2700, 5400, 2700),
+                    Day("05", 1800, 900, 3600, 1800),
+                    Day("06", 3300, 0, 3600, 1800),
+                    Day("07", 900, 900, 3600, 1800),
+                ).joinToString(",") {
+                    """{"day":"2027-01-${it.day}","usedSec":{"CHI":${it.chi},"EM":${it.em}},""" +
+                        """"allowedSec":{"CHI":${it.chiAllowed},"EM":${it.emAllowed}}}"""
+                } + "]}",
             request("/api/state").body(),
         )
     }
@@ -67,6 +81,7 @@ class DevServerTest {
         assertTrue(command("""{"type":"ADJUST_TIME","child":"EM","deltaMin":15}""").body().contains(""""remainingSec":1800"""))
         assertTrue(command("""{"type":"LOCK_NOW"}""").body().contains(""""session":"LOCKED""""))
         assertTrue(command("""{"type":"UNLOCK"}""").body().contains(""""session":"CHOOSING""""))
+        assertTrue(command("""{"type":"SWITCH_VIEWER","child":"EM"}""").body().contains(""""viewers":["EM"]"""))
         assertTrue(command("""{"type":"ENTER_PARENT_MODE"}""").body().contains(""""session":"PARENT_MODE""""))
         assertTrue(command("""{"type":"EXIT_PARENT_MODE"}""").body().contains(""""session":"CHOOSING""""))
         assertTrue(command("""{"type":"SET_APPROVAL_REQUIRED","on":false}""").body().contains(""""approvalRequired":false"""))
@@ -109,5 +124,24 @@ class DevServerTest {
         val body = command("""{"type":"RESET_DAY"}""").body()
         assertTrue(body.contains(""""clockBehind":false"""))
         assertTrue(body.contains(""""remainingSec":3600"""))
+    }
+
+    @Test fun `logout all signs this phone out and the pin still works`() {
+        start()
+        login()
+        val old = cookie
+        assertEquals(204, request("/api/logout-all", "{}").statusCode())
+        cookie = old
+        assertEquals(401, request("/api/state").statusCode())
+        login()
+        assertEquals(200, request("/api/state").statusCode())
+    }
+
+    @Test fun `a locked pin login can still use the authenticator code`() {
+        start()
+        repeat(5) { request("/api/login", """{"pin":"0000"}""") }
+        assertEquals(429, request("/api/login", """{"pin":"2468"}""").statusCode())
+        assertEquals(401, request("/api/login", """{"pin":"2468","code":"000000"}""").statusCode())
+        assertEquals(204, request("/api/login", """{"pin":"2468","code":"654321"}""").statusCode())
     }
 }

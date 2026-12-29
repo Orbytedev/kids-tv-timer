@@ -1,0 +1,47 @@
+package com.orbytedev.tvtimer.app.update
+
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URI
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+private const val CONNECT_TIMEOUT_MS = 15_000
+private const val READ_TIMEOUT_MS = 30_000
+
+/** Bản mà CI phát hành lên GitHub Releases: thẻ `build-<versionCode>`, gồm `app.apk` và `version.json`. */
+class GitHubReleases(
+    private val base: String = "https://github.com/Orbytedev/kids-tv-timer/releases",
+) : ReleaseSource {
+    override fun latest(): Release {
+        val text = get("$base/latest/download/version.json") { it.readBytes().decodeToString() }
+        val file = Json.parseToJsonElement(text).jsonObject
+        return Release(
+            file.getValue("versionCode").jsonPrimitive.int,
+            file.getValue("versionName").jsonPrimitive.content,
+        )
+    }
+
+    override fun download(release: Release, into: File) =
+        get("$base/download/build-${release.versionCode}/app.apk") { input ->
+            into.outputStream().use { input.copyTo(it) }
+            Unit
+        }
+
+    private fun <T> get(url: String, read: (InputStream) -> T): T {
+        val connection = URI(url).toURL().openConnection() as HttpURLConnection
+        connection.connectTimeout = CONNECT_TIMEOUT_MS
+        connection.readTimeout = READ_TIMEOUT_MS
+        connection.useCaches = false
+        try {
+            if (connection.responseCode != 200) throw IOException("$url trả ${connection.responseCode}")
+            return connection.inputStream.use(read)
+        } finally {
+            connection.disconnect()
+        }
+    }
+}

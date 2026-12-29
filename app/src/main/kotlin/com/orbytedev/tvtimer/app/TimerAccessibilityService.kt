@@ -1,12 +1,19 @@
 package com.orbytedev.tvtimer.app
 
 import android.accessibilityservice.AccessibilityService
+import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.util.Log
 import android.view.KeyEvent
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import com.orbytedev.tvtimer.app.guard.DEFAULT_BLOCKED
 import com.orbytedev.tvtimer.app.guard.SettingsGuard
+import com.orbytedev.tvtimer.app.overlay.FrontApp
 import com.orbytedev.tvtimer.app.overlay.KeyGate
 import com.orbytedev.tvtimer.app.overlay.OverlayHost
 import com.orbytedev.tvtimer.app.runtime.ScreenStateReceiver
@@ -30,10 +37,20 @@ import java.time.LocalDate
 private const val WARNING_MS = 10_000L
 private const val PARENT_ONLY_MS = 3_000L
 private const val REREAD_PIN_MS = 5_000L
+private const val COVER_RETRY_MS = 1_000L
+private const val TAG = "TimerService"
 
 /** Chạy cả app: đếm giờ, phủ màn hình, chặn phím và mở web server cho điện thoại. */
 class TimerAccessibilityService : AccessibilityService() {
-    val overlay: OverlayHost by lazy { OverlayHost(this) }
+    private val frontApp by lazy { FrontApp(packageName) }
+    internal var windowManagerForTest: WindowManager? = null
+    val overlay: OverlayHost by lazy {
+        OverlayHost(
+            this,
+            windowManager = windowManagerForTest ?: getSystemService(WindowManager::class.java),
+            frontApp = { frontApp.packageName },
+        )
+    }
 
     private val keys = KeyGate()
     private val guard = SettingsGuard(DEFAULT_BLOCKED)
@@ -55,6 +72,10 @@ class TimerAccessibilityService : AccessibilityService() {
     private var banner: Job? = null
     private var warningUp = false
 
+    private val handler = Handler(Looper.getMainLooper())
+    private val coverAgain = Runnable { cover() }
+    private var refusalLogged = false
+
     override fun onServiceConnected() {
         instance = this
         if (running != null) return
@@ -62,7 +83,7 @@ class TimerAccessibilityService : AccessibilityService() {
         val scope = MainScope()
         val presenter = TvPresenter(
             graph.runtime, graph.code, graph.pin.shownSetupCode, graph.lan.url,
-            today = { LocalDate.now() }, scope = scope, io = Dispatchers.IO,
+            today = { LocalDate.now() }, scope = scope, io = Dispatchers.IO, nameUrl = graph.nameUrl,
         )
         val screenState = ScreenStateReceiver(graph.runtime, scope, presenter::onScreenOff)
         running = Running(graph, presenter, scope, screenState)
@@ -88,25 +109,53 @@ class TimerAccessibilityService : AccessibilityService() {
 
         screenState.register(this)
         graph.runtime.start()
+        // Broadcast chỉ báo khi màn hình đổi: service khởi động lúc TV đang chờ thì phải tự hỏi.
+        if (!getSystemService(PowerManager::class.java).isInteractive) {
+            screenState.onReceive(this, Intent(Intent.ACTION_SCREEN_OFF))
+        }
         graph.lan.start()
         graph.startServer()
     }
 
-    private fun show(screen: TvScreen?) {
+    internal fun show(screen: TvScreen?) {
+        handler.removeCallbacks(coverAgain)
         if (screen == null) {
             overlay.hideBlocking()
             return
         }
         shownScreen.value = screen
-        overlay.showBlocking {
-            shownScreen.value?.let { current -> TvScreenContent(current) { running?.presenter?.onAction(it) } }
+        cover()
+    }
+
+    /**
+     * Hệ thống thu quyền vẽ ngay khi service bị tắt, trước khi app được báo, nên thêm cửa sổ có thể bị
+     * từ chối. Còn sống thì thử lại, để màn hình không bị bỏ ngỏ cho tới lần đổi màn hình sau.
+     */
+    private fun cover() {
+        try {
+            overlay.showBlocking {
+                shownScreen.value?.let { current -> TvScreenContent(current) { running?.presenter?.onAction(it) } }
+            }
+            refusalLogged = false
+        } catch (e: WindowManager.BadTokenException) {
+            // Thử lại mỗi giây, nên chỉ ghi lần đầu.
+            if (!refusalLogged) Log.w(TAG, "Không phủ được màn hình, sẽ thử lại", e)
+            refusalLogged = true
+            handler.postDelayed(coverAgain, COVER_RETRY_MS)
         }
     }
 
-    private fun showBanner(millis: Long, warning: Boolean, content: @Composable () -> Unit) {
+    internal fun showBanner(millis: Long, warning: Boolean, content: @Composable () -> Unit) {
         banner?.cancel()
         warningUp = warning
-        overlay.showBanner { TvTheme(content) }
+        try {
+            overlay.showBanner { TvTheme(content) }
+        } catch (e: WindowManager.BadTokenException) {
+            // Dải báo chỉ hiện vài giây, không đáng thử lại.
+            Log.w(TAG, "Không hiện được dải báo", e)
+            warningUp = false
+            return
+        }
         banner = running?.scope?.launch {
             delay(millis)
             hideBanner()
@@ -130,9 +179,10 @@ class TimerAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        val packageName = event.packageName?.toString() ?: return
+        frontApp.onWindow(packageName)
         val graph = running?.graph ?: return
         val parentMode = graph.runtime.state.value.session is Session.ParentMode
-        val packageName = event.packageName?.toString() ?: return
         if (!guard.shouldBlock(packageName, parentMode)) return
         lastBlocked = packageName
         performGlobalAction(GLOBAL_ACTION_HOME)
@@ -152,6 +202,7 @@ class TimerAccessibilityService : AccessibilityService() {
             it.graph.runtime.stop()
         }
         running = null
+        handler.removeCallbacks(coverAgain)
         overlay.hideBlocking()
         overlay.hideBanner()
         super.onDestroy()

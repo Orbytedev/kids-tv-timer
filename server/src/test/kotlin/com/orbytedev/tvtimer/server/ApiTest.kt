@@ -1,11 +1,15 @@
 package com.orbytedev.tvtimer.server
 
+import com.orbytedev.tvtimer.core.AppUpdater
 import com.orbytedev.tvtimer.core.ChildId
 import com.orbytedev.tvtimer.core.Command
 import com.orbytedev.tvtimer.core.CommandResult
 import com.orbytedev.tvtimer.core.DailyLimit
+import com.orbytedev.tvtimer.core.DayUsage
 import com.orbytedev.tvtimer.core.RejectReason
 import com.orbytedev.tvtimer.core.Session
+import com.orbytedev.tvtimer.core.UpdatePhase
+import com.orbytedev.tvtimer.core.UpdateStatus
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.cookies.HttpCookies
 import io.ktor.client.request.get
@@ -20,7 +24,10 @@ import io.ktor.server.testing.testApplication
 import java.net.HttpURLConnection
 import java.net.ServerSocket
 import java.net.URI
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -29,8 +36,23 @@ class ApiTest {
     private val controller = FakeController()
     private val pin = FakePinAuth()
 
+    private val updater = object : AppUpdater {
+        override val status = MutableStateFlow(UpdateStatus("0.1.5", latestVersion = "0.1.7"))
+        var refreshes = 0
+        var installs = 0
+
+        override fun refresh() {
+            refreshes++
+        }
+
+        override fun install() {
+            installs++
+            status.value = status.value.copy(phase = UpdatePhase.DOWNLOADING)
+        }
+    }
+
     private fun api(block: suspend (HttpClient) -> Unit) = testApplication {
-        application { parentApi(controller, pin, FakeCodeAuth()) }
+        application { parentApi(controller, pin, FakeCodeAuth(), updater = updater) }
         block(createClient { install(HttpCookies) })
     }
 
@@ -58,15 +80,51 @@ class ApiTest {
     }
 
     @Test
+    fun `updating needs a session`() = api { client ->
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/update").status)
+        assertEquals(HttpStatusCode.Unauthorized, client.send("/api/update", "{}").status)
+        assertEquals(0, updater.refreshes)
+        assertEquals(0, updater.installs)
+    }
+
+    @Test
+    fun `looking for and installing an update`() = api { client ->
+        client.logIn()
+        assertJson("""{"current":"0.1.5","latest":"0.1.7","phase":"IDLE","error":null}""", client.get("/api/update"))
+        assertEquals(1, updater.refreshes)
+        val response = client.send("/api/update", "{}")
+        assertEquals(HttpStatusCode.Accepted, response.status)
+        assertJson("""{"current":"0.1.5","latest":"0.1.7","phase":"DOWNLOADING","error":null}""", response)
+        assertEquals(1, updater.installs)
+    }
+
+    @Test
     fun `state after logging in`() = api { client ->
         client.logIn()
         val response = client.get("/api/state")
         assertEquals(HttpStatusCode.OK, response.status)
         assertJson(
-            """{"session":"WATCHING","viewers":["CHI"],"approvalRequired":false,"clockBehind":false,"kids":[
-            {"id":"CHI","name":"Chị","remainingSec":2700,"limitTodayMin":60,"weekdayMin":60,"weekendMin":90},
-            {"id":"EM","name":"Em","remainingSec":1800,"limitTodayMin":30,"weekdayMin":30,"weekendMin":45}]}""",
+            """{"session":"WATCHING","viewers":["CHI"],"approvalRequired":false,"bedtimeMin":null,"bedtimeSkipped":false,"clockBehind":false,"kids":[
+            {"id":"CHI","name":"Coca","remainingSec":2700,"limitTodayMin":60,"weekdayMin":60,"weekendMin":90},
+            {"id":"EM","name":"Sóc","remainingSec":1800,"limitTodayMin":30,"weekdayMin":30,"weekendMin":45}],
+            "history":[{"day":"2027-01-01","usedSec":{"CHI":900,"EM":0},"allowedSec":{"CHI":3600,"EM":1800}}]}""",
             response,
+        )
+    }
+
+    @Test
+    fun `history lists past days then today, with both kids on each`() = api { client ->
+        client.logIn()
+        controller.state.value = controller.state.value.copy(
+            history = listOf(DayUsage("2026-12-31", mapOf(ChildId.EM to 120L))),
+        )
+        val body = client.get("/api/state").bodyAsText()
+        assertTrue(
+            body,
+            body.endsWith(
+                """"history":[{"day":"2026-12-31","usedSec":{"CHI":0,"EM":120}},""" +
+                    """{"day":"2027-01-01","usedSec":{"CHI":900,"EM":0},"allowedSec":{"CHI":3600,"EM":1800}}]}""",
+            ),
         )
     }
 
@@ -78,7 +136,7 @@ class ApiTest {
             Session.Choosing to ("CHOOSING" to "[]"),
             Session.WaitingApproval(both) to ("WAITING_APPROVAL" to """["CHI","EM"]"""),
             Session.Watching(setOf(ChildId.EM)) to ("WATCHING" to """["EM"]"""),
-            Session.TimeUp(setOf(ChildId.EM), setOf(ChildId.CHI)) to ("TIME_UP" to """["CHI","EM"]"""),
+            Session.TimeUp(setOf(ChildId.EM), setOf(ChildId.CHI)) to ("TIME_UP" to """["EM"]"""),
             Session.Locked to ("LOCKED" to "[]"),
             Session.ParentMode() to ("PARENT_MODE" to "[]"),
         )
@@ -108,6 +166,8 @@ class ApiTest {
                 Command.SetLimit(ChildId.EM, DailyLimit(0, 1440)),
             """{"type":"SET_APPROVAL_REQUIRED","on":true}""" to Command.SetApprovalRequired(true),
             """{"type":"RESET_DAY"}""" to Command.ResetDay,
+            """{"type":"SET_BEDTIME","on":true,"bedtimeMin":1260}""" to Command.SetBedtime(1260),
+            """{"type":"SET_BEDTIME","on":false}""" to Command.SetBedtime(null),
         )
         for ((body, _) in cases) {
             val response = client.send("/api/command", body)
@@ -124,6 +184,11 @@ class ApiTest {
             "", "nonsense", "[]", "{}",
             """{"type":"FORMAT_TV"}""",
             """{"type":"SELECT"}""",
+            """{"type":"SWITCH_VIEWER"}""",
+            """{"type":"RESTORE_TIME","child":"CHI"}""",
+            """{"type":"RESTORE_TIME","child":"CHI","seconds":0}""",
+            """{"type":"RESTORE_TIME","child":"CHI","seconds":14401}""",
+            """{"type":"SWITCH_VIEWER","child":"BO"}""",
             """{"type":"SCREEN_OFF"}""",
             """{"type":"ADJUST_TIME","child":"CHI"}""",
             """{"type":"ADJUST_TIME","deltaMin":15}""",
@@ -133,6 +198,9 @@ class ApiTest {
             """{"type":"SET_LIMIT","child":"CHI","weekdayMin":-1,"weekendMin":90}""",
             """{"type":"SET_LIMIT","child":"CHI","weekdayMin":60,"weekendMin":1441}""",
             """{"type":"SET_APPROVAL_REQUIRED"}""",
+            """{"type":"SET_BEDTIME"}""",
+            """{"type":"SET_BEDTIME","on":true}""",
+            """{"type":"SET_BEDTIME","on":true,"bedtimeMin":719}""",
             """{"type":"TRANSFER_USED","from":"CHI","minutes":15}""",
         )
         for (body in bad) assertEquals(body, HttpStatusCode.BadRequest, client.send("/api/command", body).status)
@@ -189,10 +257,59 @@ class ApiTest {
     }
 
     @Test
+    fun `a locked phone can sign in with the authenticator code`() = api { client ->
+        pin.lockedSec = 3600
+        assertEquals(HttpStatusCode.TooManyRequests, client.send("/api/login", """{"pin":"2468"}""").status)
+        assertEquals(
+            HttpStatusCode.Unauthorized,
+            client.send("/api/login", """{"pin":"2468","code":"000000"}""").status,
+        )
+        val response = client.send("/api/login", """{"pin":"2468","code":"654321"}""")
+        assertEquals(HttpStatusCode.NoContent, response.status)
+        assertEquals(HttpStatusCode.OK, client.get("/api/state").status)
+    }
+
+    @Test
+    fun `the caller's address reaches the pin check`() {
+        val port = ServerSocket(0).use { it.localPort }
+        val server = ParentServer(controller, pin, FakeCodeAuth(), port)
+        server.start()
+        try {
+            val connection = URI("http://127.0.0.1:$port/api/login").toURL()
+                .openConnection(java.net.Proxy.NO_PROXY) as HttpURLConnection
+            connection.doOutput = true
+            // Header do người gọi tự ghi không được đổi địa chỉ dùng để đếm lần sai.
+            connection.setRequestProperty("X-Forwarded-For", "10.9.9.9")
+            connection.outputStream.use { it.write("""{"pin":"0000"}""".toByteArray()) }
+            assertEquals(401, connection.responseCode)
+        } finally {
+            server.stop()
+        }
+        assertEquals(listOf("127.0.0.1"), pin.clients)
+    }
+
+    @Test
+    fun `logout all needs a session`() = api { client ->
+        assertEquals(HttpStatusCode.Unauthorized, client.send("/api/logout-all", "{}").status)
+        assertTrue(!pin.revoked)
+    }
+
+    @Test
+    fun `logout all revokes and clears this phone's cookie`() = api { client ->
+        client.logIn()
+        val response = client.send("/api/logout-all", "{}")
+        assertEquals(HttpStatusCode.NoContent, response.status)
+        assertTrue(pin.revoked)
+        val cookie = response.headers[HttpHeaders.SetCookie].orEmpty()
+        assertTrue(cookie, cookie.startsWith("kt_session=;") && "Max-Age=0" in cookie)
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/state").status)
+    }
+
+    @Test
     fun `posts from another origin are refused`() = api { client ->
         client.logIn()
         for (origin in listOf("http://evil.example", "http://localhost:9999", "null")) {
-            for (path in listOf("/api/command", "/api/login", "/api/setup")) {
+            for (path in listOf("/api/command", "/api/login", "/api/setup", "/api/logout-all")) {
                 val response = client.send(path, """{"type":"LOCK_NOW","pin":"2468"}""", origin)
                 assertEquals("$origin $path", HttpStatusCode.Forbidden, response.status)
                 assertEquals(null, response.headers[HttpHeaders.SetCookie])
@@ -212,10 +329,10 @@ class ApiTest {
     fun `only an address or localhost is accepted as Host`() = api { client ->
         suspend fun statusFor(host: String) =
             client.get("/api/status") { header(HttpHeaders.Host, host) }.status
-        for (host in listOf("192.168.1.20:8080", "192.168.1.20", "localhost:8080", "LOCALHOST", "[::1]:8080", "[fe80::1]")) {
+        for (host in listOf("192.168.1.20:8080", "192.168.1.20", "localhost:8080", "LOCALHOST", "tv.local:8080", "TV.local", "[::1]:8080", "[fe80::1]")) {
             assertEquals(host, HttpStatusCode.OK, statusFor(host))
         }
-        for (host in listOf("evil.example:8080", "evil.example", "192.168.1.20.evil.example", "localhost.evil.example", "")) {
+        for (host in listOf("evil.example:8080", "evil.example", "192.168.1.20.evil.example", "localhost.evil.example", "tv.local.evil.example", "nottv.local", "")) {
             assertEquals(host, HttpStatusCode.Forbidden, statusFor(host))
         }
         // DNS rebinding: the page's own name points at the TV, so Origin and Host agree.
@@ -226,6 +343,21 @@ class ApiTest {
         }
         assertEquals(HttpStatusCode.Forbidden, rebound.status)
         assertEquals(null, rebound.headers[HttpHeaders.SetCookie])
+    }
+
+    @Test
+    fun `status names the host name only while the TV holds it`() = testApplication {
+        var held: String? = TV_HOSTNAME
+        application { parentApi(controller, pin, FakeCodeAuth()) { held } }
+        suspend fun statusFrom(origin: String) = client.get("/api/status") { header(HttpHeaders.Origin, origin) }
+        val phone = statusFrom("http://192.168.1.20:8080")
+        assertEquals("http://192.168.1.20:8080", phone.headers[HttpHeaders.AccessControlAllowOrigin])
+        assertEquals(null, statusFrom("http://evil.example").headers[HttpHeaders.AccessControlAllowOrigin])
+        val status = Json.parseToJsonElement(phone.bodyAsText()).jsonObject
+        assertEquals("tv.local", status["localName"]?.jsonPrimitive?.content)
+        assertTrue(status["id"]!!.jsonPrimitive.content.isNotEmpty())
+        held = null
+        assertJson("""{"pinSet":true}""", client.get("/api/status"))
     }
 
     @Test

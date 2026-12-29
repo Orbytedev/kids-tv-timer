@@ -3,6 +3,7 @@ package com.orbytedev.tvtimer.app
 import androidx.compose.runtime.Composable
 import com.orbytedev.tvtimer.tvui.TvAction
 import com.orbytedev.tvtimer.tvui.TvScreen
+import com.orbytedev.tvtimer.tvui.screen.BedtimeScreen
 import com.orbytedev.tvtimer.tvui.screen.LockedScreen
 import com.orbytedev.tvtimer.tvui.screen.ParentCodeScreen
 import com.orbytedev.tvtimer.tvui.screen.PickScreen
@@ -21,5 +22,6 @@ internal fun TvScreenContent(screen: TvScreen, onAction: (TvAction) -> Unit) = T
         is TvScreen.ParentCode -> ParentCodeScreen(screen, onAction)
         is TvScreen.TimeUp -> TimeUpScreen(screen, onAction)
         TvScreen.Locked -> LockedScreen(onAction)
+        TvScreen.Bedtime -> BedtimeScreen(onAction)
     }
 }

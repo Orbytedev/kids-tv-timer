@@ -20,7 +20,7 @@ private val RingGap = 6.dp
 
 /**
  * Dấu hiệu focus của remote: phóng 1,05 lần và thêm một viền vàng cách mép 6 đơn vị.
- * Viền nằm ngoài phần tử nên vẫn thấy được khi phần tử đã có viền vàng "đã chọn".
+ * Viền nằm ngoài phần tử, tách khỏi viền riêng của nó.
  */
 fun Modifier.focusFrame(focused: Boolean, shape: Shape): Modifier =
     if (!focused) this
@@ -40,6 +40,6 @@ fun Modifier.focusFrame(focused: Boolean, shape: Shape): Modifier =
             }
         }
         translate(-out, -out) { drawPath(ring, TvColors.Yellow, style = Stroke(width)) }
-        // Vẽ nội dung sau viền, để phần chìa ra ngoài (dấu ✓) không bị viền đè lên.
+        // Vẽ nội dung sau viền, để phần chìa ra ngoài không bị viền đè lên.
         drawContent()
     }

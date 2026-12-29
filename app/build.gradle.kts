@@ -12,8 +12,10 @@ android {
         applicationId = "com.orbytedev.tvtimer"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        // CI đặt VERSION_CODE tăng dần, để TV biết bản nào mới hơn. Build trên máy thì là 1.
+        val ciVersion = providers.environmentVariable("VERSION_CODE").orNull?.toIntOrNull()
+        versionCode = ciVersion ?: 1
+        versionName = "0.1.${ciVersion ?: 0}"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // CI ký bằng một khóa cố định (xem README) để APK mới cài đè được lên bản cũ.

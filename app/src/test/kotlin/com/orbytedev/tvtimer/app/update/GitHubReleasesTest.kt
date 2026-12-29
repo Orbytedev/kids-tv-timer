@@ -1,0 +1,49 @@
+package com.orbytedev.tvtimer.app.update
+
+import com.sun.net.httpserver.HttpServer
+import java.io.File
+import java.io.IOException
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class GitHubReleasesTest {
+    private val pages = mutableMapOf<String, String>()
+    private val http = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
+        createContext("/") { exchange ->
+            exchange.use {
+                val body = pages[it.requestURI.path]?.encodeToByteArray()
+                it.sendResponseHeaders(if (body == null) 404 else 200, body?.size?.toLong() ?: -1)
+                if (body != null) it.responseBody.write(body)
+            }
+        }
+        start()
+    }
+    private val releases = GitHubReleases("http://${http.address.hostString}:${http.address.port}")
+
+    @After
+    fun stop() = http.stop(0)
+
+    @Test
+    fun `reads the latest version`() {
+        pages["/latest/download/version.json"] = """{"versionCode":12,"versionName":"0.1.12","extra":true}"""
+        assertEquals(Release(12, "0.1.12"), releases.latest())
+    }
+
+    @Test
+    fun `downloads the APK of that release`() {
+        pages["/download/build-12/app.apk"] = "apk bytes"
+        val file = File.createTempFile("update", ".apk")
+        releases.download(Release(12, "0.1.12"), file)
+        assertEquals("apk bytes", file.readText())
+        file.delete()
+    }
+
+    @Test
+    fun `a missing release is an error`() {
+        assertThrows(IOException::class.java) { releases.latest() }
+    }
+}
