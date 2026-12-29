@@ -5,7 +5,7 @@
 ## Trước khi cài
 
 1. Cắm mạng cho TV. Chưa có PIN thì TV bị che kín, không có mạng thì điện thoại không tạo được PIN và remote không vào được Cài đặt để sửa.
-2. Đặt IP cố định cho TV trong trang quản trị router (mục đặt chỗ DHCP), để điện thoại không hiểu tên `tv.local` vẫn dùng được địa chỉ cũ.
+2. Đặt IP cố định cho TV trong trang quản trị router (mục đặt chỗ DHCP), để trang đã lưu trên điện thoại (theo địa chỉ IP) vẫn mở được.
 3. Bật gỡ lỗi trên TV: Cài đặt → Tuỳ chọn thiết bị → Giới thiệu, bấm "Bản dựng" 7 lần, rồi vào Tuỳ chọn nhà phát triển → bật Gỡ lỗi USB.
 
 ## Cài
@@ -32,7 +32,7 @@ Lần đầu TV hỏi cho phép gỡ lỗi thì chọn "Luôn cho phép". Lệnh
 
 ## Địa chỉ trang điều khiển
 
-Mở `http://tv.local:8080` trên điện thoại rồi lưu bookmark: địa chỉ này không đổi khi TV đổi IP. iPhone, iPad, Mac và Android từ 12 trở lên hiểu tên này. Quét mã QR (dùng IP) thì trang tự chuyển sang `tv.local` nếu điện thoại hiểu được; điện thoại đã đăng nhập bằng IP phải nhập PIN thêm một lần.
+Quét mã QR trên TV (dùng địa chỉ IP) rồi lưu trang hoặc thêm vào màn hình chính. Cũng có thể gõ `http://tv.local:8080` (iPhone, iPad, Mac và Android từ 12 trở lên hiểu tên này); tên không đổi khi TV đổi IP, nhưng điện thoại có lúc dò tên chậm và báo "Không kết nối được TV".
 
 Không mở được thì dùng địa chỉ IP. Nguyên nhân thường gặp: điện thoại đang bật VPN, router chặn multicast giữa Wi-Fi và dây mạng, hoặc trong nhà có máy khác tên `tv` (khi đó TV chỉ hiện IP).
 

@@ -1,8 +1,11 @@
 'use strict';
 
 const POLL_MS = 2000;
+// Tìm TV lâu hơn chừng này mà chưa được thì báo chưa tìm thấy. Vẫn tiếp tục tìm ngầm.
+const NOT_FOUND_MS = 8000;
 const TIMEOUT_MS = 5000;
-const NAME_TIMEOUT_MS = 3000;
+// Đăng nhập chờ lâu hơn: báo lỗi sớm thì phải bấm lại, còn gửi lại thì PIN sai có thể bị đếm hai lần.
+const LOGIN_TIMEOUT_MS = 15000;
 const STEP_MIN = 15;
 const MAX_LIMIT_MIN = 1440;
 // Giờ đi ngủ tính bằng phút từ 0 giờ; TV nhận từ 12:00, trang chỉnh từng 15 phút tới 23:45.
@@ -37,7 +40,7 @@ function reloadIfUpdated(response) {
   appVersion = served;
 }
 
-async function api(path, body) {
+async function api(path, body, timeout = TIMEOUT_MS) {
   // Không dùng AbortSignal.timeout: điện thoại cũ (trước iOS 16) không có.
   const abort = new AbortController();
   const options = { credentials: 'same-origin', cache: 'no-store', signal: abort.signal };
@@ -46,7 +49,7 @@ async function api(path, body) {
     options.headers = { 'Content-Type': 'application/json' };
     options.body = JSON.stringify(body);
   }
-  const deadline = setTimeout(() => abort.abort(), TIMEOUT_MS);
+  const deadline = setTimeout(() => abort.abort(), timeout);
   try {
     const response = await fetch(path, options);
     reloadIfUpdated(response);
@@ -59,7 +62,12 @@ async function api(path, body) {
 
 function show(name) {
   screen = name;
-  for (const id of ['offline', 'login', 'setup', 'totp', 'control']) $(id).hidden = id !== name;
+  // Đã vào được màn khác: lần mất TV sau tính giờ lại từ đầu.
+  if (name !== 'finding') {
+    searchingSince = null;
+    clearTimeout(lostTimer);
+  }
+  for (const id of ['finding', 'login', 'setup', 'totp', 'control']) $(id).hidden = id !== name;
   if (name !== 'control') {
     clearTimeout(timer);
     hideToast();
@@ -68,50 +76,86 @@ function show(name) {
 
 // ---- Vào trang, đăng nhập, cài đặt lần đầu ----
 
-// Mở bằng IP mà điện thoại hiểu được tên của TV thì chuyển sang tên: bookmark và đăng nhập không mất khi
-// TV đổi IP. Không hiểu (Android cũ) thì ở lại, không báo gì.
-async function movedToName({ localName: name, id }) {
-  if (!name || !id || !/^\d{1,3}(\.\d{1,3}){3}$/.test(location.hostname)) return false;
-  const origin = `${location.protocol}//${name}${location.port ? ':' + location.port : ''}`;
-  const abort = new AbortController();
-  const deadline = setTimeout(() => abort.abort(), NAME_TIMEOUT_MS);
-  try {
-    // Phải đúng là TV này: máy khác trong nhà cũng có thể đang tên tv.
-    const response = await fetch(origin + '/api/status', { cache: 'no-store', signal: abort.signal });
-    if ((await response.json()).id !== id) return false;
-  } catch {
-    return false;
-  } finally {
-    clearTimeout(deadline);
+// Màn chờ có ba kiểu: đang tìm, chưa tìm thấy, và TV có trả lời nhưng báo lỗi.
+const PROBLEMS = {
+  lost: ['Chưa tìm thấy TV', 'Kiểm tra TV đã bật và cùng mạng Wi-Fi.'],
+  error: ['TV đang gặp lỗi', 'Đợi một lát rồi tìm lại. Vẫn lỗi thì tắt TV rồi bật lại.'],
+};
+
+// Lúc bắt đầu tìm TV; null là không đang tìm.
+let searchingSince = null;
+let booting = false;
+let bootTimer = null;
+let lostTimer = null;
+
+function showFinding(problem) {
+  $('finding').classList.toggle('failed', Boolean(problem));
+  $('searching').hidden = Boolean(problem);
+  $('not-found').hidden = !problem;
+  if (!problem) return;
+  const [title, advice] = PROBLEMS[problem];
+  // Gán lại cùng một chữ cũng làm trình đọc màn hình đọc lại, nên chỉ gán khi đổi.
+  for (const [tag, text] of [['strong', title], ['p', advice]]) {
+    const node = $('not-found').querySelector(tag);
+    if (node.textContent !== text) node.textContent = text;
   }
-  location.replace(origin + location.pathname);
-  return true;
 }
 
-const openedAsApp = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+// Đổi màn bằng hẹn giờ riêng: một lượt gọi bị treo thì tới lúc nó hết giờ đã quá 8 giây.
+function startCount() {
+  searchingSince = Date.now();
+  clearTimeout(lostTimer);
+  lostTimer = setTimeout(() => showFinding('lost'), NOT_FOUND_MS);
+}
 
-let triedName = false;
+function startSearching() {
+  startCount();
+  showFinding(null);
+}
+
+// Đánh dấu lỗi do TV trả về, khác với không gọi được tới TV.
+function answeredError(what, status) {
+  const error = new Error(what + ' ' + status);
+  error.answered = true;
+  return error;
+}
 
 async function boot() {
+  if (booting) return;
+  booting = true;
+  clearTimeout(bootTimer);
+  if (searchingSince === null) startSearching();
   try {
     const status = await api('/api/status');
-    if (status.status !== 200) throw new Error('status ' + status.status);
-    // Chỉ thử lúc mới mở trang: chuyển sau khi đăng nhập thì lại phải nhập PIN ngay.
-    // Mở từ biểu tượng trên màn hình chính thì không chuyển: sang địa chỉ khác là mất kiểu mở như app.
-    if (!triedName && !openedAsApp()) {
-      triedName = true;
-      if (await movedToName(status.data)) return;
-    }
+    if (status.status !== 200) throw answeredError('status', status.status);
     if (!status.data.pinSet) return show('setup');
     const current = await api('/api/state');
     if (current.status === 401) return show('login');
-    if (current.status !== 200) throw new Error('state ' + current.status);
+    if (current.status !== 200) throw answeredError('state', current.status);
     openControl(current.data);
-  } catch {
-    show('offline');
-    setTimeout(boot, POLL_MS);
+  } catch (error) {
+    if (searchingSince === null) startSearching();
+    if (error.answered) {
+      // TV còn trả lời: 8 giây "chưa tìm thấy" tính từ lần trả lời cuối này.
+      startCount();
+      showFinding('error');
+    } else {
+      showFinding(Date.now() - searchingSince >= NOT_FOUND_MS ? 'lost' : null);
+    }
+    show('finding');
+    bootTimer = setTimeout(boot, POLL_MS);
+    return;
+  } finally {
+    booting = false;
   }
 }
+
+// Gán đè nút của đoạn dự phòng trong index.html: từ đây không cần tải lại cả trang.
+clearTimeout(appFallback);
+$('retry').onclick = () => {
+  startSearching();
+  boot();
+};
 
 function submitForm(form, send) {
   form.addEventListener('submit', async (event) => {
@@ -139,19 +183,24 @@ function showTotpField() {
 
 $('use-totp').addEventListener('click', showTotpField);
 
-// Màn đăng nhập không hỏi TV định kỳ, còn TV đóng kết nối rảnh sau 45 giây, nên lần bấm Vào có thể
-// đi trên kết nối đã chết. Gửi lại một lần là qua kết nối mới.
+// Màn đăng nhập không hỏi TV định kỳ, nên lần gửi đầu sau một lúc để yên hay hỏng (TV đóng kết nối rảnh
+// sau 45 giây, điện thoại phải nối lại). Hỏi thử một câu vô hại trước để đường tới TV thông rồi mới gửi PIN.
+const wake = () => api('/api/status').catch(() => {});
+$('pin').addEventListener('focus', wake);
+
+// Vẫn lỗi mạng thì gửi lại một lần.
 // Quá giờ thì không gửi lại: TV có thể đã nhận, PIN sai sẽ bị đếm hai lần. Có mã xác thực cũng vậy,
 // vì mã chỉ dùng được một lần.
-const login = (body) => api('/api/login', body).catch((error) => {
+const login = (body) => api('/api/login', body, LOGIN_TIMEOUT_MS).catch((error) => {
   if (error.name === 'AbortError' || body.code) throw error;
-  return api('/api/login', body);
+  return api('/api/login', body, LOGIN_TIMEOUT_MS);
 });
 
 submitForm($('login'), async () => {
   const body = { pin: $('pin').value };
   const code = $('totp-code').value.trim();
   if (!$('totp-field').hidden && code) body.code = code;
+  await wake();
   const result = await login(body);
   if (result.status === 429) {
     showTotpField();
@@ -732,7 +781,12 @@ $('bedtime-on').addEventListener('change', (event) => {
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) return poll();
+  if (!document.hidden) {
+    // Lúc trang bị ẩn không tính là thời gian tìm TV. screen null là lượt tìm đầu chưa xong.
+    if (screen !== null && screen !== 'finding') return poll();
+    startSearching();
+    return boot();
+  }
   clearTimeout(timer);
   version++; // bỏ câu trả lời đang trên đường về
   stale = true;

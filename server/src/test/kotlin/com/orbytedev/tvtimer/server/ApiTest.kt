@@ -18,18 +18,18 @@ import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.server.testing.testApplication
 import java.net.HttpURLConnection
+import java.nio.ByteBuffer
 import java.net.ServerSocket
 import java.net.URI
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -348,18 +348,10 @@ class ApiTest {
     }
 
     @Test
-    fun `status names the host name only while the TV holds it`() = testApplication {
-        var held: String? = TV_HOSTNAME
-        application { parentApi(controller, pin, FakeCodeAuth()) { held } }
-        suspend fun statusFrom(origin: String) = client.get("/api/status") { header(HttpHeaders.Origin, origin) }
-        val phone = statusFrom("http://192.168.1.20:8080")
-        assertEquals("http://192.168.1.20:8080", phone.headers[HttpHeaders.AccessControlAllowOrigin])
-        assertEquals(null, statusFrom("http://evil.example").headers[HttpHeaders.AccessControlAllowOrigin])
-        val status = Json.parseToJsonElement(phone.bodyAsText()).jsonObject
-        assertEquals("tv.local", status["localName"]?.jsonPrimitive?.content)
-        assertTrue(status["id"]!!.jsonPrimitive.content.isNotEmpty())
-        held = null
-        assertJson("""{"pinSet":true}""", client.get("/api/status"))
+    fun `status lets no other origin read it`() = api { client ->
+        val response = client.get("/api/status") { header(HttpHeaders.Origin, "http://192.168.1.20:8080") }
+        assertEquals(null, response.headers[HttpHeaders.AccessControlAllowOrigin])
+        assertJson("""{"pinSet":true}""", response)
     }
 
     @Test
@@ -404,6 +396,24 @@ class ApiTest {
         assertTrue("no icon found in the manifest", icons.isNotEmpty())
         for (icon in icons + "apple-touch-icon.png") {
             assertEquals(icon, ContentType.Image.PNG, client.get("/$icon").contentType())
+        }
+    }
+
+    @Test
+    fun `every startup image for iPhone matches its screen size`() = api { client ->
+        val page = client.get("/index.html").bodyAsText()
+        val links = Regex(
+            """apple-touch-startup-image" media="\(device-width: (\d+)px\) and \(device-height: (\d+)px\) and """ +
+                """\(-webkit-device-pixel-ratio: (\d)\)[^"]*" href="([^"]+)"""",
+        ).findAll(page).map { it.destructured }.toList()
+        assertTrue("no startup image found", links.isNotEmpty())
+        for ((width, height, ratio, href) in links) {
+            val image = client.get("/$href")
+            assertEquals(href, ContentType.Image.PNG, image.contentType())
+            // Chiều rộng và cao nằm ở byte 16 đến 23 của file PNG. Sai cỡ thì iOS bỏ qua ảnh.
+            val size = ByteBuffer.wrap(image.readRawBytes(), 16, 8)
+            assertEquals(href, width.toInt() * ratio.toInt(), size.int)
+            assertEquals(href, height.toInt() * ratio.toInt(), size.int)
         }
     }
 
