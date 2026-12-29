@@ -18,16 +18,11 @@ import com.orbytedev.tvtimer.core.auth.DefaultPinAuth
 import com.orbytedev.tvtimer.core.auth.TotpCodeAuth
 import com.orbytedev.tvtimer.server.LocalName
 import com.orbytedev.tvtimer.server.ParentServer
-import com.orbytedev.tvtimer.server.TV_HOSTNAME
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
 import java.net.Inet4Address
@@ -86,11 +81,13 @@ class AppGraph private constructor(context: Context) {
         now = { LocalDateTime.now() },
         scope = scope,
     )
-    val updater = context.packageManager.getPackageInfo(context.packageName, 0).let { info ->
+    private val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+    val versionName = packageInfo.versionName.orEmpty()
+    val updater = packageInfo.let { info ->
         @Suppress("DEPRECATION")
         val code = info.versionCode
         UpdateRuntime(
-            code, info.versionName.orEmpty(), GitHubReleases(), PackageApkInstaller(context), runtime,
+            code, versionName, GitHubReleases(), PackageApkInstaller(context), runtime,
             apk = File(context.cacheDir, "update.apk"), scope = scope, elapsedMs = SystemClock::elapsedRealtime,
         )
     }
@@ -102,11 +99,6 @@ class AppGraph private constructor(context: Context) {
     private val multicastLock = context.getSystemService(WifiManager::class.java)
         ?.createMulticastLock("tv-local-name")
         ?.apply { setReferenceCounted(false) }
-
-    /** Địa chỉ theo tên, null khi TV chưa giữ được tên. */
-    val nameUrl: StateFlow<String?> = localName.held
-        .map { held -> "http://$TV_HOSTNAME:$PORT".takeIf { held } }
-        .stateIn(scope, SharingStarted.Eagerly, null)
 
     private val server = ParentServer(runtime, pin, code, PORT, updater)
 
