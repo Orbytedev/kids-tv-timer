@@ -5,6 +5,7 @@ import com.orbytedev.tvtimer.core.Command
 import com.orbytedev.tvtimer.core.DailyLimit
 import com.orbytedev.tvtimer.core.Session
 import com.orbytedev.tvtimer.core.TimerState
+import com.orbytedev.tvtimer.core.allowedSec
 import com.orbytedev.tvtimer.core.limitTodayMin
 import com.orbytedev.tvtimer.core.recentDays
 import com.orbytedev.tvtimer.core.remainingSec
@@ -42,7 +43,12 @@ data class KidDto(
 )
 
 @Serializable
-data class DayDto(val day: String, val usedSec: Map<ChildId, Long>)
+data class DayDto(
+    val day: String,
+    val usedSec: Map<ChildId, Long>,
+    /** Left out for a day saved before this was kept. */
+    val allowedSec: Map<ChildId, Long> = emptyMap(),
+)
 
 @Serializable
 data class StateDto(
@@ -71,6 +77,7 @@ data class CommandDto(
 
 /** Null for an unknown type, a missing field or a number out of range. */
 fun CommandDto.toCommand(): Command? = when (type) {
+    "SWITCH_VIEWER" -> child?.let { Command.SwitchViewer(it) }
     "APPROVE" -> Command.Approve
     "DENY" -> Command.Deny
     "LOCK_NOW" -> Command.LockNow
@@ -105,7 +112,8 @@ fun TimerState.toDto(): StateDto {
         is Session.WaitingApproval -> "WAITING_APPROVAL" to current.viewers
         is Session.Watching -> "WATCHING" to current.viewers
         is Session.TimeUp -> "TIME_UP" to current.expired
-        Session.Locked -> "LOCKED" to emptySet()
+        // Who unlocking goes back to.
+        Session.Locked -> "LOCKED" to lockedViewers
         is Session.ParentMode -> "PARENT_MODE" to emptySet()
     }
     return StateDto(
@@ -125,7 +133,13 @@ fun TimerState.toDto(): StateDto {
             )
         },
         history = recentDays(history, budget).map { day ->
-            DayDto(day.day, ChildId.entries.associateWith { day.usedSec[it] ?: 0 })
+            // Today's allowance still changes, so it is worked out here and not read from the history.
+            val allowed = if (day.day == budget.day) {
+                ChildId.entries.associateWith { allowedSec(settings, budget, it) }
+            } else {
+                day.allowedSec
+            }
+            DayDto(day.day, ChildId.entries.associateWith { day.usedSec[it] ?: 0 }, allowed)
         },
     )
 }

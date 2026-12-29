@@ -22,6 +22,15 @@ fun reduce(state: TimerState, command: Command, today: LocalDate): Reduction {
             if (session == Session.Choosing && command.viewers.isNotEmpty()) current.afterSelect(command.viewers) else null,
         )
 
+        // Never while the screen is off: nobody is watching, and the time would still be counted.
+        is Command.SwitchViewer -> current.takeUnless { it.screenOff }?.let {
+            if (session == Session.Locked) {
+                it.copy(lockedViewers = setOf(command.child))
+            } else {
+                it.moveTo(it.watchOrTimeUp(setOf(command.child)))
+            }
+        }
+
         Command.Approve -> current.moveTo((session as? Session.WaitingApproval)?.let { current.watchOrTimeUp(it.viewers) })
 
         Command.Deny -> current.moveTo(Session.Choosing.takeIf { session is Session.WaitingApproval })
@@ -55,7 +64,7 @@ fun reduce(state: TimerState, command: Command, today: LocalDate): Reduction {
         Command.ScreenOff, Command.ScreenOn ->
             current.moveTo(if (session == Session.Locked) Session.Locked else Session.Choosing)
                 // Someone else may be in front of the TV by the time it is back on.
-                ?.copy(lockedViewers = emptySet())
+                ?.copy(lockedViewers = emptySet(), screenOff = command == Command.ScreenOff)
 
         is Command.AdjustTime ->
             current.copy(budget = adjust(current.settings, current.budget, command.child, command.deltaMin))
@@ -84,7 +93,7 @@ fun reduce(state: TimerState, command: Command, today: LocalDate): Reduction {
                 current.copy(
                     budget = freshBudget(today),
                     clockBehind = false,
-                    history = recordDay(past, current.budget.copy(day = today.toString())),
+                    history = recordDay(past, current.settings, current.budget.copy(day = today.toString())),
                 ).refreshTimeUp()
             } else {
                 null
@@ -123,7 +132,7 @@ private fun freshBudget(today: LocalDate) = Budget(today.toString(), usedSec = e
 
 private fun TimerState.onDay(today: LocalDate): TimerState {
     val rolled = rollDay(budget, today)
-    val past = if (rolled.day == budget.day) history else recordDay(history, budget)
+    val past = if (rolled.day == budget.day) history else recordDay(history, settings, budget)
     return copy(budget = rolled, clockBehind = isClockBehind(rolled, today), history = past)
 }
 

@@ -559,4 +559,36 @@ class SessionRulesTest {
         assertTrue(restored.clockBehind)
         assertEquals(3000, restored.left(CHI))
     }
+
+    @Test
+    fun `a parent can switch who is watching from any screen, with no approval needed`() {
+        for (session in everySession.filterNot { it == Locked }) {
+            val next = state(session, approval = true).after(Command.SwitchViewer(EM))
+            assertEquals("$session", Watching(setOf(EM)), next.session)
+        }
+    }
+
+    @Test
+    fun `switching to a child with no time left shows the time-up screen`() {
+        val next = state(Watching(setOf(CHI)), emLeft = 0).after(Command.SwitchViewer(EM))
+        assertEquals(TimeUp(setOf(EM), setOf(CHI)), next.session)
+    }
+
+    @Test
+    fun `switching while locked keeps the lock and changes who unlocking goes back to`() {
+        val switched = state(Watching(setOf(CHI))).after(Command.LockNow).after(Command.SwitchViewer(EM))
+        assertEquals(Locked, switched.session)
+        assertEquals(Watching(setOf(EM)), switched.after(Command.Unlock).session)
+    }
+
+    @Test
+    fun `nobody can be switched to while the screen is off`() {
+        for (before in listOf(Choosing, Locked)) {
+            val off = state(before).after(Command.ScreenOff)
+            assertNotAllowed(off, Command.SwitchViewer(CHI))
+            assertEquals(Watching(setOf(CHI)), off.after(Command.ScreenOn).let {
+                if (it.session == Locked) it.after(Command.Unlock) else it
+            }.after(Command.SwitchViewer(CHI)).session)
+        }
+    }
 }

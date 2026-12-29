@@ -18,7 +18,8 @@ private class Kid(val id: String, val name: String, var weekdayMin: Int, val wee
     var bonusSec = 0
 
     // Server giả luôn coi hôm nay là ngày thường.
-    val remainingSec get() = (weekdayMin * 60 + bonusSec - usedSec).coerceAtLeast(0)
+    val allowedSec get() = weekdayMin * 60 + bonusSec
+    val remainingSec get() = (allowedSec - usedSec).coerceAtLeast(0)
 
     fun json() = """{"id":"$id","name":"$name","remainingSec":$remainingSec,"limitTodayMin":$weekdayMin,""" +
         """"weekdayMin":$weekdayMin,"weekendMin":$weekendMin}"""
@@ -131,13 +132,16 @@ class DevServer(
     private fun history(): String {
         val past = listOf(60 to 30, 45 to 30, 90 to 45, null, 30 to 15, 55 to 0)
         val days = past.mapIndexedNotNull { i, minutes ->
-            minutes?.let { (chi, em) -> day(today.minusDays(past.size - i.toLong()), chi * 60, em * 60) }
+            val date = today.minusDays(past.size - i.toLong())
+            val weekend = date.dayOfWeek.value >= 6
+            minutes?.let { (chi, em) -> day(date, chi * 60, em * 60, if (weekend) 5400 else 3600, if (weekend) 2700 else 1800) }
         }
-        return (days + day(today, kids[0].usedSec, kids[1].usedSec)).joinToString(",")
+        val now = day(today, kids[0].usedSec, kids[1].usedSec, kids[0].allowedSec, kids[1].allowedSec)
+        return (days + now).joinToString(",")
     }
 
-    private fun day(date: LocalDate, chiSec: Int, emSec: Int) =
-        """{"day":"$date","usedSec":{"CHI":$chiSec,"EM":$emSec}}"""
+    private fun day(date: LocalDate, chiSec: Int, emSec: Int, chiAllowed: Int, emAllowed: Int) =
+        """{"day":"$date","usedSec":{"CHI":$chiSec,"EM":$emSec},"allowedSec":{"CHI":$chiAllowed,"EM":$emAllowed}}"""
 
     private fun command(exchange: HttpExchange, body: String) {
         fun kid(key: String) = kids.firstOrNull { it.id == body.field(key) }
@@ -148,9 +152,14 @@ class DevServer(
         }
 
         when (body.field("type")) {
+            "SWITCH_VIEWER" -> {
+                val kid = kid("child") ?: return exchange.reply(400)
+                if (session != "LOCKED") session = if (kid.remainingSec > 0) "WATCHING" else "TIME_UP"
+                viewers = listOf(kid.id)
+            }
             "APPROVE" -> allowedWhen(session == "WAITING_APPROVAL") { session = "WATCHING" }
             "DENY" -> allowedWhen(session == "WAITING_APPROVAL") { enter("CHOOSING") }
-            "LOCK_NOW" -> enter("LOCKED")
+            "LOCK_NOW" -> session = "LOCKED" // giữ người đang xem, như server thật
             "UNLOCK" -> allowedWhen(session == "LOCKED") { enter("CHOOSING") }
             "ENTER_PARENT_MODE" -> enter("PARENT_MODE")
             "EXIT_PARENT_MODE" -> allowedWhen(session == "PARENT_MODE") { enter("CHOOSING") }
