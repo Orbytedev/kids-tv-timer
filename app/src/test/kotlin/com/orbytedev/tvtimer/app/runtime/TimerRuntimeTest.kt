@@ -92,7 +92,8 @@ class TimerRuntimeTest {
         today = FRIDAY.plusDays(1)
         runtime.ticks(1)
 
-        val expected = listOf(DayUsage(FRIDAY.toString(), mapOf(ChildId.CHI to 30L)))
+        val allowed = mapOf(ChildId.CHI to 3600L, ChildId.EM to 1800L)
+        val expected = listOf(DayUsage(FRIDAY.toString(), mapOf(ChildId.CHI to 30L), allowed))
         assertEquals(expected, store.saved?.history)
         assertEquals(expected, runtime().state.value.history)
     }
@@ -153,6 +154,19 @@ class TimerRuntimeTest {
 
         assertEquals(CHI_SEC - 30, runtime.left(ChildId.CHI))
         assertEquals(Session.Choosing, runtime.state.value.session)
+    }
+
+    @Test
+    fun `màn hình tắt từ lúc chưa đọc được dữ liệu thì điện thoại vẫn không chọn được bé`() = runTest {
+        store.loadError = IOException("hỏng")
+        val runtime = runtime()
+        runtime.dispatch(Command.ScreenOff)
+        store.loadError = null
+
+        assertEquals(
+            CommandResult.Rejected(RejectReason.NOT_ALLOWED_NOW),
+            runtime.dispatch(Command.SwitchViewer(ChildId.CHI)),
+        )
     }
 
     @Test

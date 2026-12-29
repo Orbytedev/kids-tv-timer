@@ -13,6 +13,8 @@ import org.junit.Test
 
 /** Server giả phải trả đúng bảng API ở Task 7, nếu không thì trang thử được ở máy tính mà hỏng trên TV. */
 class DevServerTest {
+    private data class Day(val day: String, val chi: Int, val em: Int, val chiAllowed: Int, val emAllowed: Int)
+
     private val client = HttpClient.newHttpClient()
     private var server: DevServer? = null
     private var cookie: String? = null
@@ -56,9 +58,17 @@ class DevServerTest {
             """{"session":"WAITING_APPROVAL","viewers":["CHI"],"approvalRequired":true,"clockBehind":false,"kids":[""" +
                 """{"id":"CHI","name":"Coca","remainingSec":2700,"limitTodayMin":60,"weekdayMin":60,"weekendMin":90},""" +
                 """{"id":"EM","name":"Sóc","remainingSec":900,"limitTodayMin":30,"weekdayMin":30,"weekendMin":45}],"history":[""" +
-                listOf("01" to "3600,\"EM\":1800", "02" to "2700,\"EM\":1800", "03" to "5400,\"EM\":2700",
-                    "05" to "1800,\"EM\":900", "06" to "3300,\"EM\":0", "07" to "900,\"EM\":900")
-                    .joinToString(",") { (day, used) -> """{"day":"2027-01-$day","usedSec":{"CHI":$used}}""" } + "]}",
+                listOf(
+                    Day("01", 3600, 1800, 3600, 1800),
+                    Day("02", 2700, 1800, 5400, 2700),
+                    Day("03", 5400, 2700, 5400, 2700),
+                    Day("05", 1800, 900, 3600, 1800),
+                    Day("06", 3300, 0, 3600, 1800),
+                    Day("07", 900, 900, 3600, 1800),
+                ).joinToString(",") {
+                    """{"day":"2027-01-${it.day}","usedSec":{"CHI":${it.chi},"EM":${it.em}},""" +
+                        """"allowedSec":{"CHI":${it.chiAllowed},"EM":${it.emAllowed}}}"""
+                } + "]}",
             request("/api/state").body(),
         )
     }
@@ -71,6 +81,7 @@ class DevServerTest {
         assertTrue(command("""{"type":"ADJUST_TIME","child":"EM","deltaMin":15}""").body().contains(""""remainingSec":1800"""))
         assertTrue(command("""{"type":"LOCK_NOW"}""").body().contains(""""session":"LOCKED""""))
         assertTrue(command("""{"type":"UNLOCK"}""").body().contains(""""session":"CHOOSING""""))
+        assertTrue(command("""{"type":"SWITCH_VIEWER","child":"EM"}""").body().contains(""""viewers":["EM"]"""))
         assertTrue(command("""{"type":"ENTER_PARENT_MODE"}""").body().contains(""""session":"PARENT_MODE""""))
         assertTrue(command("""{"type":"EXIT_PARENT_MODE"}""").body().contains(""""session":"CHOOSING""""))
         assertTrue(command("""{"type":"SET_APPROVAL_REQUIRED","on":false}""").body().contains(""""approvalRequired":false"""))

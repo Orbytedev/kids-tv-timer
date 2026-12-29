@@ -189,7 +189,9 @@ class TimerRuntime(
         onDisk = saved
         val restored = restore(saved, today())
         val session = mutableState.value.session
-        mutableState.value = if (session is Session.ParentMode) restored.copy(session = session) else restored
+        val next = if (session is Session.ParentMode) restored.copy(session = session) else restored
+        // Có thể đã nhận ScreenOff trước khi đọc được dữ liệu.
+        mutableState.value = next.copy(screenOff = mutableState.value.screenOff)
     }
 
     private fun save() {

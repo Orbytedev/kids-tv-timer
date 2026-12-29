@@ -69,7 +69,7 @@ class ApiTest {
             """{"session":"WATCHING","viewers":["CHI"],"approvalRequired":false,"clockBehind":false,"kids":[
             {"id":"CHI","name":"Coca","remainingSec":2700,"limitTodayMin":60,"weekdayMin":60,"weekendMin":90},
             {"id":"EM","name":"Sóc","remainingSec":1800,"limitTodayMin":30,"weekdayMin":30,"weekendMin":45}],
-            "history":[{"day":"2027-01-01","usedSec":{"CHI":900,"EM":0}}]}""",
+            "history":[{"day":"2027-01-01","usedSec":{"CHI":900,"EM":0},"allowedSec":{"CHI":3600,"EM":1800}}]}""",
             response,
         )
     }
@@ -85,7 +85,7 @@ class ApiTest {
             body,
             body.endsWith(
                 """"history":[{"day":"2026-12-31","usedSec":{"CHI":0,"EM":120}},""" +
-                    """{"day":"2027-01-01","usedSec":{"CHI":900,"EM":0}}]}""",
+                    """{"day":"2027-01-01","usedSec":{"CHI":900,"EM":0},"allowedSec":{"CHI":3600,"EM":1800}}]}""",
             ),
         )
     }
@@ -144,6 +144,11 @@ class ApiTest {
             "", "nonsense", "[]", "{}",
             """{"type":"FORMAT_TV"}""",
             """{"type":"SELECT"}""",
+            """{"type":"SWITCH_VIEWER"}""",
+            """{"type":"RESTORE_TIME","child":"CHI"}""",
+            """{"type":"RESTORE_TIME","child":"CHI","seconds":0}""",
+            """{"type":"RESTORE_TIME","child":"CHI","seconds":14401}""",
+            """{"type":"SWITCH_VIEWER","child":"BO"}""",
             """{"type":"SCREEN_OFF"}""",
             """{"type":"ADJUST_TIME","child":"CHI"}""",
             """{"type":"ADJUST_TIME","deltaMin":15}""",

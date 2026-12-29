@@ -1,8 +1,10 @@
 package com.orbytedev.tvtimer.app
 
 import android.accessibilityservice.AccessibilityService
+import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.util.Log
 import android.view.KeyEvent
 import android.view.WindowManager
@@ -107,6 +109,10 @@ class TimerAccessibilityService : AccessibilityService() {
 
         screenState.register(this)
         graph.runtime.start()
+        // Broadcast chỉ báo khi màn hình đổi: service khởi động lúc TV đang chờ thì phải tự hỏi.
+        if (!getSystemService(PowerManager::class.java).isInteractive) {
+            screenState.onReceive(this, Intent(Intent.ACTION_SCREEN_OFF))
+        }
         graph.lan.start()
         graph.startServer()
     }

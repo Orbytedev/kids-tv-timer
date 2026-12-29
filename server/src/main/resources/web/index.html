@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#F4F2FC">
+<meta name="theme-color" content="#F2F0FA">
 <title>Điều khiển của bố mẹ</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
@@ -52,61 +52,120 @@
 </section>
 
 <section id="control" hidden>
-<header>
+<p id="lost" class="error" role="alert" hidden>Không kết nối được TV</p>
+
+<div id="today-view" class="view">
+<header class="top">
+<div>
 <h1>Giờ xem hôm nay</h1>
-<span id="status" role="status"></span>
+<div id="day-kind" class="hint"></div>
+</div>
+<a href="#settings" class="square" aria-label="Cài đặt"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></a>
 </header>
 
-<div id="clock" class="card ask" hidden>
+<div class="now">
+<div id="status" role="status"></div>
+<div id="viewers" class="pair"></div>
+<div id="hint"></div>
+<p id="command-error" class="error" role="alert"></p>
+<div class="pair">
+<button id="lock" type="button">Khoá TV ngay</button>
+<button id="parent" type="button">Chế độ bố mẹ</button>
+</div>
+</div>
+
+<div id="clock" class="card warn" hidden>
 <strong>Giờ trên TV đang sai</strong>
-<div class="row"><button id="reset" class="dark" type="button">Làm mới quỹ hôm nay</button></div>
+<button id="reset" class="solid" type="button">Làm mới quỹ hôm nay</button>
 <p id="reset-error" class="error" role="alert"></p>
 </div>
 
-<div id="ask" class="card ask" hidden>
+<div id="ask" class="card warn" hidden>
 <strong id="ask-text"></strong>
-<div class="row">
-<button id="approve" class="dark" type="button">Đồng ý</button>
+<div class="pair">
 <button id="deny" class="ghost" type="button">Chưa được</button>
+<button id="approve" class="solid" type="button">Đồng ý</button>
 </div>
 </div>
 
 <div id="kids"></div>
 
-<div class="row actions">
-<button id="lock" type="button">Khoá ngay</button>
-<button id="parent" type="button">Chế độ bố mẹ</button>
-</div>
+<a href="#history" class="card nav">
+<span><span class="title">Lịch sử xem</span><span id="history-total" class="note"></span></span>
+<span class="chevron" aria-hidden="true">›</span>
+</a>
 
-<div class="card">
-<h2>Tính nhầm người?</h2>
-<span class="hint">Chuyển 15 phút đã tính sang bé khác.</span>
-<div id="transfer-row" class="row">
+<button id="move-toggle" class="link" type="button" aria-expanded="false">Tính nhầm bé?</button>
+<div id="move" class="card" hidden>
+<span class="hint">Chuyển 15 phút đã xem sang đúng bé:</span>
+<div class="pair">
 <button id="chi-em" class="outline" type="button">Coca → Sóc</button>
 <button id="em-chi" class="outline" type="button">Sóc → Coca</button>
 </div>
 <p id="transfer-error" class="error" role="alert"></p>
 </div>
 
-<div class="card">
-<h2>Lịch sử xem</h2>
-<span id="history-total" class="hint"></span>
-<ul id="history"></ul>
+<div id="toast" role="status" hidden>
+<span id="toast-text"></span>
+<button id="undo" type="button">Hoàn tác</button>
+</div>
 </div>
 
-<div class="card">
+<div id="settings-view" class="view" hidden>
+<header class="back">
+<a href="#" class="square" aria-label="Quay lại"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+<h1>Cài đặt</h1>
+</header>
+
 <h2>Mức hằng ngày</h2>
 <div id="limits"></div>
+
+<h2>TV và tài khoản</h2>
+<div class="card list">
+<label class="switch">
+<span><span class="title">Cần bố mẹ duyệt</span><span class="note">Yêu cầu hiện ở màn Hôm nay. Trang không tự báo, bạn cần mở ra xem.</span></span>
+<input id="approval" type="checkbox" role="switch">
+</label>
+<button id="totp-open" class="nav" type="button"><span class="title">Mã cho TV</span><span class="chevron" aria-hidden="true">›</span></button>
 </div>
 
-<label class="card approval">
-<span><span class="title">Cần bố mẹ duyệt</span><span class="note">Trang không tự báo, bạn cần mở ra xem.</span></span>
-<input id="approval" type="checkbox">
-</label>
-
-<button id="totp-open" class="link" type="button">Mã cho TV</button>
-<button id="logout-all" class="link" type="button">Đăng xuất mọi máy</button>
+<button id="logout-all" class="danger" type="button">Đăng xuất mọi máy</button>
+<div id="logout-confirm" class="card" hidden>
+<strong>Đăng xuất khỏi tất cả máy, kể cả máy này?</strong>
+<div class="pair">
+<button id="logout-no" class="outline" type="button">Huỷ</button>
+<button id="logout-yes" class="destroy" type="button">Đăng xuất</button>
+</div>
+</div>
 <p id="logout-error" class="error" role="alert"></p>
+</div>
+
+<div id="history-view" class="view" hidden>
+<header class="back">
+<a href="#" class="square" aria-label="Quay lại"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+<h1>Lịch sử xem</h1>
+</header>
+
+<div id="tabs" class="pair"></div>
+
+<div class="pair">
+<div class="card stat"><span id="total-label" class="note"></span><strong id="total"></strong></div>
+<div class="card stat"><span class="note">Trung bình mỗi ngày</span><strong id="average"></strong></div>
+</div>
+
+<div class="card chart">
+<div id="days"></div>
+<span class="note">Khung nét đứt là mức được xem của ngày đó</span>
+</div>
+
+<div class="card detail">
+<strong id="detail-day"></strong>
+<div><span>Đã xem</span><b id="detail-used"></b></div>
+<div><span>Mức được xem</span><b id="detail-allowed"></b></div>
+<div><span>Chưa dùng</span><b id="detail-rest"></b></div>
+</div>
+</div>
+
 </section>
 
 </main>
