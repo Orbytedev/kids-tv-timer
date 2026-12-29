@@ -164,6 +164,13 @@ class ApiTest {
         assertEquals("2026-12-01,Sóc,2,,," + ",".repeat(24), lines[2])
         assertEquals("2027-01-01,Coca,15,60,60,0," + (0..23).joinToString(",") { if (it == 7) "15" else "0" }, lines[3])
         assertEquals(5, lines.size)
+
+        // Xem 15 phút nhưng chỉ 5 phút biết giờ nào (ví dụ xem trước khi cập nhật): để trống, không ghi 0.
+        controller.state.value = controller.state.value.copy(
+            budget = controller.state.value.budget.copy(hourSec = mapOf(ChildId.CHI to mapOf(7 to 300L))),
+        )
+        val partial = client.get("/api/history.csv").bodyAsText().trimEnd().split("\r\n")
+        assertEquals("2027-01-01,Coca,15,60,60,0," + ",".repeat(23), partial[3])
     }
 
     @Test

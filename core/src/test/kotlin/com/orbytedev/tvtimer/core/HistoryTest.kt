@@ -160,4 +160,15 @@ class HistoryTest {
             days.last(),
         )
     }
+
+    @Test
+    fun `a day counted by a clock that was never set is not kept`() {
+        val unset = LocalDate.of(1970, 1, 1)
+        val synced = tick(state(day = unset), 1, MONDAY).state
+        assertEquals(emptyList<DayUsage>(), synced.history)
+
+        // Bản trước có thể đã lưu một ngày như vậy.
+        val days = allDays(listOf(usage(unset)), synced.settings, synced.budget)
+        assertEquals(listOf("2027-01-04"), days.map { it.day })
+    }
 }

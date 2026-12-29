@@ -192,4 +192,19 @@ class AtomicJsonFileTest {
 
         assertThrows(IOException::class.java) { FileStateStore(dir).load() }
     }
+
+    @Test
+    fun losingTheStateFileNeverWipesTheHistoryFile() {
+        FileStateStore(dir).save(state(600).copy(history = days(10)))
+        main.delete()
+        bak.delete()
+        val store = FileStateStore(dir)
+        assertNull(store.load())
+
+        val newer = (11..19).map { DayUsage("2027-01-%02d".format(it), emptyMap()) }
+        store.save(state(0).copy(history = newer))
+
+        val read = FileStateStore(dir).load()?.history?.map { it.day }
+        assertEquals((days(3) + newer).map { it.day }, read)
+    }
 }

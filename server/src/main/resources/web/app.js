@@ -592,6 +592,8 @@ const historyOpen = () => screen === 'control' && !$('history-view').hidden;
 
 // Hỏi lại khi sang ngày mới hoặc mức hôm nay đổi (được thêm giờ). Số đã xem hôm nay thì lấy từ trạng thái.
 async function loadHistory() {
+  // Mở thẳng #history thì màn hiện trước khi có trạng thái đầu tiên.
+  if (!state) return;
   const today = state.history[state.history.length - 1];
   const key = JSON.stringify([today.day, today.allowedSec]);
   if (loadingDays || key === allDaysKey) return;
@@ -635,7 +637,8 @@ function period(first, today) {
   }
   let a = customFrom ?? Math.max(first, today - (DEFAULT_CUSTOM_DAYS - 1) * DAY_MS);
   let b = customTo ?? today;
-  if (a > b) [a, b] = [b, a];
+  // Chọn ngược thì đổi luôn hai ngày đã chọn, để ô nào sửa đúng đầu đó.
+  if (a > b) [a, b] = [customFrom, customTo] = [b, a];
   return { a, b, pa: a - (b - a) - DAY_MS, label: '' };
 }
 
@@ -854,6 +857,11 @@ for (const id of ['from', 'to']) {
     else customTo = time;
     selectedBar = null;
     drawHistory();
+    // Vừa đổi chỗ hai ngày thì ô đang chọn cũng phải đổi theo, mà drawHistory không đụng tới ô đó.
+    if (customFrom !== null && customTo !== null) {
+      $('from').value = isoDate(customFrom);
+      $('to').value = isoDate(customTo);
+    }
   });
 }
 

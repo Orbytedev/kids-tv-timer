@@ -108,7 +108,10 @@ fun rollDay(budget: Budget, today: LocalDate): Budget =
 
 /** [history] with [ended] added. No day is ever dropped. */
 fun recordDay(history: List<DayUsage>, settings: Settings, ended: Budget): List<DayUsage> =
-    mergeDays(history + dayOf(settings, ended))
+    // A day counted before the clock was ever set has no real date. Kept, it would pass for the first day on record.
+    if (isDated(ended.day)) mergeDays(history + dayOf(settings, ended)) else history
+
+private fun isDated(day: String) = LocalDate.parse(day).year >= EARLIEST_SYNCED_YEAR
 
 /**
  * Every day on record up to the day of [budget], that day included, oldest first. Days a wrong clock filed later than
@@ -116,7 +119,7 @@ fun recordDay(history: List<DayUsage>, settings: Settings, ended: Budget): List<
  */
 fun allDays(history: List<DayUsage>, settings: Settings, budget: Budget): List<DayUsage> {
     val now = dayOf(settings, budget)
-    val days = mergeDays(history + now).filter { it.day <= budget.day }
+    val days = mergeDays(history + now).filter { it.day == budget.day || (it.day < budget.day && isDated(it.day)) }
     // Today's allowance still changes, so what the history holds for today, after a reset, does not count.
     return days.map {
         if (it.day == budget.day) {
@@ -143,9 +146,11 @@ private fun dayOf(settings: Settings, budget: Budget) = DayUsage(
 fun recentDays(history: List<DayUsage>, budget: Budget): List<DayUsage> {
     val today = LocalDate.parse(budget.day)
     val oldest = today.minusDays(HISTORY_DAYS - 1L)
-    val all = mergeDays(history + DayUsage(budget.day, budget.usedSec))
+    // The history is in order and keeps growing, and this runs at every poll from a phone: only its end is read.
+    val before = history.indexOfLast { it.day < oldest.toString() }
+    val all = mergeDays(history.subList(before + 1, history.size) + DayUsage(budget.day, budget.usedSec))
     val shown = all.filter { LocalDate.parse(it.day) in oldest..today }
-    val older = all.any { LocalDate.parse(it.day).isBefore(oldest) }
+    val older = before >= 0
     return if (older && shown.first().day != oldest.toString()) {
         listOf(DayUsage(oldest.toString(), emptyMap())) + shown
     } else {

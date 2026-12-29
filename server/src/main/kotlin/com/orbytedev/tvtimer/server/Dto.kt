@@ -208,9 +208,10 @@ fun TimerState.toCsv(): String {
     val rows = allDays(history, settings, budget).flatMap { day ->
         ChildId.entries.map { child ->
             val used = day.usedSec[child] ?: 0
-            // A day saved before the hours were kept, which also has no limit, has no hours. That is not zero.
+            // Hours that do not add up to the time watched are left out: part of it was counted before the hours
+            // were kept, or while the clock was wrong.
             val byHour = day.hourSec[child].orEmpty()
-            val hoursKnown = day.limitSec.isNotEmpty()
+            val hoursKnown = byHour.values.sum() >= used
             listOf(day.day, child.displayName, minutes(used)) +
                 listOf(day.allowedSec[child], day.limitSec[child], day.bonusSec[child]).map { it?.let(::minutes).orEmpty() } +
                 (0..23).map { hour -> if (hoursKnown) minutes(byHour[hour] ?: 0) else "" }

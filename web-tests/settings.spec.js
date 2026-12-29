@@ -301,6 +301,24 @@ test('chosen dates can be typed in', async ({ page }) => {
   await expect(page.locator('#bars button')).toHaveCount(2);
 });
 
+test('dates chosen the wrong way round change places', async ({ page }) => {
+  await open(page, '#history', records);
+  await button(page, 'Tuỳ chọn').click();
+  await page.locator('#to').fill('2026-12-28');
+  await page.locator('#from').fill('2026-12-29');
+  await expect(page.locator('#from')).toHaveValue('2026-12-28');
+  await page.locator('#from').fill('2026-11-01');
+  await expect(page.locator('#to')).toHaveValue('2026-12-29');
+});
+
+test('opening the page straight on the history raises no error', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await open(page, '#history', records);
+  await expect(page.locator('#total')).not.toHaveText('');
+  expect(errors).toEqual([]);
+});
+
 test('the history can show the other kid', async ({ page }) => {
   await openWeek(page);
   await page.locator('#tabs').getByRole('button', { name: 'Sóc' }).click();

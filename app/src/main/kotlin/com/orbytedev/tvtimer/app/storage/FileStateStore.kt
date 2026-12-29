@@ -21,21 +21,32 @@ class FileStateStore(dir: File) : StateStore {
     /** Nội dung đang nằm trong `history.json`. */
     private var archived: List<DayUsage> = emptyList()
 
+    /** Những ngày trong `history.json` mà bên gọi không biết, vì `state.json` mất nên [load] không trả về. */
+    private var orphaned: List<DayUsage> = emptyList()
+
     override fun load(): PersistedState? {
-        val state = file.read() ?: return null
+        val state = file.read()
         archived = archive.read().orEmpty()
+        orphaned = if (state == null) archived else emptyList()
+        if (state == null) return null
         val recent = state.history.mapTo(HashSet()) { it.day }
         val history = archived.filterNot { it.day in recent } + state.history
         return state.copy(history = history.sortedBy { it.day })
     }
 
     override fun save(state: PersistedState) {
-        val older = state.history.dropLast(HISTORY_DAYS)
+        val known = state.history.mapTo(HashSet()) { it.day }
+        val history = if (orphaned.isEmpty()) {
+            state.history
+        } else {
+            (orphaned.filterNot { it.day in known } + state.history).sortedBy { it.day }
+        }
+        val older = history.dropLast(HISTORY_DAYS)
         // Danh sách rỗng không ghi đè: không có lúc nào cần xoá lịch sử.
         if (older.isNotEmpty() && older != archived) {
             archive.write(older)
             archived = older
         }
-        file.write(state.copy(history = state.history.takeLast(HISTORY_DAYS)))
+        file.write(state.copy(history = history.takeLast(HISTORY_DAYS)))
     }
 }
