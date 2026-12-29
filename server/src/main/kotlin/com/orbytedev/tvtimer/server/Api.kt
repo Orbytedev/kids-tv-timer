@@ -42,7 +42,7 @@ private val PORT = Regex(""":\d*$""")
 /**
  * Keeps pages from elsewhere away from the API. A browser sends Origin with every cross-site POST. A page whose
  * own domain name was repointed at the TV (DNS rebinding) passes that check, so names are refused as well: the
- * phone reaches the TV by its address.
+ * phone reaches the TV by its address or by [TV_HOSTNAME], which no public DNS server can point anywhere.
  */
 private val SameSiteOnly = createApplicationPlugin("SameSiteOnly") {
     onCall { call ->
@@ -56,15 +56,20 @@ private val SameSiteOnly = createApplicationPlugin("SameSiteOnly") {
 
 private fun isAddress(host: String): Boolean {
     val name = host.replace(PORT, "")
-    return name.equals("localhost", ignoreCase = true) || IPV4.matches(name) || BRACKETED_IPV6.matches(name)
+    return name.equals("localhost", ignoreCase = true) || name.equals(TV_HOSTNAME, ignoreCase = true) || IPV4.matches(name) || BRACKETED_IPV6.matches(name)
 }
 
 /** The phone page and its API. The page itself is in the `web` resource directory. */
-fun Application.parentApi(controller: TimerController, pin: PinAuth, code: CodeAuth) {
+fun Application.parentApi(
+    controller: TimerController,
+    pin: PinAuth,
+    code: CodeAuth,
+    localName: () -> String? = { null },
+) {
     install(SameSiteOnly)
     routing {
         get("/api/status") {
-            call.respondJson(StatusDto(withContext(Dispatchers.IO) { pin.isPinSet() }))
+            call.respondJson(StatusDto(withContext(Dispatchers.IO) { pin.isPinSet() }, localName()))
         }
         post("/api/setup") {
             val body = receiveJson<SetupDto>() ?: return@post

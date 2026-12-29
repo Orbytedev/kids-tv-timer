@@ -5,7 +5,7 @@
 ## Trước khi cài
 
 1. Cắm mạng cho TV. Chưa có PIN thì TV bị che kín, không có mạng thì điện thoại không tạo được PIN và remote không vào được Cài đặt để sửa.
-2. Đặt IP cố định cho TV trong trang quản trị router (mục đặt chỗ DHCP), để địa chỉ trên điện thoại không đổi.
+2. Đặt IP cố định cho TV trong trang quản trị router (mục đặt chỗ DHCP), để điện thoại không hiểu tên `tv.local` vẫn dùng được địa chỉ cũ.
 3. Bật gỡ lỗi trên TV: Cài đặt → Tuỳ chọn thiết bị → Giới thiệu, bấm "Bản dựng" 7 lần, rồi vào Tuỳ chọn nhà phát triển → bật Gỡ lỗi USB.
 
 ## Cài
@@ -26,6 +26,12 @@ Lần đầu TV hỏi cho phép gỡ lỗi thì chọn "Luôn cho phép". Lệnh
 1. TV hiện "Cài đặt lần đầu". Dùng điện thoại quét mã QR, nhập 6 số đang hiện trên TV và tạo PIN (4 đến 6 số).
 2. Trang hiện "Mã cho TV": thêm vào ứng dụng xác thực (ví dụ Google Authenticator). Mã 6 số trong đó dùng để mở chế độ bố mẹ trên TV.
 3. Điện thoại thứ hai mở cùng địa chỉ, nhập PIN, rồi bấm "Mã cho TV" để thêm mã.
+
+## Địa chỉ trang điều khiển
+
+Mở `http://tv.local:8080` trên điện thoại rồi lưu bookmark: địa chỉ này không đổi khi TV đổi IP. iPhone, iPad, Mac và Android từ 12 trở lên hiểu tên này. Quét mã QR (dùng IP) thì trang tự chuyển sang `tv.local` nếu điện thoại hiểu được; điện thoại đã đăng nhập bằng IP phải nhập PIN thêm một lần.
+
+Không mở được thì dùng địa chỉ IP. Nguyên nhân thường gặp: điện thoại đang bật VPN, router chặn multicast giữa Wi-Fi và dây mạng, hoặc trong nhà có máy khác tên `tv` (khi đó TV chỉ hiện IP).
 
 ## Khi bị kẹt
 

@@ -2,6 +2,7 @@
 
 const POLL_MS = 2000;
 const TIMEOUT_MS = 5000;
+const NAME_TIMEOUT_MS = 3000;
 const STEP_MIN = 15;
 const MAX_LIMIT_MIN = 1440;
 
@@ -50,10 +51,30 @@ function show(name) {
 
 // ---- Vào trang, đăng nhập, cài đặt lần đầu ----
 
+// Mở bằng IP mà điện thoại hiểu được tên của TV thì chuyển sang tên: bookmark và đăng nhập không mất khi
+// TV đổi IP. Không hiểu (Android cũ) thì ở lại, không báo gì.
+async function movedToName(name) {
+  if (!name || !/^\d{1,3}(\.\d{1,3}){3}$/.test(location.hostname)) return false;
+  const origin = `${location.protocol}//${name}${location.port ? ':' + location.port : ''}`;
+  const abort = new AbortController();
+  const deadline = setTimeout(() => abort.abort(), NAME_TIMEOUT_MS);
+  try {
+    // no-cors: chỉ cần biết có tới được hay không, không đọc câu trả lời.
+    await fetch(origin + '/api/status', { mode: 'no-cors', cache: 'no-store', signal: abort.signal });
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(deadline);
+  }
+  location.replace(origin + location.pathname);
+  return true;
+}
+
 async function boot() {
   try {
     const status = await api('/api/status');
     if (status.status !== 200) throw new Error('status ' + status.status);
+    if (await movedToName(status.data.localName)) return;
     if (!status.data.pinSet) return show('setup');
     const current = await api('/api/state');
     if (current.status === 401) return show('login');

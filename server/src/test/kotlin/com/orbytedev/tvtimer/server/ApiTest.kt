@@ -261,10 +261,10 @@ class ApiTest {
     fun `only an address or localhost is accepted as Host`() = api { client ->
         suspend fun statusFor(host: String) =
             client.get("/api/status") { header(HttpHeaders.Host, host) }.status
-        for (host in listOf("192.168.1.20:8080", "192.168.1.20", "localhost:8080", "LOCALHOST", "[::1]:8080", "[fe80::1]")) {
+        for (host in listOf("192.168.1.20:8080", "192.168.1.20", "localhost:8080", "LOCALHOST", "tv.local:8080", "TV.local", "[::1]:8080", "[fe80::1]")) {
             assertEquals(host, HttpStatusCode.OK, statusFor(host))
         }
-        for (host in listOf("evil.example:8080", "evil.example", "192.168.1.20.evil.example", "localhost.evil.example", "")) {
+        for (host in listOf("evil.example:8080", "evil.example", "192.168.1.20.evil.example", "localhost.evil.example", "tv.local.evil.example", "nottv.local", "")) {
             assertEquals(host, HttpStatusCode.Forbidden, statusFor(host))
         }
         // DNS rebinding: the page's own name points at the TV, so Origin and Host agree.
@@ -275,6 +275,15 @@ class ApiTest {
         }
         assertEquals(HttpStatusCode.Forbidden, rebound.status)
         assertEquals(null, rebound.headers[HttpHeaders.SetCookie])
+    }
+
+    @Test
+    fun `status names the host name only while the TV holds it`() = testApplication {
+        var held: String? = TV_HOSTNAME
+        application { parentApi(controller, pin, FakeCodeAuth()) { held } }
+        assertJson("""{"pinSet":true,"localName":"tv.local"}""", client.get("/api/status"))
+        held = null
+        assertJson("""{"pinSet":true}""", client.get("/api/status"))
     }
 
     @Test

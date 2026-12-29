@@ -31,6 +31,7 @@ class DevServer(
     port: Int = 8080,
     private var pinSet: Boolean = true,
     private var clockBehind: Boolean = false,
+    private val localName: String? = null,
 ) : AutoCloseable {
     private var pin = PIN
     private var wrongLogins = 0
@@ -63,7 +64,7 @@ class DevServer(
             return exchange.reply(403)
         }
         when {
-            path == "/api/status" && !post -> exchange.reply(200, """{"pinSet":$pinSet}""")
+            path == "/api/status" && !post -> exchange.reply(200, """{"pinSet":$pinSet${localName?.let { ",\"localName\":\"$it\"" }.orEmpty()}}""")
             path == "/api/setup" && post -> setUp(exchange, body)
             path == "/api/login" && post -> login(exchange, body)
             !loggedIn(exchange) -> exchange.reply(401)
