@@ -26,6 +26,10 @@ data class Budget(
 @Serializable
 data class LimitFloor(val floorSec: Long, val limitSec: Long)
 
+/** What each child watched on a day that has ended. */
+@Serializable
+data class DayUsage(val day: String, val usedSec: Map<ChildId, Long>)
+
 sealed interface Session {
     data object Choosing : Session
     data class WaitingApproval(val viewers: Set<ChildId>) : Session
@@ -45,6 +49,11 @@ data class TimerState(
     val clockBehind: Boolean = false,
     /** Who was watching when the TV was locked, for unlocking to resume. Not saved. */
     val lockedViewers: Set<ChildId> = emptySet(),
+    /**
+     * Ended days, oldest first, at most a week of entries. A day the TV was off is missing. It can also hold the day
+     * in [budget], after a reset. Read it through [recentDays].
+     */
+    val history: List<DayUsage> = emptyList(),
 )
 
 fun defaultSettings(): Settings = Settings(
