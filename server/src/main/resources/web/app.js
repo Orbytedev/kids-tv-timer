@@ -139,11 +139,15 @@ function showTotpField() {
 
 $('use-totp').addEventListener('click', showTotpField);
 
+// Màn đăng nhập không hỏi TV định kỳ, còn TV đóng kết nối rảnh sau 45 giây, nên lần bấm Vào có thể
+// đi trên kết nối đã chết. Gửi lại một lần là qua kết nối mới.
+const login = (body) => api('/api/login', body).catch(() => api('/api/login', body));
+
 submitForm($('login'), async () => {
   const body = { pin: $('pin').value };
   const code = $('totp-code').value.trim();
   if (!$('totp-field').hidden && code) body.code = code;
-  const result = await api('/api/login', body);
+  const result = await login(body);
   if (result.status === 429) {
     showTotpField();
     if (!body.code) return retryText(result.data) + ', hoặc nhập thêm mã xác thực';
