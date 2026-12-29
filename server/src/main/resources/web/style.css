@@ -186,6 +186,13 @@ button.nav .title { font-weight: 700; }
 #bedtime-row, #bedtime-note { padding: 12px 0; }
 .danger { min-height: 50px; border: 2px solid #9B2C20; border-radius: 14px; background: transparent; color: #9B2C20; }
 .destroy { background: #9B2C20; color: #FFFFFF; }
+/* Hộp chọn đăng xuất và đặt PIN mới. */
+.sheet { gap: 10px; text-align: center; }
+.sheet > strong { text-align: left; }
+.sheet button { min-height: 50px; border-radius: 14px; }
+.sheet .plain { min-height: 44px; background: transparent; }
+.sheet label { font-size: 15px; font-weight: 700; text-align: left; }
+.sheet input { width: 100%; height: 52px; border: 2px solid #8F86C4; border-radius: 14px; background: #FFFFFF; color: #1A1533; font-size: 24px; text-align: center; letter-spacing: 8px; }
 
 #tabs { gap: 8px; }
 #tabs button { height: 46px; border: 2px solid var(--kid); border-radius: 14px; background: #FFFFFF; font-size: 17px; font-weight: 800; }

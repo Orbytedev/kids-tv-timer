@@ -307,27 +307,55 @@ class ApiTest {
     }
 
     @Test
-    fun `logout all needs a session`() = api { client ->
-        assertEquals(HttpStatusCode.Unauthorized, client.send("/api/logout-all", "{}").status)
-        assertTrue(!pin.revoked)
+    fun `logging out needs a session`() = api { client ->
+        for (path in listOf("/api/logout", "/api/logout-all")) {
+            assertEquals(HttpStatusCode.Unauthorized, client.send(path, """{"pin":"2468","newPin":"1357"}""").status)
+        }
+        assertTrue(pin.revokedTokens.isEmpty() && pin.pinChanges.isEmpty())
     }
 
     @Test
-    fun `logout all revokes and clears this phone's cookie`() = api { client ->
+    fun `logout revokes only this phone's token and clears its cookie`() = api { client ->
         client.logIn()
-        val response = client.send("/api/logout-all", "{}")
+        val response = client.send("/api/logout", "{}")
         assertEquals(HttpStatusCode.NoContent, response.status)
-        assertTrue(pin.revoked)
+        assertEquals(listOf(FakePinAuth.TOKEN), pin.revokedTokens)
+        assertTrue(!pin.revoked)
+        val cookie = response.headers[HttpHeaders.SetCookie].orEmpty()
+        assertTrue(cookie, cookie.startsWith("kt_session=;") && "Max-Age=0" in cookie)
+    }
+
+    @Test
+    fun `logout all changes the pin and clears this phone's cookie`() = api { client ->
+        client.logIn()
+        val response = client.send("/api/logout-all", """{"pin":"2468","newPin":"1357"}""")
+        assertEquals(HttpStatusCode.NoContent, response.status)
+        assertEquals(listOf("2468" to "1357"), pin.pinChanges)
         val cookie = response.headers[HttpHeaders.SetCookie].orEmpty()
         assertTrue(cookie, cookie.startsWith("kt_session=;") && "Max-Age=0" in cookie)
         assertEquals(HttpStatusCode.Unauthorized, client.get("/api/state").status)
     }
 
     @Test
+    fun `logout all says what is wrong and keeps this phone signed in`() = api { client ->
+        client.logIn()
+        suspend fun change(body: String) = client.send("/api/logout-all", body)
+        // 403, không phải 401: trang phải phân biệt sai PIN cũ với máy đã bị đăng xuất.
+        assertEquals(HttpStatusCode.Forbidden, change("""{"pin":"0000","newPin":"1357"}""").status)
+        assertEquals(HttpStatusCode.BadRequest, change("""{"pin":"2468","newPin":"12"}""").status)
+        assertEquals(HttpStatusCode.BadRequest, change("{}").status)
+        pin.lockedSec = 300
+        val locked = change("""{"pin":"2468","newPin":"1357"}""")
+        assertEquals(HttpStatusCode.TooManyRequests, locked.status)
+        assertEquals("""{"retryAfterSec":300}""", locked.bodyAsText())
+        assertEquals(HttpStatusCode.OK, client.get("/api/state").status)
+    }
+
+    @Test
     fun `posts from another origin are refused`() = api { client ->
         client.logIn()
         for (origin in listOf("http://evil.example", "http://localhost:9999", "null")) {
-            for (path in listOf("/api/command", "/api/login", "/api/setup", "/api/logout-all")) {
+            for (path in listOf("/api/command", "/api/login", "/api/setup", "/api/logout", "/api/logout-all")) {
                 val response = client.send(path, """{"type":"LOCK_NOW","pin":"2468"}""", origin)
                 assertEquals("$origin $path", HttpStatusCode.Forbidden, response.status)
                 assertEquals(null, response.headers[HttpHeaders.SetCookie])

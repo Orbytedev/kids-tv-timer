@@ -126,15 +126,26 @@ class DevServerTest {
         assertTrue(body.contains(""""remainingSec":3600"""))
     }
 
-    @Test fun `logout all signs this phone out and the pin still works`() {
+    @Test fun `logout signs this phone out and the pin still works`() {
         start()
         login()
-        val old = cookie
-        assertEquals(204, request("/api/logout-all", "{}").statusCode())
-        cookie = old
+        assertEquals(204, request("/api/logout", "{}").statusCode())
         assertEquals(401, request("/api/state").statusCode())
         login()
         assertEquals(200, request("/api/state").statusCode())
+    }
+
+    @Test fun `logout all asks for the old pin and switches to the new one`() {
+        start()
+        login()
+        val old = cookie
+        assertEquals(403, request("/api/logout-all", """{"pin":"0000","newPin":"1357"}""").statusCode())
+        assertEquals(400, request("/api/logout-all", """{"pin":"2468","newPin":"2468"}""").statusCode())
+        assertEquals(204, request("/api/logout-all", """{"pin":"2468","newPin":"1357"}""").statusCode())
+        cookie = old
+        assertEquals(401, request("/api/state").statusCode())
+        assertEquals(401, request("/api/login", """{"pin":"2468"}""").statusCode())
+        assertEquals(204, request("/api/login", """{"pin":"1357"}""").statusCode())
     }
 
     @Test fun `a locked pin login can still use the authenticator code`() {

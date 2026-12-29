@@ -44,6 +44,13 @@ sealed interface LoginResult {
     data class LockedOut(val seconds: Long) : LoginResult
 }
 
+sealed interface PinChange {
+    data object Ok : PinChange
+    data object Wrong : PinChange // sai PIN cũ
+    data object Invalid : PinChange // PIN mới không đúng dạng, hoặc trùng PIN cũ
+    data class LockedOut(val seconds: Long) : PinChange
+}
+
 interface PinAuth {
     fun isPinSet(): Boolean
     fun setupCode(): String? // null khi đã có PIN
@@ -54,7 +61,11 @@ interface PinAuth {
     /** Lối vào khi [login] bị khoá: PIN kèm mã trong ứng dụng xác thực. */
     fun loginWithCode(pin: String, code: String, client: String): LoginResult
     fun isValidToken(token: String): Boolean
-    fun revokeAllTokens()
+    /** Đăng xuất một máy. */
+    fun revokeToken(token: String)
+
+    /** Đổi PIN và đăng xuất mọi máy trong một lần ghi. Chỉ gọi cho máy đã đăng nhập. */
+    fun changePin(oldPin: String, newPin: String, client: String): PinChange
 }
 
 enum class CodeResult { OK, WRONG, REUSED, LOCKED_OUT }

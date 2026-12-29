@@ -74,10 +74,8 @@ class DevServer(
             path == "/api/setup" && post -> setUp(exchange, body)
             path == "/api/login" && post -> login(exchange, body)
             !loggedIn(exchange) -> exchange.reply(401)
-            path == "/api/logout-all" && post -> {
-                tokenRevoked = true
-                exchange.reply(204)
-            }
+            path == "/api/logout" && post -> signOut(exchange)
+            path == "/api/logout-all" && post -> changePin(exchange, body)
             path == "/api/state" && !post -> exchange.reply(200, state())
             path == "/api/update" -> {
                 if (post) updatePhase = "CONFIRM_ON_TV"
@@ -121,6 +119,21 @@ class DevServer(
     private fun signIn(exchange: HttpExchange) {
         tokenRevoked = false
         exchange.responseHeaders.add("Set-Cookie", "kt_session=$TOKEN; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000")
+        exchange.reply(204)
+    }
+
+    private fun changePin(exchange: HttpExchange, body: String) {
+        val newPin = body.field("newPin").orEmpty()
+        if (body.field("pin") != pin) return exchange.reply(403)
+        if (newPin == pin || !newPin.matches(Regex("\\d{4,6}"))) return exchange.reply(400)
+        pin = newPin
+        tokenRevoked = true
+        signOut(exchange)
+    }
+
+    // Server giả chỉ có một token, nên đăng xuất một máy chỉ là xoá cookie của máy đó.
+    private fun signOut(exchange: HttpExchange) {
+        exchange.responseHeaders.add("Set-Cookie", "kt_session=; Path=/; Max-Age=0")
         exchange.reply(204)
     }
 

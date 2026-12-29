@@ -8,6 +8,7 @@ import com.orbytedev.tvtimer.core.Command
 import com.orbytedev.tvtimer.core.CommandResult
 import com.orbytedev.tvtimer.core.LoginResult
 import com.orbytedev.tvtimer.core.PinAuth
+import com.orbytedev.tvtimer.core.PinChange
 import com.orbytedev.tvtimer.core.Session
 import com.orbytedev.tvtimer.core.TimerController
 import com.orbytedev.tvtimer.core.TimerState
@@ -51,11 +52,24 @@ class FakePinAuth(var pinSet: Boolean = true) : PinAuth {
     override fun loginWithCode(pin: String, code: String, client: String): LoginResult =
         attempt(client, pinSet && pin == "2468" && code == "654321", locked = null)
 
-    override fun revokeAllTokens() {
-        revoked = true
+    val revokedTokens = mutableListOf<String>()
+    val pinChanges = mutableListOf<Pair<String, String>>()
+
+    override fun revokeToken(token: String) {
+        revokedTokens += token
     }
 
-    override fun isValidToken(token: String) = !revoked && token == TOKEN
+    override fun changePin(oldPin: String, newPin: String, client: String): PinChange {
+        clients += client
+        lockedSec?.let { return PinChange.LockedOut(it) }
+        if (oldPin != "2468") return PinChange.Wrong
+        if (newPin == oldPin || newPin.length !in 4..6) return PinChange.Invalid
+        pinChanges += oldPin to newPin
+        revoked = true
+        return PinChange.Ok
+    }
+
+    override fun isValidToken(token: String) = !revoked && token == TOKEN && token !in revokedTokens
 
     private fun attempt(client: String, correct: Boolean, locked: Long? = lockedSec): LoginResult {
         clients += client

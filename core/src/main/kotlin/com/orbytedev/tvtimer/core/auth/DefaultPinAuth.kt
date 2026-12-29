@@ -4,6 +4,7 @@ import com.orbytedev.tvtimer.core.AuthData
 import com.orbytedev.tvtimer.core.AuthStore
 import com.orbytedev.tvtimer.core.LoginResult
 import com.orbytedev.tvtimer.core.PinAuth
+import com.orbytedev.tvtimer.core.PinChange
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
@@ -40,6 +41,10 @@ class DefaultPinAuth(
     private val codeLimits = ClientLimits(monotonicSec)
     private val sharedLimit =
         AttemptLimiter(SHARED_LOCK_SEC, SHARED_MAX_LOCK_SEC, SHARED_MAX_FAILURES, monotonicSec)
+    // Đổi PIN có giới hạn chung riêng: người chưa đăng nhập không làm đầy được, nên không chặn được
+    // bố mẹ đăng xuất mọi máy.
+    private val changeLimit =
+        AttemptLimiter(SHARED_LOCK_SEC, SHARED_MAX_LOCK_SEC, SHARED_MAX_FAILURES, monotonicSec)
     private val newSetupCode by lazy { "%06d".format(java.util.Locale.ROOT, random.nextInt(1_000_000)) }
 
     override fun isPinSet(): Boolean = synchronized(store) { store.load()?.pinHash != null }
@@ -50,11 +55,9 @@ class DefaultPinAuth(
         if (isPinSet()) return LoginResult.Wrong
         lockedOut(client)?.let { return it }
         if (!matches(code.toByteArray(), newSetupCode.toByteArray())) return wrong(client)
-        if (pin.length !in 4..6 || pin.any { it !in '0'..'9' }) return LoginResult.Wrong
+        if (!wellFormed(pin)) return LoginResult.Wrong
         succeed(client)
-        val salt = randomBytes(SALT_BYTES)
-        val data = store.load() ?: newAuthData(random)
-        issueToken(data.copy(pinHash = encode(hashPin(pin, salt)), pinSalt = encode(salt)))
+        issueToken(withPin(store.load() ?: newAuthData(random), pin))
     }
 
     override fun login(pin: String, client: String): LoginResult = synchronized(store) {
@@ -88,9 +91,34 @@ class DefaultPinAuth(
         store.load()?.tokenHashes.orEmpty().any { matches(hash, decode(it)) }
     }
 
-    override fun revokeAllTokens(): Unit = synchronized(store) {
+    override fun revokeToken(token: String): Unit = synchronized(store) {
         val data = store.load() ?: return
-        store.save(data.copy(tokenHashes = emptyList()))
+        val hash = sha256(token)
+        store.save(data.copy(tokenHashes = data.tokenHashes.filterNot { matches(hash, decode(it)) }))
+    }
+
+    override fun changePin(oldPin: String, newPin: String, client: String): PinChange = synchronized(store) {
+        maxOf(pinLimits.lockedSec(client), changeLimit.remainingLockSec())
+            .takeIf { it > 0 }
+            ?.let { return PinChange.LockedOut(it) }
+        val data = store.load() ?: return PinChange.Wrong
+        if (!pinMatches(data, oldPin)) {
+            pinLimits.fail(client)
+            changeLimit.fail()
+            return PinChange.Wrong
+        }
+        pinLimits.succeed(client)
+        changeLimit.succeed()
+        if (!wellFormed(newPin) || newPin == oldPin) return PinChange.Invalid
+        store.save(withPin(data, newPin).copy(tokenHashes = emptyList()))
+        PinChange.Ok
+    }
+
+    private fun wellFormed(pin: String) = pin.length in 4..6 && pin.all { it in '0'..'9' }
+
+    private fun withPin(data: AuthData, pin: String): AuthData {
+        val salt = randomBytes(SALT_BYTES)
+        return data.copy(pinHash = encode(hashPin(pin, salt)), pinSalt = encode(salt))
     }
 
     private fun lockedOut(client: String): LoginResult.LockedOut? =

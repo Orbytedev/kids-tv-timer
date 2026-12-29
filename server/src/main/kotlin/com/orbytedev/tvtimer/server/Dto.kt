@@ -27,6 +27,10 @@ data class SetupDto(val code: String, val pin: String)
 @Serializable
 data class LoginDto(val pin: String, val code: String? = null)
 
+/** Đăng xuất mọi máy: PIN đang dùng và PIN mới. */
+@Serializable
+data class ChangePinDto(val pin: String, val newPin: String)
+
 @Serializable
 data class RetryDto(val retryAfterSec: Long)
 
