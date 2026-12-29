@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Test cả app trên máy ảo Android TV đang chạy (job `emulator` trong CI). Cài lại app từ đầu và khởi
+# động lại máy, nên đừng chạy trên TV đang dùng.
+set -euo pipefail
+
+PACKAGE=com.orbytedev.tvtimer
+SERVICE=$PACKAGE/$PACKAGE.app.TimerAccessibilityService
+OUT=build/e2e
+mkdir -p "$OUT"
+
+collect() {
+  code=$?
+  set +e
+  adb wait-for-device
+  adb logcat -d > "$OUT/logcat.txt"
+  adb exec-out screencap -p > "$OUT/last-screen.png"
+  adb pull /sdcard/e2e-failures "$OUT/"
+  adb pull /sdcard/walkthrough.mp4 walkthrough.mp4
+  exit "$code"
+}
+trap collect EXIT
+
+fail() {
+  echo "::error title=End-to-end::$1"
+  exit 1
+}
+
+# Chờ tới 3 phút cho một lệnh thành công.
+wait_for() {
+  local what=$1
+  shift
+  for _ in $(seq 180); do
+    if "$@" > /dev/null 2>&1; then return 0; fi
+    sleep 1
+  done
+  fail "Timed out waiting for $what"
+}
+
+server_answers() { curl --fail --silent --max-time 5 http://127.0.0.1:8080/api/status; }
+booted() { [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; }
+app_has_focus() { adb shell dumpsys window windows | grep -E "mCurrentFocus=.*$PACKAGE"; }
+
+adb logcat -G 8M
+
+echo "== Các test trên máy"
+./gradlew :app:connectedDebugAndroidTest \
+  "-Pandroid.testInstrumentationRunnerArguments.notClass=$PACKAGE.app.EndToEndTest"
+
+echo "== EndToEndTest trên bản cài mới"
+# connectedDebugAndroidTest đã gỡ app, nên lần cài này bắt đầu từ lúc chưa có PIN.
+./gradlew :app:installDebug :app:installDebugAndroidTest
+report=$(adb shell am instrument -w -e class "$PACKAGE.app.EndToEndTest" \
+  "$PACKAGE.test/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r')
+echo "$report"
+if ! passed=$(grep -E '^OK \([1-9][0-9]* tests?\)' <<< "$report"); then
+  # Annotation là thứ đọc được mà không phải tải log, nên đưa phần lỗi đầu tiên vào đó.
+  fail "$(grep -A12 -m1 -E '^(There w|Error in|INSTRUMENTATION|[0-9]+\) )' <<< "$report" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+fi
+echo "::notice title=End-to-end tests::$passed"
+
+echo "== Khởi động lại TV"
+# Instrumentation kết thúc là app bị dừng hẳn và service bị gỡ khỏi danh sách, nên bật lại như bố mẹ làm.
+adb shell settings put secure enabled_accessibility_services "$SERVICE"
+adb shell settings put secure accessibility_enabled 1
+adb forward tcp:8080 tcp:8080
+wait_for "the web server before the reboot" server_answers
+# Cho cài đặt và dữ liệu kịp xuống đĩa.
+sleep 10
+adb shell sync
+adb reboot
+adb wait-for-device
+wait_for "the TV to boot" booted
+adb forward tcp:8080 tcp:8080
+
+# Từ đây không ai bật gì: web server chỉ trả lời khi service tự chạy lại.
+wait_for "the service to start by itself" server_answers
+wait_for "the app's screen to be in front" app_has_focus
+adb exec-out screencap -p > "$OUT/after-reboot.png"
+jar=$(mktemp)
+curl --fail --silent --max-time 10 -c "$jar" -H 'Content-Type: application/json' \
+  -d '{"pin":"2468"}' http://127.0.0.1:8080/api/login > /dev/null
+state=$(curl --fail --silent --max-time 10 -b "$jar" http://127.0.0.1:8080/api/state)
+grep -q '"session":"CHOOSING"' <<< "$state" || fail "After the reboot the TV is not at the pick screen: $state"
+echo "::notice title=Reboot::Service tự chạy lại và hiện màn hình chọn"

@@ -1,0 +1,238 @@
+package com.orbytedev.tvtimer.app
+
+import android.os.SystemClock
+import android.view.KeyEvent
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.orbytedev.tvtimer.app.EmulatorDevice.await
+import com.orbytedev.tvtimer.app.EmulatorDevice.shell
+import com.orbytedev.tvtimer.core.ChildId
+import com.orbytedev.tvtimer.core.Session
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TestRule
+import org.junit.runner.RunWith
+import org.junit.runners.model.Statement
+import java.time.LocalTime
+
+private const val PICK = "Ai đang xem nào?"
+private const val LOCKED = "Bố mẹ tạm khoá TV rồi"
+private const val BEDTIME = "Đến giờ đi ngủ rồi!"
+private const val WAITING = "Chờ bố mẹ một chút nhé!"
+private const val SETUP = "Cài đặt lần đầu"
+
+/** Ảnh chụp lúc test hỏng, để CI lấy về. */
+private const val FAILURES = "/sdcard/e2e-failures"
+
+/**
+ * Từng luật của app trên bản đã ráp: điện thoại là các lời gọi HTTP, remote là phím bơm vào,
+ * còn màn hình TV được đọc bằng chữ đang hiện.
+ *
+ * Trong CI (`scripts/tv-e2e.sh`) test chạy trên bản vừa cài, nên phần đặt PIN cũng được đi qua.
+ */
+@RunWith(AndroidJUnit4::class)
+class EndToEndTest {
+    private val graph = AppGraph.get(InstrumentationRegistry.getInstrumentation().targetContext)
+    private val phone = Phone()
+    private val session get() = graph.runtime.state.value.session
+
+    @get:Rule
+    val device = TestRule { base, description ->
+        object : Statement() {
+            override fun evaluate() {
+                try {
+                    EmulatorDevice.enableService()
+                    base.evaluate()
+                } catch (e: Throwable) {
+                    shell("mkdir -p $FAILURES")
+                    shell("screencap -p $FAILURES/${description.methodName}.png")
+                    throw AssertionError("${e.message}\nOn the TV: ${TvScreenReader.texts()}", e)
+                } finally {
+                    EmulatorDevice.restoreSettings()
+                }
+            }
+        }
+    }
+
+    /** Mỗi test bắt đầu ở màn hình chọn, đủ giờ, không giờ đi ngủ, không cần duyệt. */
+    @Before
+    fun aNewDayAtThePickScreen() {
+        val setupCode = graph.pin.shownSetupCode.value
+        if (setupCode != null) {
+            sees(SETUP)
+            sees("Mã cài đặt " + setupCode.toList().joinToString(" "))
+        }
+        phone.signIn(setupCode)
+        await("the TV's address") { graph.lan.url.value != null }
+        phone.command("ENTER_PARENT_MODE")
+        phone.command("SET_BEDTIME", "on" to false)
+        phone.command("SET_APPROVAL_REQUIRED", "on" to false)
+        phone.command("RESET_DAY")
+        phone.command("EXIT_PARENT_MODE")
+        pickScreen()
+        assertFalse(TvScreenReader.shows(SETUP))
+    }
+
+    @Test
+    fun aKidPicksAndThePickScreenGoesAway() {
+        pickCoca()
+    }
+
+    @Test
+    fun theParentLockHoldsUntilThePhoneUnlocks() {
+        phone.command("LOCK_NOW")
+        sees(LOCKED)
+
+        press(KeyEvent.KEYCODE_HOME)
+        sees(LOCKED)
+        openSettings()
+        await("Settings to be sent home") { !resumedActivity().contains("settings", ignoreCase = true) }
+        sees(LOCKED)
+        assertEquals(Session.Locked, session)
+
+        phone.command("UNLOCK")
+        pickScreen()
+
+        // Khoá lúc đang xem thì mở ra là xem tiếp.
+        pickCoca()
+        phone.command("LOCK_NOW")
+        sees(LOCKED)
+        phone.command("UNLOCK")
+        watching(ChildId.CHI)
+        gone(LOCKED)
+    }
+
+    @Test
+    fun theParentUnlocksWithTheCodeOnTheRemote() {
+        phone.command("LOCK_NOW")
+        sees(LOCKED)
+        press(KeyEvent.KEYCODE_DPAD_CENTER) // "Bố mẹ mở khoá"
+        sees("Mã của bố mẹ")
+        phone.totp().forEach { press(KeyEvent.KEYCODE_0 + (it - '0'), pause = 300) }
+        await("parent mode") { session is Session.ParentMode }
+        gone(LOCKED)
+    }
+
+    @Test
+    fun settingsIsSentHomeWhileWatching() {
+        pickCoca()
+
+        openSettings()
+        await("Settings to be blocked") {
+            onMain { TimerAccessibilityService.instance!!.lastBlocked }.orEmpty().contains("settings")
+        }
+        sees("Phần này của bố mẹ")
+        await("Settings to be sent home") { !resumedActivity().contains("settings", ignoreCase = true) }
+        watching(ChildId.CHI)
+    }
+
+    @Test
+    fun bedtimeLocksTheTvUntilThePhoneUnlocks() {
+        // Giờ đi ngủ sớm nhất đặt được là 12:00, nên CI chỉnh múi giờ máy ảo sang buổi chiều.
+        val now = LocalTime.now()
+        check(now.hour >= 12 || now.hour < 6) { "Set the device's clock to the afternoon, it is $now" }
+        pickCoca()
+
+        phone.command("SET_BEDTIME", "on" to true, "bedtimeMin" to 12 * 60)
+        sees(BEDTIME)
+
+        phone.command("UNLOCK")
+        watching(ChildId.CHI)
+        gone(BEDTIME)
+        assertTrue(JSONObject(phone.get("/api/state")).getBoolean("bedtimeSkipped"))
+    }
+
+    @Test
+    fun whenAskingFirstTheParentSaysNoOrYes() {
+        phone.command("SET_APPROVAL_REQUIRED", "on" to true)
+
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        sees(WAITING)
+        phone.command("DENY")
+        pickScreen()
+        sees("Bố mẹ bảo chưa được")
+
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        sees(WAITING)
+        phone.command("APPROVE")
+        watching(ChildId.CHI)
+        gone(WAITING)
+    }
+
+    @Test
+    fun timeUpGoesBackToThePickScreenWhenThePhoneGivesTime() {
+        pickCoca()
+
+        val remaining = JSONObject(phone.get("/api/state")).getJSONArray("kids").getJSONObject(0).getLong("remainingSec")
+        phone.command("ADJUST_TIME", "child" to "CHI", "deltaMin" to -((remaining + 59) / 60).toInt())
+        sees("Coca hết giờ rồi")
+
+        phone.command("ADJUST_TIME", "child" to "CHI", "deltaMin" to 15)
+        pickScreen()
+    }
+
+    @Test
+    fun thePhonePicksTheViewerAndSeesTheTimeWatched() {
+        assertTrue(phone.get("/").contains("<html", ignoreCase = true))
+        assertTrue(JSONObject(phone.get("/api/update")).getString("current").startsWith("0.1."))
+
+        phone.command("SWITCH_VIEWER", "child" to "EM")
+        watching(ChildId.EM)
+        gone(PICK)
+
+        await("today's watching in the history") {
+            val state = JSONObject(phone.get("/api/state"))
+            val history = state.getJSONArray("history")
+            val today = history.getJSONObject(history.length() - 1)
+            state.getString("session") == "WATCHING" && today.getJSONObject("usedSec").getLong("EM") > 0
+        }
+    }
+
+    private fun pickScreen() {
+        sees(PICK)
+        // Có tiêu điểm rồi thì phím của remote mới tới được lớp phủ.
+        await("the overlay to have focus") { onMain { TimerAccessibilityService.instance!!.overlay.blockingHasFocus } }
+    }
+
+    private fun pickCoca() {
+        press(KeyEvent.KEYCODE_DPAD_CENTER) // thẻ Coca đang được focus
+        watching(ChildId.CHI)
+        gone(PICK)
+    }
+
+    private fun watching(child: ChildId) {
+        await("$child to be watching") { session == Session.Watching(setOf(child)) }
+        await("the screen to be uncovered") { onMain { !TimerAccessibilityService.instance!!.overlay.isBlocking } }
+    }
+
+    private fun sees(text: String) = await("\"$text\" on the TV") { TvScreenReader.shows(text) }
+
+    private fun gone(text: String) = await("\"$text\" to leave the TV") { !TvScreenReader.shows(text) }
+
+    private fun openSettings() {
+        shell("am start -a android.settings.SETTINGS")
+    }
+
+    private fun press(code: Int, pause: Long = 700) {
+        shell("input keyevent $code")
+        // Cũng để qua 500 ms Android bỏ phím sau một lần bấm Home (issue #37).
+        SystemClock.sleep(pause)
+    }
+
+    private fun resumedActivity(): String {
+        val line = shell("dumpsys activity activities").lineSequence().firstOrNull { "mResumedActivity" in it }
+        return checkNotNull(line) { "no resumed activity found" }
+    }
+
+    private fun <T> onMain(block: () -> T): T {
+        var result: T? = null
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { result = block() }
+        @Suppress("UNCHECKED_CAST")
+        return result as T
+    }
+}
