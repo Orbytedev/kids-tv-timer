@@ -14,6 +14,12 @@ base64 < ~/kids-tv-timer.keystore | tr -d '\n' | pbcopy   # Linux: thay pbcopy b
 
 Dán vào [Settings > Secrets > Actions](https://github.com/Orbytedev/kids-tv-timer/settings/secrets/actions/new) với tên `DEBUG_KEYSTORE_BASE64`. Giữ file `~/kids-tv-timer.keystore` và đừng commit nó: mất khóa thì phải gỡ app trên TV rồi cài lại.
 
+## Test
+
+- `./gradlew test`: luật tính giờ, web server, giao diện TV.
+- `cd web-tests && npm ci && npm test`: trang điện thoại trong trình duyệt, với TV giả.
+- `scripts/tv-e2e.sh`: cả app trên máy ảo Android TV (CI chạy; đừng chạy trên TV đang dùng).
+
 ## Cài lên TV
 
 Hướng dẫn đầy đủ (bật gỡ lỗi, IP cố định, PIN, gỡ khi bị kẹt): [docs/cai-dat-tren-tv.md](docs/cai-dat-tren-tv.md).

@@ -1,5 +1,6 @@
 package com.orbytedev.tvtimer.app
 
+import android.os.PowerManager
 import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -141,7 +142,7 @@ class EndToEndTest {
         }
         // Dải "Phần này của bố mẹ" không nhận chạm nên không có trong cây accessibility. Đang xem thì app
         // không phủ gì, nên cửa sổ duy nhất của nó là dải này.
-        await("the parents-only notice") { PACKAGE_WINDOW.containsMatchIn(shell("dumpsys window windows")) }
+        await("the parents-only notice") { noticeIsUp() }
         sentHome()
         watching(ChildId.CHI)
     }
@@ -191,6 +192,42 @@ class EndToEndTest {
     }
 
     @Test
+    fun whenOneKidIsOutTheRemoteGoesBackToThePickScreen() {
+        pickCoca()
+        give(ChildId.CHI, -minutesLeft(ChildId.CHI))
+        sees("Coca hết giờ rồi")
+
+        focusedOn("Chọn lại")
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        pickScreen()
+    }
+
+    @Test
+    fun fiveMinutesLeftIsAnnouncedOverTheVideo() {
+        pickCoca()
+        assertFalse(noticeIsUp())
+
+        give(ChildId.CHI, 5 - minutesLeft(ChildId.CHI))
+
+        await("the warning") { noticeIsUp() }
+        watching(ChildId.CHI)
+    }
+
+    @Test
+    fun turningTheTvOffAndOnAsksWhoIsWatchingAgain() {
+        pickCoca()
+        turnTheTvOffAndOn()
+        pickScreen()
+
+        // Khoá thì tắt bật vẫn khoá.
+        phone.command("LOCK_NOW")
+        sees(LOCKED)
+        turnTheTvOffAndOn()
+        sees(LOCKED)
+        assertEquals(Session.Locked, session)
+    }
+
+    @Test
     fun thePhonePicksTheViewerAndSeesTheTimeWatched() {
         assertTrue(phone.get("/").contains("<html", ignoreCase = true))
         assertTrue(JSONObject(phone.get("/api/update")).getString("current").startsWith("0.1."))
@@ -205,6 +242,20 @@ class EndToEndTest {
             val today = history.getJSONObject(history.length() - 1)
             state.getString("session") == "WATCHING" && today.getJSONObject("usedSec").getLong("EM") > 0
         }
+    }
+
+    /** Chỉ dùng khi đang xem: lúc đó cửa sổ duy nhất app có thể có là một dải thông báo. */
+    private fun noticeIsUp() = PACKAGE_WINDOW.containsMatchIn(shell("dumpsys window windows"))
+
+    private fun turnTheTvOffAndOn() {
+        val power = InstrumentationRegistry.getInstrumentation().targetContext
+            .getSystemService(PowerManager::class.java)
+        press(KeyEvent.KEYCODE_SLEEP)
+        await("the screen to go off") { !power.isInteractive }
+        await("the app to hear it") { graph.runtime.state.value.screenOff }
+        press(KeyEvent.KEYCODE_WAKEUP)
+        await("the screen to come on") { power.isInteractive }
+        await("the app to hear it") { !graph.runtime.state.value.screenOff }
     }
 
     private fun give(child: ChildId, minutes: Int) {

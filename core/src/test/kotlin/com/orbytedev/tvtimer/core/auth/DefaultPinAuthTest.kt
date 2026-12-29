@@ -239,4 +239,17 @@ class DefaultPinAuthTest {
         val again = (auth.login("2468", PHONE) as LoginResult.Ok).token
         assertTrue(auth.isValidToken(again))
     }
+
+    // TV chỉ nhớ 512 máy gần đây. Đổi địa chỉ liên tục không được đẩy án khoá của một máy ra khỏi đó.
+    // Dùng đường mã xác thực vì ở đó không có khoá chung chặn các máy lạ.
+    @Test
+    fun changingAddressesDoesNotClearALockedPhonesLock() {
+        setUpPin()
+        repeat(5) { auth.loginWithCode("0000", "000000", PHONE) }
+        assertTrue(auth.loginWithCode("0000", "000000", PHONE) is LoginResult.LockedOut)
+
+        repeat(520) { auth.loginWithCode("0000", "000000", "10.0.${it / 256}.${it % 256}") }
+
+        assertTrue(auth.loginWithCode("0000", "000000", PHONE) is LoginResult.LockedOut)
+    }
 }

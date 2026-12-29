@@ -104,9 +104,24 @@ jobs:
                       print(f"::error title={case.get('name')}::{text}")
           EOF
 
+  # Trang điện thoại (server/src/main/resources/web) chạy trong trình duyệt, với TV giả trong web-tests/.
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web-tests
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+
   # Phát hành APK để TV tự cập nhật từ trang điện thoại (app/update/GitHubReleases.kt đọc đúng các tên này).
   release:
-    needs: [build, emulator]
+    needs: [build, emulator, web]
     # APK không ký bằng khoá cố định thì TV không cài đè được.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.outputs.signed == 'true'
     runs-on: ubuntu-latest
