@@ -2,7 +2,6 @@
 
 const POLL_MS = 2000;
 const TIMEOUT_MS = 5000;
-const NAME_TIMEOUT_MS = 3000;
 // Đăng nhập chờ lâu hơn: báo lỗi sớm thì phải bấm lại, còn gửi lại thì PIN sai có thể bị đếm hai lần.
 const LOGIN_TIMEOUT_MS = 15000;
 const STEP_MIN = 15;
@@ -70,40 +69,10 @@ function show(name) {
 
 // ---- Vào trang, đăng nhập, cài đặt lần đầu ----
 
-// Mở bằng IP mà điện thoại hiểu được tên của TV thì chuyển sang tên: bookmark và đăng nhập không mất khi
-// TV đổi IP. Không hiểu (Android cũ) thì ở lại, không báo gì.
-async function movedToName({ localName: name, id }) {
-  if (!name || !id || !/^\d{1,3}(\.\d{1,3}){3}$/.test(location.hostname)) return false;
-  const origin = `${location.protocol}//${name}${location.port ? ':' + location.port : ''}`;
-  const abort = new AbortController();
-  const deadline = setTimeout(() => abort.abort(), NAME_TIMEOUT_MS);
-  try {
-    // Phải đúng là TV này: máy khác trong nhà cũng có thể đang tên tv.
-    const response = await fetch(origin + '/api/status', { cache: 'no-store', signal: abort.signal });
-    if ((await response.json()).id !== id) return false;
-  } catch {
-    return false;
-  } finally {
-    clearTimeout(deadline);
-  }
-  location.replace(origin + location.pathname);
-  return true;
-}
-
-const openedAsApp = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-
-let triedName = false;
-
 async function boot() {
   try {
     const status = await api('/api/status');
     if (status.status !== 200) throw new Error('status ' + status.status);
-    // Chỉ thử lúc mới mở trang: chuyển sau khi đăng nhập thì lại phải nhập PIN ngay.
-    // Mở từ biểu tượng trên màn hình chính thì không chuyển: sang địa chỉ khác là mất kiểu mở như app.
-    if (!triedName && !openedAsApp()) {
-      triedName = true;
-      if (await movedToName(status.data)) return;
-    }
     if (!status.data.pinSet) return show('setup');
     const current = await api('/api/state');
     if (current.status === 401) return show('login');

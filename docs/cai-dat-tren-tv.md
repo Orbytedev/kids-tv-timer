@@ -32,7 +32,7 @@ Lần đầu TV hỏi cho phép gỡ lỗi thì chọn "Luôn cho phép". Lệnh
 
 ## Địa chỉ trang điều khiển
 
-Mở `http://tv.local:8080` trên điện thoại rồi lưu bookmark: địa chỉ này không đổi khi TV đổi IP. iPhone, iPad, Mac và Android từ 12 trở lên hiểu tên này. Quét mã QR (dùng IP) thì trang tự chuyển sang `tv.local` nếu điện thoại hiểu được; điện thoại đã đăng nhập bằng IP phải nhập PIN thêm một lần.
+Quét mã QR trên TV (dùng địa chỉ IP) rồi lưu trang hoặc thêm vào màn hình chính. Cũng có thể gõ `http://tv.local:8080` (iPhone, iPad, Mac và Android từ 12 trở lên hiểu tên này); tên không đổi khi TV đổi IP, nhưng điện thoại có lúc dò tên chậm và báo "Không kết nối được TV".
 
 Không mở được thì dùng địa chỉ IP. Nguyên nhân thường gặp: điện thoại đang bật VPN, router chặn multicast giữa Wi-Fi và dây mạng, hoặc trong nhà có máy khác tên `tv` (khi đó TV chỉ hiện IP).
 
