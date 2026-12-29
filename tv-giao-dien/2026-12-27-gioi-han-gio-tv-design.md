@@ -45,7 +45,8 @@ TV hiện "Ai đang xem?": Coca, Sóc, Bố mẹ. Chỉ chọn một bé, bấm 
 
 ### Hết giờ
 - Báo trước khi còn 5 phút và 1 phút. **(đề xuất)**
-- Hết giờ thì màn hình khoá. Bé kia còn giờ thì TV báo, chọn lại để bé còn giờ xem tiếp. **(đề xuất)**
+- Hết giờ thì màn hình khoá. Màn hết giờ đổi theo bé vừa hết giờ (Coca: thỏ, kèm ba gợi ý việc làm tiếp; Sóc: khủng long), dù bé kia còn giờ hay không. Bé kia còn giờ thì bấm "Đổi người xem" để xem tiếp.
+- Nút "Đổi người xem" có hình ổ khoá nhưng chưa hỏi mã bố mẹ; có cần mã hay không sẽ quyết sau.
 
 ### Giờ đi ngủ (issue #51)
 - Tắt cho tới khi bố mẹ bật trên trang điện thoại (mặc định 21:00, chỉnh từng 15 phút). Một giờ chung cho mọi ngày và cả hai bé.
@@ -116,10 +117,10 @@ Bản tương tác (riêng tư, có thể cần đăng nhập): https://claude.a
 ![Còn 5 phút](ui/05-tv-con-5-phut.png)
 ![Còn 1 phút](ui/06-tv-con-1-phut.png)
 
-**Hết giờ** (khoá màn hình) và **một bé hết giờ trong khi bé kia còn giờ**
+**Hết giờ** (khoá màn hình): Coca và Sóc mỗi bé một màn
 
-![Hết giờ](ui/07-tv-het-gio.png)
-![Em hết trước](ui/08-tv-em-het-truoc.png)
+![Coca hết giờ](ui/07-tv-het-gio.png)
+![Sóc hết giờ](ui/08-tv-em-het-truoc.png)
 
 **Đang cập nhật** (issue #72; nền sáng, không có nút). Hiện trong lúc tải bản mới, che cả app đang chiếu; TV đang khoá thì không cập nhật nên không hiện. Trong lúc màn này che, bé không bị trừ giờ; tải quá 5 phút thì bỏ. Trái: ngôi sao, "Đang cập nhật ...", "Giữ TV bật và đừng rút mạng nhé.". Phải: thẻ trắng có phần trăm và thanh tải. Tải xong thì thẻ thêm lời dặn "Bấm Cài đặt khi TV hỏi. TV sẽ về màn chính khoảng 15 giây." trong 6 giây, rồi mới tới hộp thoại cài của Android. Lúc Android cài, app bị tắt nên không vẽ được gì.
 
@@ -131,7 +132,7 @@ Bản tương tác (riêng tư, có thể cần đăng nhập): https://claude.a
 ### 8.3 Quy ước giao diện
 
 - Phông: Baloo 2 (đóng gói kèm app).
-- Màu: nền TV `#17163A`, nền hết giờ `#0F0E2B`, thẻ `#2A2866`, chữ `#FFF8EC`, vàng (focus, nút chính) `#FFD23F`.
+- Màu: nền TV `#17163A`, nền hết giờ `#18142D` (màn khoá và đi ngủ `#0F0E2B`), thẻ `#2A2866`, chữ `#FFF8EC`, vàng (focus, nút chính) `#FFD23F`.
 - Điều khiển bằng remote: mục đang focus phải có viền vàng rõ.
 - Giờ còn lại: 1 sao = 15 phút, kèm chữ.
 - Giờ mẫu (ngày thường / cuối tuần): Chị 60 / 90 phút, Em 30 / 45 phút.

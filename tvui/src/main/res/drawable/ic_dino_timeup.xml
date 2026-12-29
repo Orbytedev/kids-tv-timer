@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Khủng long đắp chăn trên màn hết giờ của Sóc. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="546dp"
+    android:height="326dp"
+    android:viewportWidth="1150"
+    android:viewportHeight="686">
+    <group android:translateX="71" android:translateY="-83">
+    <path android:pathData="M15.5,210a8.5,8.5 0 1,0 17.0,0a8.5,8.5 0 1,0 -17.0,0Z" android:fillColor="#FFF8EC" android:fillAlpha="0.6" />
+    <path android:pathData="M147,422a6,6 0 1,0 12,0a6,6 0 1,0 -12,0Z" android:fillColor="#FFF8EC" android:fillAlpha="0.6" />
+    <path android:pathData="M1031.5,339a8.5,8.5 0 1,0 17.0,0a8.5,8.5 0 1,0 -17.0,0Z" android:fillColor="#FFF8EC" android:fillAlpha="0.6" />
+    <path android:pathData="M750,585C800,599 860,610 900,610C975,610 1038,575 1069,518C1080,625 1005,700 905,723L750,723Z" android:fillColor="#74B97E" />
+    <path android:pathData="M906,617L935,534L977,602Z M990,584L1041,512L1051,568Z" android:fillColor="#E6AB4B" />
+    <path android:pathData="M298,302L320,146L405,232Z M437,222L504,84L571,222Z M603,232L688,146L710,302Z" android:fillColor="#E6AB4B" />
+    <path android:pathData="M251,424a253,208 0 1,0 506,0a253,208 0 1,0 -506,0Z" android:fillColor="#74B97E" />
+    <path android:pathData="M358,382Q399,420 442,382 M565,382Q607,420 649,382" android:strokeColor="#1F1A36" android:strokeWidth="16"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M284,481a35,35 0 1,0 70,0a35,35 0 1,0 -70,0Z" android:fillColor="#C19FA6" />
+    <path android:pathData="M653,481a35,35 0 1,0 70,0a35,35 0 1,0 -70,0Z" android:fillColor="#C19FA6" />
+    <path android:pathData="M437,458a15,15 0 1,0 30,0a15,15 0 1,0 -30,0Z" android:fillColor="#365F3E" />
+    <path android:pathData="M541,458a15,15 0 1,0 30,0a15,15 0 1,0 -30,0Z" android:fillColor="#365F3E" />
+    <path android:pathData="M484,544L524,544L504,576Z" android:fillColor="#FDF7E5" />
+    <path android:pathData="M428,515Q504,562 580,515" android:strokeColor="#1F1A36" android:strokeWidth="18"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M86,769C115,650 280,590 504,590C730,590 893,650 923,769Z" android:fillColor="#2E6764" />
+    <path android:pathData="M256,696a36,36 0 1,0 72,0a36,36 0 1,0 -72,0Z" android:fillColor="#6C928B" />
+    <path android:pathData="M644,685a50,50 0 1,0 100,0a50,50 0 1,0 -100,0Z" android:fillColor="#6C928B" />
+    <path android:pathData="M276,601a61,42 0 1,0 122,0a61,42 0 1,0 -122,0Z" android:fillColor="#74B97E" />
+    <path android:pathData="M611,601a61,42 0 1,0 122,0a61,42 0 1,0 -122,0Z" android:fillColor="#74B97E" />
+    <path android:pathData="M805,246h75l-75,72h75" android:strokeColor="#F5D24F" android:strokeWidth="14" android:strokeAlpha="0.45"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M911,145h52l-52,51h52" android:strokeColor="#F5D24F" android:strokeWidth="13" android:strokeAlpha="0.45"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>

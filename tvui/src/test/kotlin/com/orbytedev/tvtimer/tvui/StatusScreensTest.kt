@@ -138,62 +138,40 @@ class StatusScreensTest {
     }
 
     @Test
-    fun timeUpPickButtonShowsTheFocusRing() {
-        timeUp(setOf(ChildId.CHI))
-        screen().assertColor(458, 507, 0xFFD23F)
-    }
-
-    @Test
     fun lockedUnlockButtonShowsTheFocusRing() {
         show { LockedScreen(actions::add) }
         screen().assertColor(640, 454, 0xFFD23F)
     }
 
     @Test
-    fun timeUpForBothSaysGoodNight() {
-        timeUp(setOf(ChildId.CHI, ChildId.EM))
-        text("Đi ngủ thôi nào!").assertIsDisplayed()
-        text("Hôm nay xem đủ rồi. Hẹn mai mình bay tiếp!").assertIsDisplayed()
-        screen().run {
-            assertColor(10, 10, 0x0F0E2B)
-            assertColor(640, 150, 0xFFF8EC) // mặt thỏ
-        }
+    fun `Coca hết giờ thì thỏ đi ngủ, kèm ba gợi ý`() {
+        timeUp(expired = setOf(ChildId.CHI), canContinue = setOf(ChildId.EM))
+
+        text("Cho mắt nghỉ ngơi thôi nào!").assertIsDisplayed()
+        text("Coca giỏi lắm! Mai mình xem tiếp nhé.").assertIsDisplayed()
+        for (hint in listOf("Uống nước", "Nhìn ra xa", "Chơi xếp hình")) text(hint).assertIsDisplayed()
+        compose.onAllNodes(hasClickAction()).assertCountEquals(2)
+        screen().assertColor(10, 10, 0x18142D)
         shot("status-07-time-up")
     }
 
     @Test
-    fun timeUpButtonsPickAgainAndUnlock() {
-        timeUp(setOf(ChildId.CHI))
-        text("Đổi người xem").assertIsFocused().performClick()
-        text("Bố mẹ mở khoá").performClick()
-        assertEquals(listOf(TvAction.PickAgain, TvAction.OpenParentCode), actions)
-    }
-
-    @Test
-    fun onlyEmOutOfTimeShowsTheDinosaur() {
-        timeUp(setOf(ChildId.EM))
-        text("Đi ngủ thôi nào!").assertIsDisplayed()
-        screen().assertColor(640, 150, 0x5CC98B)
-    }
-
-    @Test
-    fun emRunsOutWhileChiStillHasTime() {
+    fun `Sóc hết giờ thì khủng long đi ngủ, không có gợi ý`() {
         timeUp(expired = setOf(ChildId.EM), canContinue = setOf(ChildId.CHI))
-        text("Sóc hết giờ rồi").assertIsDisplayed()
-        text("Coca vẫn còn giờ. Chọn lại để xem tiếp nhé.").assertIsDisplayed()
-        screen().assertColor(640, 150, 0x5CC98B)
+
+        text("Cho mắt nghỉ ngơi thôi nào!").assertIsDisplayed()
+        text("Khủng long đi nghỉ rồi. Sóc cũng nghỉ nhé!").assertIsDisplayed()
+        text("Uống nước").assertDoesNotExist()
+        screen().assertColor(640, 200, 0x74B97E) // đầu khủng long
         shot("status-08-em-first")
-        text("Chọn lại").assertIsFocused().performClick()
-        assertEquals(listOf<TvAction>(TvAction.PickAgain), actions)
     }
 
     @Test
-    fun chiRunsOutWhileEmStillHasTime() {
-        timeUp(expired = setOf(ChildId.CHI), canContinue = setOf(ChildId.EM))
-        text("Coca hết giờ rồi").assertIsDisplayed()
-        text("Sóc vẫn còn giờ. Chọn lại để xem tiếp nhé.").assertIsDisplayed()
-        screen().assertColor(640, 150, 0xFFF8EC)
-        shot("status-chi-first")
+    fun `màn hết giờ focus sẵn nút mở khoá, đổi người xem ở bên phải`() {
+        timeUp(setOf(ChildId.CHI))
+        text("Bố mẹ mở khoá").assertIsFocused().performClick()
+        text("Đổi người xem").performClick()
+        assertEquals(listOf(TvAction.OpenParentCode, TvAction.PickAgain), actions)
     }
 
     @Test

@@ -185,7 +185,7 @@ class EndToEndTest {
         pickCoca()
 
         give(ChildId.CHI, -minutesLeft(ChildId.CHI))
-        sees("Coca hết giờ rồi")
+        sees("Coca giỏi lắm")
 
         give(ChildId.CHI, 15)
         pickScreen()
@@ -195,9 +195,11 @@ class EndToEndTest {
     fun whenOneKidIsOutTheRemoteGoesBackToThePickScreen() {
         pickCoca()
         give(ChildId.CHI, -minutesLeft(ChildId.CHI))
-        sees("Coca hết giờ rồi")
+        sees("Coca giỏi lắm")
 
-        focusedOn("Chọn lại")
+        focusedOn("Bố mẹ mở khoá")
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        focusedOn("Đổi người xem")
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         // Coca hết giờ nên focus sang thẻ Sóc: bấm OK là Sóc xem.
         pickScreen(focused = "Sóc")
