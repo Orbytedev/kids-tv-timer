@@ -72,7 +72,8 @@ class EndToEndTest {
         phone.command("ENTER_PARENT_MODE")
         phone.command("SET_BEDTIME", "on" to false)
         phone.command("SET_APPROVAL_REQUIRED", "on" to false)
-        phone.command("RESET_DAY")
+        // Test trước có thể đã xem hết, mà hết giờ thì bấm thẻ không vào xem được.
+        ChildId.entries.forEach { give(it, 30 - minutesLeft(it)) }
         phone.command("EXIT_PARENT_MODE")
         pickScreen()
         assertFalse(TvScreenReader.shows(SETUP))
@@ -168,11 +169,10 @@ class EndToEndTest {
     fun timeUpGoesBackToThePickScreenWhenThePhoneGivesTime() {
         pickCoca()
 
-        val remaining = JSONObject(phone.get("/api/state")).getJSONArray("kids").getJSONObject(0).getLong("remainingSec")
-        phone.command("ADJUST_TIME", "child" to "CHI", "deltaMin" to -((remaining + 59) / 60).toInt())
+        give(ChildId.CHI, -minutesLeft(ChildId.CHI))
         sees("Coca hết giờ rồi")
 
-        phone.command("ADJUST_TIME", "child" to "CHI", "deltaMin" to 15)
+        give(ChildId.CHI, 15)
         pickScreen()
     }
 
@@ -191,6 +191,17 @@ class EndToEndTest {
             val today = history.getJSONObject(history.length() - 1)
             state.getString("session") == "WATCHING" && today.getJSONObject("usedSec").getLong("EM") > 0
         }
+    }
+
+    private fun give(child: ChildId, minutes: Int) {
+        phone.command("ADJUST_TIME", "child" to child.name, "deltaMin" to minutes)
+    }
+
+    /** Số phút còn lại như điện thoại thấy, làm tròn lên. */
+    private fun minutesLeft(child: ChildId): Int {
+        val kids = JSONObject(phone.get("/api/state")).getJSONArray("kids")
+        val kid = (0 until kids.length()).map(kids::getJSONObject).single { it.getString("id") == child.name }
+        return ((kid.getLong("remainingSec") + 59) / 60).toInt()
     }
 
     private fun pickScreen() {
