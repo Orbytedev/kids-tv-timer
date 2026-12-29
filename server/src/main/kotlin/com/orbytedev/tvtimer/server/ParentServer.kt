@@ -13,13 +13,14 @@ class ParentServer(
     private val pin: PinAuth,
     private val code: CodeAuth,
     private val port: Int = 8080,
+    private val localName: () -> String? = { null },
 ) {
     private var server: EmbeddedServer<*, *>? = null
 
     @Synchronized
     fun start() {
         if (server != null) return
-        server = embeddedServer(CIO, port = port, host = "0.0.0.0") { parentApi(controller, pin, code) }
+        server = embeddedServer(CIO, port = port, host = "0.0.0.0") { parentApi(controller, pin, code, localName) }
             .start(wait = false)
     }
 

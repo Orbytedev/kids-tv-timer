@@ -120,4 +120,12 @@ class BedtimeTest {
         assertEquals(Bedtime, restore(saved, friday, night).session)
         assertEquals(Choosing, restore(saved.copy(bedtimeSkipped = friday.toString()), friday, night).session)
     }
+
+    @Test
+    fun aSwitchFromThePhoneAtBedtimeOnlyChangesWhoUnlockingGoesBackTo() {
+        val switched = state(Watching(setOf(CHI))).at(night).send(Command.SwitchViewer(ChildId.EM), night)
+
+        assertEquals(Bedtime, switched.session)
+        assertEquals(Watching(setOf(ChildId.EM)), switched.send(Command.Unlock, night).session)
+    }
 }

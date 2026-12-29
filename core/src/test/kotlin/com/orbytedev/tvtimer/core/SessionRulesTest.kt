@@ -559,4 +559,51 @@ class SessionRulesTest {
         assertTrue(restored.clockBehind)
         assertEquals(3000, restored.left(CHI))
     }
+
+    @Test
+    fun `a parent can switch who is watching from any screen, with no approval needed`() {
+        for (session in everySession.filterNot { it == Locked }) {
+            val next = state(session, approval = true).after(Command.SwitchViewer(EM))
+            assertEquals("$session", Watching(setOf(EM)), next.session)
+        }
+    }
+
+    @Test
+    fun `switching to a child with no time left shows the time-up screen`() {
+        val next = state(Watching(setOf(CHI)), emLeft = 0).after(Command.SwitchViewer(EM))
+        assertEquals(TimeUp(setOf(EM), setOf(CHI)), next.session)
+    }
+
+    @Test
+    fun `switching while locked keeps the lock and changes who unlocking goes back to`() {
+        val switched = state(Watching(setOf(CHI))).after(Command.LockNow).after(Command.SwitchViewer(EM))
+        assertEquals(Locked, switched.session)
+        assertEquals(Watching(setOf(EM)), switched.after(Command.Unlock).session)
+    }
+
+    @Test
+    fun `nobody can be switched to while the screen is off`() {
+        for (before in listOf(Choosing, Locked)) {
+            val off = state(before).after(Command.ScreenOff)
+            assertNotAllowed(off, Command.SwitchViewer(CHI))
+            assertEquals(Watching(setOf(CHI)), off.after(Command.ScreenOn).let {
+                if (it.session == Locked) it.after(Command.Unlock) else it
+            }.after(Command.SwitchViewer(CHI)).session)
+        }
+    }
+
+    @Test
+    fun `switching to a child who is nearly out of time warns at once`() {
+        val watching = state(Watching(setOf(CHI)), emLeft = 180)
+        assertEquals(listOf(5), watching.send(Command.SwitchViewer(EM)).warnings)
+        assertEquals(listOf(1), state(Watching(setOf(CHI)), emLeft = 40).send(Command.SwitchViewer(EM)).warnings)
+        assertEquals(emptyList<Int>(), state(Watching(setOf(EM)), emLeft = 180).send(Command.SwitchViewer(EM)).warnings)
+    }
+
+    @Test
+    fun `restoring time gives back the exact seconds taken away`() {
+        val taken = state(chiLeft = 100).after(Command.AdjustTime(CHI, -15))
+        assertEquals(0L, taken.left(CHI))
+        assertEquals(100L, taken.after(Command.RestoreTime(CHI, 100)).left(CHI))
+    }
 }

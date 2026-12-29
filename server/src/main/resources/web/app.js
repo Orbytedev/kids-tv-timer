@@ -2,12 +2,14 @@
 
 const POLL_MS = 2000;
 const TIMEOUT_MS = 5000;
+const NAME_TIMEOUT_MS = 3000;
 const STEP_MIN = 15;
 const MAX_LIMIT_MIN = 1440;
 // Giờ đi ngủ tính bằng phút từ 0 giờ; TV nhận từ 12:00, trang chỉnh từng 15 phút tới 23:45.
 const BEDTIME = { first: 12 * 60, start: 21 * 60, last: 23 * 60 + 45 };
 
-const KIDS = { CHI: { name: 'Coca', label: 'Coca (6 tuổi)' }, EM: { name: 'Sóc', label: 'Sóc (2 tuổi)' } };
+const KIDS = { CHI: { name: 'Coca' }, EM: { name: 'Sóc' } };
+const TOAST_MS = 6000;
 const REJECTIONS = {
   RECEIVER_NOT_ENOUGH: 'Bé nhận không đủ 15 phút',
   NOT_ENOUGH_USED: 'Bé này chưa xem đủ 15 phút',
@@ -47,15 +49,45 @@ async function api(path, body) {
 function show(name) {
   screen = name;
   for (const id of ['offline', 'login', 'setup', 'totp', 'control']) $(id).hidden = id !== name;
-  if (name !== 'control') clearTimeout(timer);
+  if (name !== 'control') {
+    clearTimeout(timer);
+    hideToast();
+  }
 }
 
 // ---- Vào trang, đăng nhập, cài đặt lần đầu ----
+
+// Mở bằng IP mà điện thoại hiểu được tên của TV thì chuyển sang tên: bookmark và đăng nhập không mất khi
+// TV đổi IP. Không hiểu (Android cũ) thì ở lại, không báo gì.
+async function movedToName({ localName: name, id }) {
+  if (!name || !id || !/^\d{1,3}(\.\d{1,3}){3}$/.test(location.hostname)) return false;
+  const origin = `${location.protocol}//${name}${location.port ? ':' + location.port : ''}`;
+  const abort = new AbortController();
+  const deadline = setTimeout(() => abort.abort(), NAME_TIMEOUT_MS);
+  try {
+    // Phải đúng là TV này: máy khác trong nhà cũng có thể đang tên tv.
+    const response = await fetch(origin + '/api/status', { cache: 'no-store', signal: abort.signal });
+    if ((await response.json()).id !== id) return false;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(deadline);
+  }
+  location.replace(origin + location.pathname);
+  return true;
+}
+
+let triedName = false;
 
 async function boot() {
   try {
     const status = await api('/api/status');
     if (status.status !== 200) throw new Error('status ' + status.status);
+    // Chỉ thử lúc mới mở trang: chuyển sau khi đăng nhập thì lại phải nhập PIN ngay.
+    if (!triedName) {
+      triedName = true;
+      if (await movedToName(status.data)) return;
+    }
     if (!status.data.pinSet) return show('setup');
     const current = await api('/api/state');
     if (current.status === 401) return show('login');
@@ -135,13 +167,14 @@ async function openTotp() {
   window.scrollTo(0, 0);
 }
 
-$('totp-open').addEventListener('click', () => openTotp().catch(() => { $('status').textContent = OFFLINE; }));
+$('totp-open').addEventListener('click', () => openTotp().catch(() => { $('logout-error').textContent = OFFLINE; }));
 $('totp-done').addEventListener('click', boot);
 
 // ---- Trang điều khiển ----
 
 function openControl(data) {
   show('control');
+  showView();
   render(data);
   schedulePoll();
 }
@@ -164,36 +197,47 @@ async function poll() {
     render(result.data);
   } catch {
     if (asked !== version) return;
-    $('status').textContent = OFFLINE;
+    showOffline();
   }
   schedulePoll();
 }
 
+// Trả về true khi TV đã làm theo lệnh.
 async function send(command) {
-  if (busy) return;
+  if (busy) return false;
   busy = true;
   version++;
   clearTimeout(timer);
-  $('transfer-error').textContent = '';
-  $('reset-error').textContent = '';
-  $('logout-error').textContent = '';
+  for (const id of ['command-error', 'transfer-error', 'reset-error', 'logout-error']) $(id).textContent = '';
   setDisabled();
+  let done = false;
   let offline = false;
   try {
     const result = await api('/api/command', command);
-    if (result.status === 401) return show('login');
+    if (result.status === 401) {
+      show('login');
+      return false;
+    }
     if (result.status === 200) {
+      done = true;
       render(result.data);
     } else if (result.status === 409) {
-      if (command.type === 'TRANSFER_USED') $('transfer-error').textContent = REJECTIONS[result.data?.reason] ?? '';
+      if (command.type === 'TRANSFER_USED') {
+        // Cả khi bấm Hoàn tác, lúc đó ô này đã đóng.
+        setMoving(true);
+        $('transfer-error').textContent = REJECTIONS[result.data?.reason] ?? '';
+        // Trang có thể đang cuộn chỗ khác.
+        $('transfer-error').scrollIntoView({ block: 'nearest' });
+      }
       // TV từ chối làm mới quỹ khi nó chưa đồng bộ được giờ.
       if (command.type === 'RESET_DAY') $('reset-error').textContent = 'TV chưa lấy được giờ đúng. Chờ một lát rồi bấm lại.';
+      if (command.type === 'SWITCH_VIEWER') showCommandError('TV chưa đổi được bé. Kiểm tra TV đã bật chưa.');
     } else {
       throw new Error('command ' + result.status);
     }
   } catch {
     offline = true;
-    $('status').textContent = OFFLINE;
+    showOffline();
   } finally {
     busy = false;
     // Ô đánh dấu đã tự đổi khi chạm: trả về đúng trạng thái TV, phòng khi lệnh không tới nơi.
@@ -203,6 +247,74 @@ async function send(command) {
   }
   // Mất kết nối thì để câu báo đó đứng tới lần hỏi sau.
   if (offline) schedulePoll(); else await poll();
+  return done;
+}
+
+// Nằm ngoài ba màn, để đang ở màn nào cũng thấy.
+function showOffline() {
+  $('lost').hidden = false;
+}
+
+let errorTimer = null;
+
+function showCommandError(text) {
+  clearTimeout(errorTimer);
+  $('command-error').textContent = text;
+  errorTimer = setTimeout(() => { $('command-error').textContent = ''; }, TOAST_MS);
+}
+
+// ---- Báo đã làm xong, kèm Hoàn tác ----
+
+let toastTimer = null;
+let undoCommand = null;
+
+function hideToast() {
+  clearTimeout(toastTimer);
+  undoCommand = null;
+  $('toast').hidden = true;
+}
+
+function showToast(text, undo) {
+  hideToast();
+  undoCommand = undo;
+  $('toast-text').textContent = text;
+  $('undo').hidden = !undo;
+  $('toast').hidden = false;
+  toastTimer = setTimeout(hideToast, TOAST_MS);
+}
+
+$('undo').addEventListener('click', () => {
+  const command = undoCommand;
+  hideToast();
+  if (command) send(command);
+});
+
+const kidState = (id) => state.kids.find((k) => k.id === id);
+
+async function adjust(id, deltaMin) {
+  hideToast();
+  const before = kidState(id).remainingSec;
+  if (!await send({ type: 'ADJUST_TIME', child: id, deltaMin })) return;
+  if (deltaMin > 0) {
+    showToast(`Đã thêm ${deltaMin} phút cho ${KIDS[id].name}`, { type: 'ADJUST_TIME', child: id, deltaMin: -deltaMin });
+    return;
+  }
+  // Bớt khi còn chưa tới 15 phút thì chỉ bớt được phần còn lại: hoàn tác trả đúng số giây đó.
+  const seconds = Math.min(-deltaMin * 60, before - kidState(id).remainingSec);
+  showToast(`Đã bớt ${Math.ceil(seconds / 60)} phút của ${KIDS[id].name}`,
+    seconds > 0 ? { type: 'RESTORE_TIME', child: id, seconds } : null);
+}
+
+async function transfer(from, to) {
+  hideToast();
+  if (!await send({ type: 'TRANSFER_USED', from, to, minutes: STEP_MIN })) return;
+  setMoving(false);
+  showToast(`Đã chuyển ${STEP_MIN} phút`, { type: 'TRANSFER_USED', from: to, to: from, minutes: STEP_MIN });
+}
+
+function setMoving(moving) {
+  $('move').hidden = !moving;
+  $('move-toggle').setAttribute('aria-expanded', String(moving));
 }
 
 function setDisabled() {
@@ -216,41 +328,40 @@ const viewerNames = (viewers) => viewers.map((id) => KIDS[id].name).join(' và '
 function statusText({ session, viewers }) {
   switch (session) {
     case 'WAITING_APPROVAL': return 'TV đang chờ duyệt';
-    case 'WATCHING': return 'Đang tính giờ cho ' + viewerNames(viewers);
+    case 'WATCHING': return viewerNames(viewers) + ' đang xem';
     case 'LOCKED': return 'TV đang khoá';
     case 'BEDTIME': return 'Đến giờ đi ngủ, TV đang khoá';
-    case 'PARENT_MODE': return 'Chế độ bố mẹ, không tính giờ';
+    case 'PARENT_MODE': return 'Đang ở chế độ bố mẹ';
     case 'TIME_UP': return 'Hết giờ';
     default: return 'Đang chọn người xem';
   }
 }
 
-function leftText(seconds) {
-  const minutes = Math.ceil(seconds / 60);
-  if (minutes < 60) return `Còn ${minutes} phút`;
-  const rest = minutes % 60;
-  return `Còn ${Math.floor(minutes / 60)} giờ` + (rest ? ` ${rest} phút` : '');
+function hintText({ session, viewers }) {
+  switch (session) {
+    case 'WAITING_APPROVAL': return 'Trả lời yêu cầu ở bên dưới.';
+    case 'WATCHING': return `Giờ xem đang trừ cho ${viewerNames(viewers)}.`;
+    case 'LOCKED': return 'Mở khoá để xem tiếp.';
+    case 'BEDTIME': return 'Mở khoá để xem tiếp, chỉ cho tối nay.';
+    case 'PARENT_MODE': return 'Chế độ bố mẹ: không trừ giờ, vẫn khoá TV được.';
+    case 'TIME_UP': return 'Thêm giờ, hoặc chọn bé còn giờ.';
+    default: return 'Chọn bé để bắt đầu tính giờ.';
+  }
 }
 
-const limitText = (minutes) => `${Math.floor(minutes / 60)}g${String(minutes % 60).padStart(2, '0')}`;
-
-// Số phút đã xem, làm tròn xuống để khớp với số "Còn ... phút" đã làm tròn lên.
-function watchedText(seconds) {
-  const minutes = Math.floor(seconds / 60);
+function durationText(minutes) {
   if (minutes < 60) return `${minutes} phút`;
   return `${Math.floor(minutes / 60)}g${String(minutes % 60).padStart(2, '0')}`;
 }
 
+const limitText = (minutes) => `${Math.floor(minutes / 60)}g${String(minutes % 60).padStart(2, '0')}`;
+
+// Số phút đã xem, làm tròn xuống để khớp với số "còn lại" đã làm tròn lên.
+const watchedMin = (seconds) => Math.floor(seconds / 60);
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEKDAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
-
-// today là null khi đồng hồ TV đang sai: lúc đó không biết ngày nào là hôm nay.
-function dayName(time, today) {
-  if (time === today) return 'Hôm nay';
-  if (today !== null && time === today - DAY_MS) return 'Hôm qua';
-  const date = new Date(time);
-  return `${WEEKDAYS[date.getUTCDay()]} ${date.getUTCDate()}/${date.getUTCMonth() + 1}`;
-}
+const WEEKDAY_NAMES = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -266,84 +377,160 @@ function button(className, text, onClick) {
   return node;
 }
 
-// Thẻ của từng bé và các dòng mức ngày chỉ dựng một lần, sau đó chỉ cập nhật chữ, để không mất focus mỗi 2 giây.
+// Nút và thẻ của từng bé chỉ dựng một lần, sau đó chỉ cập nhật chữ, để không mất focus mỗi 2 giây.
 const cards = {};
 const limitRows = [];
 
 function buildKid(id) {
-  const card = element('div', 'card kid-' + id.toLowerCase());
+  const { name } = KIDS[id];
+  const kidClass = 'kid-' + id.toLowerCase();
+
+  const pick = button('', name, () => {
+    hideToast();
+    send({ type: 'SWITCH_VIEWER', child: id });
+  });
+  $('viewers').append(pick);
+
+  const card = element('div', 'card ' + kidClass);
   const head = element('div', 'kid-head');
+  const who = element('div');
+  const used = element('span', 'note');
+  who.append(element('span', 'name', name), used);
+  const remaining = element('div');
   const left = element('span', 'left');
-  head.append(element('span', 'name', KIDS[id].label), left);
+  remaining.append(element('span', 'note', 'còn lại'), left);
+  head.append(who, remaining);
   const bar = element('div', 'bar');
   bar.setAttribute('aria-hidden', 'true');
   const fill = element('div');
   bar.append(fill);
-  const row = element('div', 'row');
-  const adjust = (deltaMin) => () => send({ type: 'ADJUST_TIME', child: id, deltaMin });
-  row.append(
-    button('outline', `− ${STEP_MIN} phút`, adjust(-STEP_MIN)),
-    button('solid', `+ ${STEP_MIN} phút`, adjust(STEP_MIN)),
-  );
+  const row = element('div', 'pair');
+  const minus = button('outline', `− ${STEP_MIN} phút`, () => adjust(id, -STEP_MIN));
+  const plus = button('outline', `+ ${STEP_MIN} phút`, () => adjust(id, STEP_MIN));
+  minus.setAttribute('aria-label', `Bớt ${STEP_MIN} phút của ${name}`);
+  plus.setAttribute('aria-label', `Thêm ${STEP_MIN} phút cho ${name}`);
+  row.append(minus, plus);
   card.append(head, bar, row);
   $('kids').append(card);
 
-  for (const [key, dayName] of [['weekdayMin', 'ngày thường'], ['weekendMin', 'cuối tuần']]) {
-    const name = `${KIDS[id].name} · ${dayName}`;
+  const group = element('div', 'card ' + kidClass);
+  group.append(element('div', 'kid-name', name));
+  for (const [key, dayName] of [['weekdayMin', 'Ngày thường'], ['weekendMin', 'Cuối tuần']]) {
     const line = element('div', 'limit');
     const value = element('span', 'value');
     const change = (delta) => () => {
-      const kid = state.kids.find((k) => k.id === id);
+      const kid = kidState(id);
       const next = { weekdayMin: kid.weekdayMin, weekendMin: kid.weekendMin };
       next[key] = Math.min(MAX_LIMIT_MIN, Math.max(0, next[key] + delta));
       send({ type: 'SET_LIMIT', child: id, ...next });
     };
-    const minus = button('outline', '−', change(-STEP_MIN));
-    const plus = button('outline', '+', change(STEP_MIN));
-    minus.setAttribute('aria-label', 'Bớt ' + name);
-    plus.setAttribute('aria-label', 'Thêm ' + name);
-    line.append(element('span', 'name', name), minus, value, plus);
-    $('limits').append(line);
-    limitRows.push({ id, key, value, minus, plus });
+    const less = button('outline', '−', change(-STEP_MIN));
+    const more = button('outline', '+', change(STEP_MIN));
+    less.setAttribute('aria-label', `Bớt ${name} · ${dayName.toLowerCase()}`);
+    more.setAttribute('aria-label', `Thêm ${name} · ${dayName.toLowerCase()}`);
+    line.append(element('span', 'name', dayName), less, value, more);
+    group.append(line);
+    limitRows.push({ id, key, value, minus: less, plus: more });
   }
-  cards[id] = { left, fill };
+  $('limits').append(group);
+
+  const tab = button(kidClass, name, () => {
+    historyKid = id;
+    drawHistory();
+  });
+  $('tabs').append(tab);
+
+  cards[id] = { pick, used, left, fill, minus, tab };
 }
 
-let shownHistory = '';
+// ---- Lịch sử xem ----
 
-function renderHistory(history, clockBehind) {
-  const key = JSON.stringify([history, clockBehind]);
+let historyKid = Object.keys(KIDS)[0];
+// Ngày đang xem chi tiết, null là hôm nay.
+let historyDay = null;
+let shownHistory = '';
+const dayButtons = [];
+
+function buildDays() {
+  for (let i = 0; i < 7; i++) {
+    const node = button('', undefined, () => {
+      // Cột cuối là hôm nay: giữ null để qua nửa đêm vẫn theo hôm nay.
+      historyDay = i === 6 ? null : dayButtons[i].time;
+      drawHistory();
+    });
+    const column = element('span', 'column');
+    const allowed = element('span', 'allowed');
+    const used = element('span', 'used');
+    const label = element('span');
+    column.append(allowed, used);
+    node.append(column, label);
+    $('days').append(node);
+    dayButtons.push({ node, allowed, used, label, time: 0 });
+  }
+}
+
+// today là null khi đồng hồ TV đang sai: lúc đó không biết ngày nào là hôm nay.
+function dayName(time, today) {
+  const date = new Date(time);
+  const short = `${WEEKDAYS[date.getUTCDay()]} ${date.getUTCDate()}/${date.getUTCMonth() + 1}`;
+  if (time === today) return 'Hôm nay, ' + short;
+  if (today !== null && time === today - DAY_MS) return 'Hôm qua, ' + short;
+  return short;
+}
+
+function drawHistory() {
+  const { history, clockBehind } = state;
+  const key = JSON.stringify([history, clockBehind, historyKid, historyDay]);
   if (key === shownHistory) return;
   shownHistory = key;
-  // Ngày TV không bật không có trong dữ liệu: vẫn hiện, với 0 phút.
-  const used = new Map(history.map((entry) => [Date.parse(entry.day), entry.usedSec]));
-  const today = Date.parse(history[history.length - 1].day);
-  const days = [];
-  for (let time = today; time >= Date.parse(history[0].day); time -= DAY_MS) days.push(time);
-  const ids = Object.keys(KIDS);
-  const seconds = (time, id) => used.get(time)?.[id] ?? 0;
-  // Mọi thanh chung một thang, để so được ngày này với ngày kia và bé này với bé kia.
-  const longest = Math.max(60 * 60, ...history.flatMap((entry) => ids.map((id) => entry.usedSec[id])));
 
-  $('history').replaceChildren(...days.map((time) => {
-    const item = element('li');
-    item.append(element('span', 'day', dayName(time, clockBehind ? null : today)));
-    for (const id of ids) {
-      const line = element('div', 'watched kid-' + id.toLowerCase());
-      const track = element('span', 'track');
-      track.setAttribute('aria-hidden', 'true');
-      const fill = element('span');
-      fill.style.width = (seconds(time, id) / longest) * 100 + '%';
-      track.append(fill);
-      line.append(element('span', 'name', KIDS[id].name), track, element('span', 'value', watchedText(seconds(time, id))));
-      item.append(line);
-    }
-    return item;
-  }));
-  // Cộng số phút đã làm tròn của từng ngày, để tổng khớp với các dòng.
-  const total = (id) => days.reduce((sum, time) => sum + Math.floor(seconds(time, id) / 60) * 60, 0);
-  const totals = ids.map((id) => `${KIDS[id].name} ${watchedText(total(id))}`);
-  $('history-total').textContent = `Tổng ${days.length} ngày: ${totals.join(' · ')}`;
+  // Ngày TV không bật không có trong dữ liệu: vẫn hiện, với 0 phút.
+  const byDay = new Map(history.map((entry) => [Date.parse(entry.day), entry]));
+  const first = Date.parse(history[0].day);
+  const last = Date.parse(history[history.length - 1].day);
+  const count = (last - first) / DAY_MS + 1;
+  const week = dayButtons.map((_, i) => last - (dayButtons.length - 1 - i) * DAY_MS);
+  const usedMin = (time, id) => watchedMin(byDay.get(time)?.usedSec[id] ?? 0);
+  // Ngày không có số thì để trống chứ không đoán theo mức đang đặt.
+  const allowedMin = (time) => {
+    const seconds = byDay.get(time)?.allowedSec?.[historyKid];
+    return seconds === undefined ? null : Math.floor(seconds / 60);
+  };
+  // Hai bé chung một thang, để so được với nhau.
+  const longest = Math.max(60, ...week.flatMap((time) => Object.keys(KIDS).flatMap((id) => [
+    usedMin(time, id), Math.floor((byDay.get(time)?.allowedSec?.[id] ?? 0) / 60),
+  ])));
+
+  // Cộng số phút đã làm tròn của từng ngày, để tổng khớp với các cột.
+  const total = (id) => week.reduce((sum, time) => sum + usedMin(time, id), 0);
+  $('history-total').textContent = `${count} ngày: ` +
+    Object.keys(KIDS).map((id) => `${KIDS[id].name} ${durationText(total(id))}`).join(' · ');
+  $('total-label').textContent = `Tổng ${count} ngày`;
+  $('total').textContent = durationText(total(historyKid));
+  $('average').textContent = durationText(Math.round(total(historyKid) / count));
+
+  for (const [id, { tab }] of Object.entries(cards)) tab.setAttribute('aria-pressed', String(id === historyKid));
+  $('days').className = 'kid-' + historyKid.toLowerCase();
+
+  const selected = week.includes(historyDay) ? historyDay : last;
+  const today = clockBehind ? null : last;
+  dayButtons.forEach((day, i) => {
+    const time = week[i];
+    day.time = time;
+    day.used.style.height = (usedMin(time, historyKid) / longest) * 100 + '%';
+    day.allowed.hidden = allowedMin(time) === null;
+    day.allowed.style.height = ((allowedMin(time) ?? 0) / longest) * 100 + '%';
+    day.label.textContent = time === today ? 'Nay' : WEEKDAYS[new Date(time).getUTCDay()];
+    day.node.setAttribute('aria-pressed', String(time === selected));
+    day.node.setAttribute('aria-label', `${dayName(time, today)}: ${durationText(usedMin(time, historyKid))}`);
+  });
+
+  const allowed = allowedMin(selected);
+  const used = usedMin(selected, historyKid);
+  $('detail-day').textContent = dayName(selected, today);
+  $('detail-used').textContent = durationText(used);
+  $('detail-allowed').textContent = allowed === null ? '—' : durationText(allowed);
+  $('detail-rest').textContent = allowed === null ? '—' : durationText(Math.max(0, allowed - used));
 }
 
 const isLocked = ({ session }) => session === 'LOCKED' || session === 'BEDTIME';
@@ -358,18 +545,26 @@ function renderBedtime({ bedtimeMin, bedtimeSkipped }) {
   $('bedtime-earlier').dataset.off = bedtimeMin <= BEDTIME.first;
   $('bedtime-later').dataset.off = bedtimeMin >= BEDTIME.last;
 }
+// ---- Vẽ trạng thái ----
 
 function render(data) {
   state = data;
+  $('lost').hidden = true;
   // Câu trả lời tới lúc trang đang ẩn thì có thể đã cũ khi trang hiện lại.
   if (!document.hidden) stale = false;
+  const today = data.history[data.history.length - 1];
   for (const kid of data.kids) {
     if (!cards[kid.id]) buildKid(kid.id);
-    const { left, fill } = cards[kid.id];
-    left.textContent = leftText(kid.remainingSec);
+    const { pick, used, left, fill, minus } = cards[kid.id];
+    const watched = today.usedSec[kid.id] ?? 0;
+    const allowed = today.allowedSec?.[kid.id] ?? kid.limitTodayMin * 60;
+    used.textContent = `Đã xem ${durationText(watchedMin(watched))} / ${durationText(Math.floor(allowed / 60))}`;
+    left.textContent = durationText(Math.ceil(kid.remainingSec / 60));
     const full = kid.limitTodayMin * 60;
     const share = full > 0 ? kid.remainingSec / full : Number(kid.remainingSec > 0);
     fill.style.width = Math.min(100, Math.round(share * 100)) + '%';
+    minus.dataset.off = kid.remainingSec <= 0;
+    pick.setAttribute('aria-pressed', String(data.session !== 'PARENT_MODE' && data.viewers.includes(kid.id)));
   }
   for (const row of limitRows) {
     const minutes = data.kids.find((k) => k.id === row.id)[row.key];
@@ -377,20 +572,51 @@ function render(data) {
     row.minus.dataset.off = minutes <= 0;
     row.plus.dataset.off = minutes >= MAX_LIMIT_MIN;
   }
-  renderHistory(data.history, data.clockBehind);
+  const weekday = new Date(Date.parse(today.day)).getUTCDay();
+  $('day-kind').textContent = data.clockBehind
+    ? ''
+    : `${WEEKDAY_NAMES[weekday]} · mức ${weekday === 0 || weekday === 6 ? 'cuối tuần' : 'ngày thường'}`;
+  drawHistory();
   $('status').textContent = statusText(data);
+  $('hint').textContent = hintText(data);
   $('clock').hidden = !data.clockBehind;
   $('ask').hidden = data.session !== 'WAITING_APPROVAL';
   $('ask-text').textContent = `${viewerNames(data.viewers)} xin được xem TV`;
-  $('lock').textContent = isLocked(data) ? 'Mở khoá TV' : 'Khoá ngay';
+  const locked = isLocked(data);
+  $('lock').textContent = locked ? 'Mở khoá TV' : 'Khoá TV ngay';
+  $('lock').classList.toggle('unlock', locked);
+  const parent = data.session === 'PARENT_MODE';
+  $('parent').textContent = parent ? 'Tắt chế độ bố mẹ' : 'Chế độ bố mẹ';
+  $('parent').setAttribute('aria-pressed', String(parent));
   renderBedtime(data);
-  $('parent').textContent = data.session === 'PARENT_MODE' ? 'Thoát bố mẹ' : 'Chế độ bố mẹ';
   $('approval').checked = data.approvalRequired;
   setDisabled();
 }
 
-$('logout-all').addEventListener('click', async () => {
-  if (!window.confirm('Đăng xuất mọi điện thoại, kể cả máy này? Lần sau phải nhập lại PIN.')) return;
+// ---- Chuyển màn ----
+
+function showView() {
+  const name = ['settings', 'history'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'today';
+  for (const view of ['today', 'settings', 'history']) $(view + '-view').hidden = view !== name;
+  hideToast();
+  setMoving(false);
+  confirmLogout(false);
+  window.scrollTo(0, 0);
+}
+
+window.addEventListener('hashchange', () => {
+  if (screen === 'control') showView();
+});
+
+function confirmLogout(confirming) {
+  $('logout-all').hidden = confirming;
+  $('logout-confirm').hidden = !confirming;
+}
+
+$('logout-all').addEventListener('click', () => confirmLogout(true));
+$('logout-no').addEventListener('click', () => confirmLogout(false));
+$('logout-yes').addEventListener('click', async () => {
+  confirmLogout(false);
   $('logout-error').textContent = '';
   try {
     const result = await api('/api/logout-all', {});
@@ -411,8 +637,9 @@ $('reset').addEventListener('click', () => send({ type: 'RESET_DAY' }));
 $('lock').addEventListener('click', () => send({ type: isLocked(state) ? 'UNLOCK' : 'LOCK_NOW' }));
 $('parent').addEventListener('click', () =>
   send({ type: state.session === 'PARENT_MODE' ? 'EXIT_PARENT_MODE' : 'ENTER_PARENT_MODE' }));
-$('chi-em').addEventListener('click', () => send({ type: 'TRANSFER_USED', from: 'CHI', to: 'EM', minutes: STEP_MIN }));
-$('em-chi').addEventListener('click', () => send({ type: 'TRANSFER_USED', from: 'EM', to: 'CHI', minutes: STEP_MIN }));
+$('chi-em').addEventListener('click', () => transfer('CHI', 'EM'));
+$('em-chi').addEventListener('click', () => transfer('EM', 'CHI'));
+$('move-toggle').addEventListener('click', () => setMoving($('move').hidden));
 $('approval').addEventListener('change', (event) => {
   const on = event.target.checked;
   if (busy) event.target.checked = !on;
@@ -439,4 +666,5 @@ document.addEventListener('visibilitychange', () => {
   setDisabled();
 });
 
+buildDays();
 boot();
