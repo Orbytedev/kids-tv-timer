@@ -13,4 +13,8 @@ object TvColors {
     val Yellow = Color(0xFFFFD23F)
     val StarOff = Color(0xFF77739F)
     val ButtonBorder = Color(0xFF6A66B5)
+
+    // Màu riêng của từng bé, trùng với --kid ở trang điện thoại.
+    val Coca = Color(0xFF7A3EB0)
+    val Soc = Color(0xFF0F7470)
 }

@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.orbytedev.tvtimer.tvui.theme.TvColors
@@ -33,6 +34,8 @@ private val CardShape = RoundedCornerShape(40.dp)
 fun PickCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    color: Color = TvColors.Card,
+    borderColor: Color = TvColors.CardBorder,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -47,8 +50,8 @@ fun PickCard(
     ) {
         Box(
             Modifier
-                .background(TvColors.Card, CardShape)
-                .border(8.dp, TvColors.CardBorder, CardShape)
+                .background(color, CardShape)
+                .border(8.dp, borderColor, CardShape)
                 .padding(30.dp),
             contentAlignment = Alignment.TopCenter,
             content = content,
