@@ -38,7 +38,8 @@ private const val COOKIE_MAX_AGE_SEC = 365L * 24 * 60 * 60
 private const val MAX_BODY_BYTES = 4 * 1024
 private const val VERSION_HEADER = "X-App-Version"
 
-// Trang được giữ trên điện thoại để mở lên không phải chờ TV. Có hạn để một trang hỏng không kẹt mãi.
+// Trang và phông chữ được giữ trên điện thoại để mở lên không phải chờ TV. Có hạn để một trang hỏng
+// không kẹt mãi. File khác không đặt hạn, để TV cập nhật là điện thoại lấy bản mới.
 private const val PAGE_MAX_AGE_SEC = 30 * 24 * 60 * 60
 
 private val IPV4 = Regex("""\d{1,3}(\.\d{1,3}){3}""")
@@ -139,7 +140,9 @@ fun Application.parentApi(
             }
         }
         staticResources("/", "web") {
-            cacheControl { listOf(CacheControl.MaxAge(PAGE_MAX_AGE_SEC)) }
+            cacheControl { file ->
+                if (file.path.endsWith(".woff2")) listOf(CacheControl.MaxAge(PAGE_MAX_AGE_SEC)) else emptyList()
+            }
         }
     }
 }

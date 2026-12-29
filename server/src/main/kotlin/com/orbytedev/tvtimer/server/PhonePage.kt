@@ -2,10 +2,13 @@ package com.orbytedev.tvtimer.server
 
 import java.security.MessageDigest
 
+// Đoạn nạp app.js trong index.html, gồm cả hàm load. Trang TV phục vụ thì nhúng thẳng app.js thay cho đoạn này.
+private val LOADER = Regex("""\(function load\(\) \{.*?\}\)\(\);\n</script>""", RegexOption.DOT_MATCHES_ALL)
+
 /**
- * index.html with the version of the page written into it. The phone keeps the page so that opening it does not wait
- * for the TV; the version tells a kept page that the TV now serves another one. It is a hash of what makes up the
- * page, so it changes exactly when the page does.
+ * index.html with its CSS and script written into it, and the version of the three. The phone keeps the page so
+ * that opening it does not wait for the TV. One file means a kept page can never run beside a newer script or
+ * stylesheet. The version tells that page that the TV now serves another one.
  */
 internal class PhonePage {
     val version: String
@@ -19,10 +22,14 @@ internal class PhonePage {
             .digest(index + style + script)
             .take(8)
             .joinToString("") { "%02x".format(it) }
-        html = index.decodeToString()
+        val css = style.decodeToString()
+        val js = script.decodeToString()
+        check("</style" !in css && "</script" !in js) { "style.css and app.js must not close their own tag" }
+        val page = index.decodeToString()
             .replaceOnce("""<meta name="app-version" content="">""", """<meta name="app-version" content="$version">""")
-            .replaceOnce("""href="style.css"""", """href="style.css?v=$version"""")
-            .replaceOnce("'app.js'", "'app.js?v=$version'")
+            .replaceOnce("""<link rel="stylesheet" href="style.css">""", "<style>\n$css</style>")
+        check(LOADER.findAll(page).count() == 1) { "index.html must load app.js once" }
+        html = LOADER.replace(page) { "</script>\n<script>\n$js</script>" }
     }
 
     private fun read(name: String): ByteArray =

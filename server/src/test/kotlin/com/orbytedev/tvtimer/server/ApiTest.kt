@@ -377,9 +377,12 @@ class ApiTest {
         val html = page.bodyAsText()
         val version = Regex("""name="app-version" content="([0-9a-f]{16})"""").find(html)!!.groupValues[1]
         assertEquals(html, client.get("/index.html").bodyAsText())
-        for (file in listOf("style.css", "app.js")) {
-            assertTrue(file, "$file?v=$version" in html)
-            assertEquals(file, "max-age=2592000", client.get("/$file?v=$version").headers[HttpHeaders.CacheControl])
+        // Một file duy nhất: trang đang giữ không thể chạy cùng CSS hay script của bản khác.
+        assertTrue("stylesheet", "<style>" in html && "href=\"style.css" !in html)
+        assertTrue("script", "async function boot()" in html && "script.src" !in html)
+        assertEquals("max-age=2592000", client.get("/fonts/baloo-2-latin.woff2").headers[HttpHeaders.CacheControl])
+        for (file in listOf("style.css", "app.js", "icon-192.png", "manifest.webmanifest")) {
+            assertEquals(file, null, client.get("/$file").headers[HttpHeaders.CacheControl])
         }
         for (path in listOf("/api/status", "/api/state")) {
             val response = client.get(path)
