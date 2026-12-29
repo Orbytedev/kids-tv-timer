@@ -83,7 +83,7 @@ class TimerAccessibilityService : AccessibilityService() {
         val scope = MainScope()
         val presenter = TvPresenter(
             graph.runtime, graph.code, graph.pin.shownSetupCode, graph.lan.url,
-            today = { LocalDate.now() }, scope = scope, io = Dispatchers.IO, nameUrl = graph.nameUrl,
+            today = { LocalDate.now() }, scope = scope, io = Dispatchers.IO,
         )
         val screenState = ScreenStateReceiver(graph.runtime, scope, presenter::onScreenOff)
         running = Running(graph, presenter, scope, screenState)
@@ -134,7 +134,9 @@ class TimerAccessibilityService : AccessibilityService() {
     private fun cover() {
         try {
             overlay.showBlocking {
-                shownScreen.value?.let { current -> TvScreenContent(current) { running?.presenter?.onAction(it) } }
+                shownScreen.value?.let { current ->
+                    TvScreenContent(current, running?.graph?.versionName) { running?.presenter?.onAction(it) }
+                }
             }
             refusalLogged = false
         } catch (e: WindowManager.BadTokenException) {

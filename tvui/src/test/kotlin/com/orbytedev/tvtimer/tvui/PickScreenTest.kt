@@ -195,9 +195,11 @@ class PickScreenTest {
     }
 
     @Test
-    fun theHostNameIsShownAboveTheIpOnceHeld() {
-        show(TvScreen.Pick(Kids, URL, nameUrl = "http://tv.local:8080"))
-        node("Bố mẹ quét mã\ntv.local:8080\n192.168.1.20:8080").assertExists()
+    fun theVersionIsShownInTheBottomLeftCorner() {
+        compose.setContent { TvTheme { PickScreen(TvScreen.Pick(Kids, URL), onAction = {}, version = "0.1.141") } }
+        val bounds = node("v0.1.141").getBoundsInRoot()
+        assertTrue(bounds.left.value < 100f && bounds.top.value > 640f)
+        shot("pick-version")
     }
 
     @Test

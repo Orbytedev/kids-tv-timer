@@ -214,8 +214,8 @@ class ParentCodeScreenTest {
 
     @Test
     fun setupShowsTheAddressLikeThePickScreen() {
-        show { SetupScreen(TvScreen.Setup("048213", "https://tv.local:8080/")) }
-        compose.onNodeWithText("tv.local:8080").assertIsDisplayed()
+        show { SetupScreen(TvScreen.Setup("048213", "https://192.168.0.103:8080/")) }
+        compose.onNodeWithText("192.168.0.103:8080").assertIsDisplayed()
     }
 
     @Test
