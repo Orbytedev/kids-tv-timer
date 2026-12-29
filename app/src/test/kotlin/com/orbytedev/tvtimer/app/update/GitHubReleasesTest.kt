@@ -8,6 +8,7 @@ import java.net.InetSocketAddress
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GitHubReleasesTest {
@@ -37,8 +38,21 @@ class GitHubReleasesTest {
     fun `downloads the APK of that release`() {
         pages["/download/build-12/app.apk"] = "apk bytes"
         val file = File.createTempFile("update", ".apk")
-        releases.download(Release(12, "0.1.12"), file)
+        releases.download(Release(12, "0.1.12"), file) {}
         assertEquals("apk bytes", file.readText())
+        file.delete()
+    }
+
+    @Test
+    fun `tells how far the download is, once per percent`() {
+        pages["/download/build-12/app.apk"] = "x".repeat(300_000)
+        val file = File.createTempFile("update", ".apk")
+        val percents = mutableListOf<Int>()
+        releases.download(Release(12, "0.1.12"), file) { percents += it }
+        assertEquals(300_000, file.length().toInt())
+        assertEquals(percents.distinct().sorted(), percents)
+        assertTrue(percents.size > 2)
+        assertEquals(100, percents.last())
         file.delete()
     }
 

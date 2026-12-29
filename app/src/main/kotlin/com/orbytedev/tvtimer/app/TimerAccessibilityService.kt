@@ -84,6 +84,7 @@ class TimerAccessibilityService : AccessibilityService() {
         val presenter = TvPresenter(
             graph.runtime, graph.code, graph.pin.shownSetupCode, graph.lan.url,
             today = { LocalDate.now() }, scope = scope, io = Dispatchers.IO,
+            updatePercent = graph.updater.percentOnTv,
         )
         val screenState = ScreenStateReceiver(graph.runtime, scope, presenter::onScreenOff)
         running = Running(graph, presenter, scope, screenState)

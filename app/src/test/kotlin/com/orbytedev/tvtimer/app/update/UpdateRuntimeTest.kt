@@ -27,6 +27,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -51,6 +52,7 @@ class UpdateRuntimeTest {
         var checks = 0
         var onLatest: () -> Unit = {}
         var onDownload: () -> Unit = {}
+        var percents = emptyList<Int>()
         val downloaded = mutableListOf<Int>()
 
         override fun latest(): Release {
@@ -60,9 +62,13 @@ class UpdateRuntimeTest {
             return latest
         }
 
-        override fun download(release: Release, into: File) {
+        override fun download(release: Release, into: File, onPercent: (Int) -> Unit) {
             if (offline) throw IOException("offline")
             downloaded += release.versionCode
+            percents.forEach {
+                onPercent(it)
+                seenOnTv += updater?.percentOnTv?.value
+            }
             onDownload()
         }
     }
@@ -81,11 +87,76 @@ class UpdateRuntimeTest {
         }
     }
     private var now = 0L
+    private var updater: UpdateRuntime? = null
+    private val seenOnTv = mutableListOf<Int?>()
 
-    private fun TestScope.updater(current: Int = 5) = UpdateRuntime(
+    private fun TestScope.updater(current: Int = 5, noticeMs: Long = 0) = UpdateRuntime(
         current, "0.1.$current", source, installer, controller, File("update.apk"),
         scope = this, io = StandardTestDispatcher(testScheduler), elapsedMs = { now }, log = { _, _ -> },
-    )
+        noticeMs = noticeMs,
+    ).also { updater = it }
+
+    @Test
+    fun `the TV follows the download`() = runTest {
+        source.percents = listOf(10, 45, 100)
+        val updater = updater()
+        assertNull(updater.percentOnTv.value)
+        updater.install()
+        runCurrent()
+        // 100 chỉ dành cho lúc file đã về đủ và ghi xong.
+        assertEquals(listOf<Int?>(10, 45, 99), seenOnTv)
+    }
+
+    @Test
+    fun `the TV says what comes next before the system asks`() = runTest {
+        val updater = updater(noticeMs = 6_000)
+        updater.install()
+        advanceTimeBy(5_999)
+        assertEquals(100, updater.percentOnTv.value)
+        assertEquals(0, installer.installs)
+        assertEquals(emptyList<Command>(), controller.commands)
+        advanceTimeBy(1)
+        runCurrent()
+        assertNull(updater.percentOnTv.value)
+        assertEquals(1, installer.installs)
+        assertTrue(controller.state.value.session is Session.ParentMode)
+    }
+
+    @Test
+    fun `a TV locked while the notice is up is not updated`() = runTest {
+        val updater = updater(noticeMs = 6_000)
+        updater.install()
+        advanceTimeBy(1_000)
+        controller.dispatch(Command.LockNow)
+        advanceUntilIdle()
+        assertNull(updater.percentOnTv.value)
+        assertEquals(0, installer.installs)
+        assertEquals(UpdateError.LOCKED, updater.status.value.error)
+    }
+
+    @Test
+    fun `no update screen when there is nothing to download`() = runTest {
+        controller.dispatch(Command.LockNow)
+        for (current in listOf(5, 7)) {
+            val updater = updater(current, noticeMs = 6_000)
+            updater.install()
+            runCurrent()
+            assertNull(updater.percentOnTv.value)
+        }
+        assertEquals(emptyList<Int>(), source.downloaded)
+    }
+
+    @Test
+    fun `a download that fails halfway clears the TV`() = runTest {
+        source.percents = listOf(45)
+        source.onDownload = { throw IOException("cut off") }
+        val updater = updater()
+        updater.install()
+        runCurrent()
+        assertEquals(listOf<Int?>(45), seenOnTv)
+        assertNull(updater.percentOnTv.value)
+        assertEquals(UpdateError.NETWORK, updater.status.value.error)
+    }
 
     @Test
     fun `a newer release is offered`() = runTest {

@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -29,12 +30,16 @@ private const val RETRY_CHECK_MS = 60_000L
 /** Hộp thoại cài không được trả lời sau chừng này thì thôi: bấm Home ở đó không báo gì về. */
 private const val CONFIRM_TIMEOUT_MS = 2 * 60_000L
 
+/** Đủ để đọc lời dặn trên TV trước khi hộp thoại cài che nó đi. */
+private const val NOTICE_MS = 6_000L
+
 data class Release(val versionCode: Int, val versionName: String)
 
 /** Where new versions come from. Both calls block and throw when the network fails. */
 interface ReleaseSource {
     fun latest(): Release
-    fun download(release: Release, into: File)
+    /** [onPercent] được gọi mỗi khi phần đã tải tăng thêm một phần trăm, nếu biết trước cỡ file. */
+    fun download(release: Release, into: File, onPercent: (Int) -> Unit)
 }
 
 interface ApkInstaller {
@@ -63,9 +68,15 @@ class UpdateRuntime(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val elapsedMs: () -> Long,
     private val log: (String, Throwable) -> Unit = { message, error -> Log.w("UpdateRuntime", message, error) },
+    private val noticeMs: Long = NOTICE_MS,
 ) : AppUpdater {
     private val mutableStatus = MutableStateFlow(UpdateStatus(currentName))
     override val status = mutableStatus.asStateFlow()
+
+    private val mutablePercentOnTv = MutableStateFlow<Int?>(null)
+
+    /** Phần trăm cho màn "Đang cập nhật" trên TV, 100 là đã tải xong; null thì không hiện màn đó. */
+    val percentOnTv = mutablePercentOnTv.asStateFlow()
 
     private var checking: Job? = null
     private var installing: Job? = null
@@ -103,7 +114,13 @@ class UpdateRuntime(
         checking?.cancel()
         waiting?.cancel()
         mutableStatus.update { it.copy(phase = UpdatePhase.DOWNLOADING, error = null) }
-        installing = scope.launch(io) { downloadAndInstall() }
+        installing = scope.launch(io) {
+            try {
+                downloadAndInstall()
+            } finally {
+                mutablePercentOnTv.value = null
+            }
+        }
     }
 
     private suspend fun downloadAndInstall() {
@@ -117,12 +134,16 @@ class UpdateRuntime(
             }
             found(release, UpdatePhase.DOWNLOADING)
             if (controller.state.value.session == Session.Locked) return fail(UpdateError.LOCKED)
-            source.download(release, apk)
+            mutablePercentOnTv.value = 0
+            // 100 chỉ đặt khi file đã ghi xong.
+            source.download(release, apk) { mutablePercentOnTv.value = it.coerceAtMost(99) }
         } catch (e: Exception) {
             log("Không tải được bản mới", e)
             fail(UpdateError.NETWORK)
             return endParentMode()
         }
+        mutablePercentOnTv.value = 100
+        delay(noticeMs)
         // Có thể vừa bị khoá trong lúc tải.
         val session = controller.state.value.session
         if (session == Session.Locked) return fail(UpdateError.LOCKED)
@@ -132,6 +153,8 @@ class UpdateRuntime(
         // Đặt trước khi giao file, để một lời từ chối tới ngay không bị đè.
         mutableStatus.update { it.copy(phase = UpdatePhase.CONFIRM_ON_TV) }
         waiting = scope.launch(io) { awaitAnswer() }
+        // Bỏ màn che trước khi hộp thoại cài hiện ra. Đã vào chế độ bố mẹ, nên không lộ màn chọn bé.
+        mutablePercentOnTv.value = null
         try {
             installer.install(apk)
         } catch (e: Exception) {

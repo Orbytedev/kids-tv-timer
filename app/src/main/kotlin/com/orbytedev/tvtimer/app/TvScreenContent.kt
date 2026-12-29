@@ -9,6 +9,7 @@ import com.orbytedev.tvtimer.tvui.screen.ParentCodeScreen
 import com.orbytedev.tvtimer.tvui.screen.PickScreen
 import com.orbytedev.tvtimer.tvui.screen.SetupScreen
 import com.orbytedev.tvtimer.tvui.screen.TimeUpScreen
+import com.orbytedev.tvtimer.tvui.screen.UpdatingScreen
 import com.orbytedev.tvtimer.tvui.screen.WaitingScreen
 import com.orbytedev.tvtimer.tvui.theme.TvTheme
 
@@ -23,5 +24,6 @@ internal fun TvScreenContent(screen: TvScreen, version: String?, onAction: (TvAc
         is TvScreen.TimeUp -> TimeUpScreen(screen, onAction)
         TvScreen.Locked -> LockedScreen(onAction)
         TvScreen.Bedtime -> BedtimeScreen(onAction)
+        is TvScreen.Updating -> UpdatingScreen(screen)
     }
 }

@@ -31,6 +31,7 @@ import com.orbytedev.tvtimer.core.ChildId
 import com.orbytedev.tvtimer.tvui.screen.BedtimeScreen
 import com.orbytedev.tvtimer.tvui.screen.LockedScreen
 import com.orbytedev.tvtimer.tvui.screen.TimeUpScreen
+import com.orbytedev.tvtimer.tvui.screen.UpdatingScreen
 import com.orbytedev.tvtimer.tvui.screen.WaitingScreen
 import com.orbytedev.tvtimer.tvui.screen.WarningBanner
 import com.orbytedev.tvtimer.tvui.theme.TvTheme
@@ -193,6 +194,32 @@ class StatusScreensTest {
         text("Sóc vẫn còn giờ. Chọn lại để xem tiếp nhé.").assertIsDisplayed()
         screen().assertColor(640, 150, 0xFFF8EC)
         shot("status-chi-first")
+    }
+
+    @Test
+    fun `đang tải thì có phần trăm và không có nút nào`() {
+        show { UpdatingScreen(TvScreen.Updating(45)) }
+
+        text("Đang cập nhật ...").assertIsDisplayed()
+        text("Giữ TV bật và đừng rút mạng nhé.").assertIsDisplayed()
+        text("Đang tải xuống").assertIsDisplayed()
+        text("45%").assertIsDisplayed()
+        compose.onAllNodes(hasClickAction()).assertCountEquals(0)
+        shot("updating-45")
+        screen().run {
+            assertColor(10, 10, 0xF0EEF8)
+            assertColor(700, 421, 0x352387) // phần đã tải
+            assertColor(1140, 421, 0xDCD8F0) // phần còn lại
+        }
+    }
+
+    @Test
+    fun `tải xong thì dặn bấm cài đặt`() {
+        show { UpdatingScreen(TvScreen.Updating(100)) }
+
+        text("Đã tải xong").assertIsDisplayed()
+        text("Bấm Cài đặt khi TV hỏi.\nTV sẽ về màn chính khoảng 15 giây.").assertIsDisplayed()
+        shot("updating-ready")
     }
 
     @Test

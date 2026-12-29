@@ -15,6 +15,9 @@ sealed interface TvScreen {
     data class TimeUp(val expired: Set<ChildId>, val canContinue: Set<ChildId>) : TvScreen
     data object Locked : TvScreen
     data object Bedtime : TvScreen
+
+    /** Đang tải bản mới. [percent] 100 là tải xong, sắp hỏi cài. */
+    data class Updating(val percent: Int) : TvScreen
 }
 
 sealed interface TvAction {
