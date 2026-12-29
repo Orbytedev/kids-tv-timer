@@ -18,16 +18,17 @@ Dán vào [Settings > Secrets > Actions](https://github.com/Orbytedev/kids-tv-ti
 
 Hướng dẫn đầy đủ (bật gỡ lỗi, IP cố định, PIN, gỡ khi bị kẹt): [docs/cai-dat-tren-tv.md](docs/cai-dat-tren-tv.md).
 
-Tải `app-debug.apk` từ lần chạy CI, bật gỡ lỗi ADB trên TV, rồi:
+Tải `app.apk` từ [bản phát hành mới nhất](https://github.com/Orbytedev/kids-tv-timer/releases/latest), bật gỡ lỗi ADB trên TV, rồi:
 
 ```sh
 adb connect <IP của TV>:5555
-adb install -r app-debug.apk
+adb install -r app.apk
 adb shell settings put secure enabled_accessibility_services com.orbytedev.tvtimer/com.orbytedev.tvtimer.app.TimerAccessibilityService
 adb shell settings put secure accessibility_enabled 1
+adb shell appops set com.orbytedev.tvtimer REQUEST_INSTALL_PACKAGES allow
 ```
 
-Lệnh thứ ba thay danh sách dịch vụ hỗ trợ tiếp cận đang bật; TV đang dùng dịch vụ khác thì nối thêm vào sau, cách nhau dấu `:`.
+Lệnh cuối cho app tự cài bản cập nhật từ điện thoại. Lệnh thứ ba thay danh sách dịch vụ hỗ trợ tiếp cận đang bật; TV đang dùng dịch vụ khác thì nối thêm vào sau, cách nhau dấu `:`.
 
 Bật xong, TV hiện màn hình "Cài đặt lần đầu". Điện thoại cùng Wi-Fi quét mã QR, nhập 6 số và tạo PIN. **Trước khi có PIN, TV bị che kín, nên cắm mạng cho TV trước khi bật**: TV không có mạng thì điện thoại không tạo được PIN, và remote không vào được Cài đặt để sửa mạng. Nếu điện thoại không mở được trang, tắt app bằng cách bỏ nó khỏi danh sách dịch vụ (đặt `accessibility_enabled 0` không đủ trên Android 9):
 
