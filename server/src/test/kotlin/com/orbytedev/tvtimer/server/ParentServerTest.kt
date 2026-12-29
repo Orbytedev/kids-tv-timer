@@ -17,7 +17,7 @@ class ParentServerTest {
         override fun login(pin: String, client: String) = LoginResult.Wrong
         override fun loginWithCode(pin: String, code: String, client: String) = LoginResult.Wrong
         override fun revokeToken(token: String) = Unit
-        override fun changePin(oldPin: String, newPin: String, client: String) = PinChange.Wrong
+        override fun changePin(token: String, oldPin: String, newPin: String, client: String) = PinChange.Wrong
         override fun isValidToken(token: String) = false
     }
     private val code = object : CodeAuth {

@@ -59,9 +59,11 @@ class FakePinAuth(var pinSet: Boolean = true) : PinAuth {
         revokedTokens += token
     }
 
-    override fun changePin(oldPin: String, newPin: String, client: String): PinChange {
+    var signOutOnChange = false
+
+    override fun changePin(token: String, oldPin: String, newPin: String, client: String): PinChange {
         clients += client
-        lockedSec?.let { return PinChange.LockedOut(it) }
+        if (signOutOnChange) return PinChange.SignedOut
         if (oldPin != "2468") return PinChange.Wrong
         if (newPin == oldPin || newPin.length !in 4..6) return PinChange.Invalid
         pinChanges += oldPin to newPin

@@ -344,11 +344,17 @@ class ApiTest {
         assertEquals(HttpStatusCode.Forbidden, change("""{"pin":"0000","newPin":"1357"}""").status)
         assertEquals(HttpStatusCode.BadRequest, change("""{"pin":"2468","newPin":"12"}""").status)
         assertEquals(HttpStatusCode.BadRequest, change("{}").status)
-        pin.lockedSec = 300
-        val locked = change("""{"pin":"2468","newPin":"1357"}""")
-        assertEquals(HttpStatusCode.TooManyRequests, locked.status)
-        assertEquals("""{"retryAfterSec":300}""", locked.bodyAsText())
         assertEquals(HttpStatusCode.OK, client.get("/api/state").status)
+    }
+
+    @Test
+    fun `too many wrong old pins sign this phone out`() = api { client ->
+        client.logIn()
+        pin.signOutOnChange = true
+        val response = client.send("/api/logout-all", """{"pin":"0000","newPin":"1357"}""")
+        assertEquals(HttpStatusCode.TooManyRequests, response.status)
+        val cookie = response.headers[HttpHeaders.SetCookie].orEmpty()
+        assertTrue(cookie, cookie.startsWith("kt_session=;") && "Max-Age=0" in cookie)
     }
 
     @Test

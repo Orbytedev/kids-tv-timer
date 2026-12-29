@@ -245,7 +245,7 @@ class DefaultPinAuthTest {
     fun changingThePinSignsEveryDeviceOutAndOnlyTheNewPinWorks() {
         val first = setUpPin()
         val second = (auth.login("2468", OTHER) as LoginResult.Ok).token
-        assertEquals(PinChange.Ok, auth.changePin("2468", "135790", PHONE))
+        assertEquals(PinChange.Ok, auth.changePin(first, "2468", "135790", PHONE))
         assertFalse(auth.isValidToken(first))
         assertFalse(auth.isValidToken(second))
         assertFalse(newAuth().isValidToken(first))
@@ -256,7 +256,7 @@ class DefaultPinAuthTest {
     @Test
     fun aWrongOldPinChangesNothing() {
         val token = setUpPin()
-        assertEquals(PinChange.Wrong, auth.changePin("0000", "1357", PHONE))
+        assertEquals(PinChange.Wrong, auth.changePin(token, "0000", "1357", PHONE))
         assertTrue(auth.isValidToken(token))
         assertTrue(auth.login("2468", PHONE) is LoginResult.Ok)
     }
@@ -265,32 +265,38 @@ class DefaultPinAuthTest {
     fun theNewPinMustBeFourToSixDigitsAndDifferent() {
         val token = setUpPin()
         for (bad in listOf("123", "1234567", "12a4", "", "2468")) {
-            assertEquals(bad, PinChange.Invalid, auth.changePin("2468", bad, PHONE))
+            assertEquals(bad, PinChange.Invalid, auth.changePin(token, "2468", bad, PHONE))
         }
         assertTrue(auth.isValidToken(token))
     }
 
+    // Máy bị mất còn phiên đăng nhập: đoán PIN cũ 5 lần thì mất phiên, đổi địa chỉ cũng vậy.
     @Test
-    fun guessingTheOldPinLocksThatPhone() {
-        setUpPin()
-        repeat(5) { auth.changePin("0000", "1357", PHONE) }
-        assertTrue(auth.changePin("2468", "1357", PHONE) is PinChange.LockedOut)
+    fun fiveWrongOldPinsSignThatSessionOut() {
+        val token = setUpPin()
+        repeat(4) { assertEquals(PinChange.Wrong, auth.changePin(token, "0000", "1357", "10.1.0.$it")) }
+        assertEquals(PinChange.SignedOut, auth.changePin(token, "0000", "1357", "10.1.0.4"))
+        assertFalse(auth.isValidToken(token))
+        assertEquals(PinChange.SignedOut, auth.changePin(token, "2468", "1357", OTHER))
+        assertTrue(auth.login("2468", PHONE) is LoginResult.Ok)
     }
 
     @Test
-    fun guessingTheOldPinFromManyAddressesIsStillLimited() {
-        setUpPin()
-        repeat(20) { auth.changePin("0000", "1357", "10.1.0.$it") }
-        assertTrue(auth.changePin("2468", "1357", OTHER) is PinChange.LockedOut)
+    fun aGuessingSessionDoesNotStopTheParentsChangingThePin() {
+        val lost = setUpPin()
+        val parent = (auth.login("2468", OTHER) as LoginResult.Ok).token
+        repeat(20) { auth.changePin(lost, "0000", "1357", "10.1.0.$it") }
+        assertEquals(PinChange.Ok, auth.changePin(parent, "2468", "1357", OTHER))
+        assertFalse(auth.isValidToken(lost))
     }
 
     // Người lạ chưa đăng nhập làm đầy được giới hạn chung của đăng nhập, không được vì thế mà chặn bố mẹ đổi PIN.
     @Test
     fun strangersLockingTheLoginDoNotStopThePinChange() {
-        setUpPin()
+        val token = setUpPin()
         repeat(20) { auth.login("0000", "10.2.0.$it") }
         assertTrue(auth.login("2468", PHONE) is LoginResult.LockedOut)
-        assertEquals(PinChange.Ok, auth.changePin("2468", "1357", PHONE))
+        assertEquals(PinChange.Ok, auth.changePin(token, "2468", "1357", PHONE))
     }
 
     // TV chỉ nhớ 512 máy gần đây. Đổi địa chỉ liên tục không được đẩy án khoá của một máy ra khỏi đó.

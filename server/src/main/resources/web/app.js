@@ -79,8 +79,12 @@ async function api(path, body, timeout = TIMEOUT_MS) {
   }
 }
 
+// Đúng khi đã gửi đổi PIN mà không nhận được câu trả lời: TV có thể đã đổi rồi.
+let pinMaybeChanged = false;
+
 function show(name) {
   screen = name;
+  if (name === 'login' && pinMaybeChanged) $('login-lead').textContent = 'Có thể PIN đã đổi. Thử PIN mới trước.';
   // Đã vào được màn khác: lần mất TV sau tính giờ lại từ đầu.
   if (name !== 'finding') {
     searchingSince = null;
@@ -231,6 +235,7 @@ submitForm($('login'), async () => {
   if (result.status !== 204) return body.code ? 'PIN hoặc mã chưa đúng. Mỗi mã chỉ dùng được một lần.' : 'PIN chưa đúng';
   $('pin').value = '';
   $('totp-code').value = '';
+  pinMaybeChanged = false;
   $('login-lead').textContent = LOGIN_LEAD;
   await boot();
 });
@@ -286,6 +291,7 @@ async function poll() {
     if (asked !== version) return; // đã có yêu cầu mới hơn, nó sẽ hẹn lần sau
     if (result.status === 401) return show('login');
     if (result.status !== 200) throw new Error('state ' + result.status);
+    pinMaybeChanged = false; // còn đăng nhập tức là PIN chưa đổi
     render(result.data);
     if (location.hash === '#settings') checkUpdate();
   } catch {
@@ -803,8 +809,13 @@ $('pin-change').addEventListener('submit', async (event) => {
   event.preventDefault();
   const pin = $('old-pin').value;
   const newPin = $('changed-pin').value;
-  const say = (text) => { $('pin-change-error').textContent = text; };
+  // Đã chuyển màn thì ô nhập đóng rồi: báo ở chỗ còn thấy được.
+  const say = (text) => {
+    if (text && $('pin-change').hidden) $('logout-error').textContent = 'Chưa đổi được PIN: ' + text;
+    else $('pin-change-error').textContent = text;
+  };
   say('');
+  if (!/^\d{4,6}$/.test(pin)) return say('Nhập PIN cũ (4 đến 6 số)');
   if (!/^\d{4,6}$/.test(newPin)) return say('PIN mới phải có 4 đến 6 số');
   if (newPin === pin) return say('PIN mới phải khác PIN cũ');
   if (newPin !== $('changed-pin-again').value) return say('Hai lần nhập PIN mới chưa giống nhau');
@@ -815,7 +826,8 @@ $('pin-change').addEventListener('submit', async (event) => {
     return signedOut('Máy này đã bị đăng xuất, các máy khác thì chưa. Đăng nhập lại rồi bấm "Đăng xuất".');
   }
   if (result?.status === 403) return say('PIN cũ chưa đúng');
-  if (result?.status === 429) return say(retryText(result.data));
+  if (result?.status === 429) return signedOut('Sai PIN cũ 5 lần nên máy này đã bị đăng xuất. Đăng nhập lại rồi thử.');
+  if (!result) pinMaybeChanged = true;
   say(OFFLINE);
 });
 

@@ -154,7 +154,6 @@ test('a new PIN that cannot be used is not sent', async ({ page }) => {
 
 for (const [name, reply, message] of [
   ['a wrong old PIN', { status: 403 }, 'PIN cũ chưa đúng'],
-  ['too many wrong tries', { status: 429, data: { retryAfterSec: 300 } }, 'Thử lại sau 5 phút'],
   ['a lost connection', 'drop', 'Không kết nối được TV'],
 ]) {
   test(`changing the PIN reports ${name} and stays signed in`, async ({ page }) => {
@@ -170,6 +169,50 @@ for (const [name, reply, message] of [
     await expect(page.getByLabel('PIN mới (4 đến 6 số)')).toHaveValue('1357');
   });
 }
+
+test('too many wrong old PINs sign this phone out', async ({ page }) => {
+  const tv = await open(page, '#settings');
+  tv.handlers['/api/logout-all'] = () => ({ status: 429 });
+  await chooseLogout(page, 'Tất cả các máy');
+  await changePin(page, '0000', '1357');
+  await expect(page.locator('#login .error')).toContainText('Sai PIN cũ 5 lần');
+});
+
+test('a missing old PIN is not sent', async ({ page }) => {
+  const tv = await open(page, '#settings');
+  await chooseLogout(page, 'Tất cả các máy');
+  for (const oldPin of ['', '12']) {
+    await changePin(page, oldPin, '1357');
+    await expect(page.locator('#pin-change-error')).toHaveText('Nhập PIN cũ (4 đến 6 số)');
+  }
+  expect(tv.posts('/api/logout-all')).toEqual([]);
+});
+
+test('a lost answer to the PIN change says the PIN may have changed', async ({ page }) => {
+  const tv = await open(page, '#settings');
+  tv.handlers['/api/logout-all'] = () => {
+    tv.loggedIn = false; // TV đã đổi xong, chỉ câu trả lời là không về tới.
+    return 'drop';
+  };
+  await chooseLogout(page, 'Tất cả các máy');
+  await changePin(page, '2468', '1357');
+  await expect(page.locator('#login')).toBeVisible();
+  await expect(page.getByText('Có thể PIN đã đổi. Thử PIN mới trước.')).toBeVisible();
+});
+
+test('a refusal still shows after moving to another view', async ({ page }) => {
+  const tv = await open(page, '#settings');
+  let answer;
+  tv.handlers['/api/logout-all'] = () => new Promise((resolve) => { answer = resolve; });
+  await chooseLogout(page, 'Tất cả các máy');
+  await changePin(page, '0000', '1357');
+  await expect.poll(() => Boolean(answer)).toBe(true);
+  await page.evaluate(() => { location.hash = '#today'; });
+  await expect(page.locator('#today-view')).toBeVisible();
+  answer({ status: 403 });
+  await page.evaluate(() => { location.hash = '#settings'; });
+  await expect(page.locator('#logout-error')).toHaveText('Chưa đổi được PIN: PIN cũ chưa đúng');
+});
 
 test('leaving the settings forgets the typed PINs', async ({ page }) => {
   await open(page, '#settings');

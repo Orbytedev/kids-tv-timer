@@ -57,7 +57,7 @@ TV hiện "Ai đang xem?": Coca, Sóc, Bố mẹ. Chỉ chọn một bé, bấm 
 - Trang web trên điện thoại: xem ai đang được tính và còn bao nhiêu, thêm hoặc bớt giờ, khoá ngay, chuyển thời gian đã tính sang bé khác, đổi mức hằng ngày.
 - Từ điện thoại cũng chọn được bé đang xem (không cần duyệt, không đổi khoá; không làm được khi TV tắt màn hình). Giao diện điện thoại gồm ba màn Hôm nay, Cài đặt, Lịch sử xem.
 - Điện thoại đăng nhập bằng PIN một lần rồi nhớ. PIN không bao giờ nhập trên TV.
-- Nút **Đăng xuất** (màn Cài đặt) hỏi đăng xuất khỏi đâu: **Chỉ máy này**, hoặc **Tất cả các máy** (dùng khi mất máy hoặc lộ PIN). Chọn tất cả các máy thì phải nhập PIN cũ và đặt PIN mới. Khoá mã xác thực (TOTP) giữ nguyên.
+- Nút **Đăng xuất** (màn Cài đặt) hỏi đăng xuất khỏi đâu: **Chỉ máy này**, hoặc **Tất cả các máy** (dùng khi mất máy hoặc lộ PIN). Chọn tất cả các máy thì phải nhập PIN cũ và đặt PIN mới. Sai PIN cũ 5 lần thì chỉ máy đang nhập bị đăng xuất, máy khác không bị khoá lây. Khoá mã xác thực (TOTP) giữ nguyên.
 - Mở chế độ bố mẹ: bấm nút trên điện thoại, hoặc nhập mã một lần (TOTP, ví dụ Google Authenticator) trên TV. Mã dùng rồi thì không dùng lại được.
 - Chế độ bố mẹ tự thoát khi tắt TV hoặc sau 30 phút không thao tác. **(đề xuất)**
 - Công tắc **"Cần bố mẹ duyệt"** (mặc định tắt): khi bật, bé chọn tên xong phải chờ bố mẹ đồng ý.

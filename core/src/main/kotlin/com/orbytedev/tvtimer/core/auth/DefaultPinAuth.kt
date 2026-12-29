@@ -17,6 +17,7 @@ private const val SHARED_MAX_FAILURES = 20
 private const val SHARED_LOCK_SEC = 3600L
 private const val SHARED_MAX_LOCK_SEC = 24 * 3600L
 private const val MAX_CLIENTS = 512
+private const val MAX_WRONG_OLD_PINS = 5
 private const val MAX_TOKENS = 10
 private const val SALT_BYTES = 16
 private const val TOKEN_BYTES = 32
@@ -41,10 +42,9 @@ class DefaultPinAuth(
     private val codeLimits = ClientLimits(monotonicSec)
     private val sharedLimit =
         AttemptLimiter(SHARED_LOCK_SEC, SHARED_MAX_LOCK_SEC, SHARED_MAX_FAILURES, monotonicSec)
-    // Đổi PIN có giới hạn chung riêng: người chưa đăng nhập không làm đầy được, nên không chặn được
-    // bố mẹ đăng xuất mọi máy.
-    private val changeLimit =
-        AttemptLimiter(SHARED_LOCK_SEC, SHARED_MAX_LOCK_SEC, SHARED_MAX_FAILURES, monotonicSec)
+    // Số lần sai PIN cũ đếm theo phiên đăng nhập, không theo máy hay chung: máy bị mất không được làm
+    // bố mẹ bị khoá, mà đổi địa chỉ cũng không có thêm lượt đoán.
+    private val wrongOldPins = HashMap<String, Int>()
     private val newSetupCode by lazy { "%06d".format(java.util.Locale.ROOT, random.nextInt(1_000_000)) }
 
     override fun isPinSet(): Boolean = synchronized(store) { store.load()?.pinHash != null }
@@ -97,22 +97,26 @@ class DefaultPinAuth(
         store.save(data.copy(tokenHashes = data.tokenHashes.filterNot { matches(hash, decode(it)) }))
     }
 
-    override fun changePin(oldPin: String, newPin: String, client: String): PinChange = synchronized(store) {
-        maxOf(pinLimits.lockedSec(client), changeLimit.remainingLockSec())
-            .takeIf { it > 0 }
-            ?.let { return PinChange.LockedOut(it) }
-        val data = store.load() ?: return PinChange.Wrong
-        if (!pinMatches(data, oldPin)) {
-            pinLimits.fail(client)
-            changeLimit.fail()
-            return PinChange.Wrong
+    override fun changePin(token: String, oldPin: String, newPin: String, client: String): PinChange =
+        synchronized(store) {
+            if (!isValidToken(token)) return PinChange.SignedOut
+            val data = store.load() ?: return PinChange.SignedOut
+            val session = encode(sha256(token))
+            if (!pinMatches(data, oldPin)) {
+                val wrong = (wrongOldPins[session] ?: 0) + 1
+                wrongOldPins[session] = wrong
+                if (wrong < MAX_WRONG_OLD_PINS) return PinChange.Wrong
+                wrongOldPins.remove(session)
+                revokeToken(token)
+                return PinChange.SignedOut
+            }
+            wrongOldPins.remove(session)
+            if (!wellFormed(newPin) || newPin == oldPin) return PinChange.Invalid
+            succeed(client)
+            store.save(withPin(data, newPin).copy(tokenHashes = emptyList()))
+            wrongOldPins.clear()
+            PinChange.Ok
         }
-        pinLimits.succeed(client)
-        changeLimit.succeed()
-        if (!wellFormed(newPin) || newPin == oldPin) return PinChange.Invalid
-        store.save(withPin(data, newPin).copy(tokenHashes = emptyList()))
-        PinChange.Ok
-    }
 
     private fun wellFormed(pin: String) = pin.length in 4..6 && pin.all { it in '0'..'9' }
 

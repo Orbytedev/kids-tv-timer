@@ -111,14 +111,14 @@ fun Application.parentApi(
         post("/api/logout-all") {
             if (!authorized(pin)) return@post
             val body = receiveJson<ChangePinDto>() ?: return@post
+            val token = call.sessionToken ?: return@post
             val client = call.clientAddress
-            when (val result = withContext(Dispatchers.IO) { pin.changePin(body.pin, body.newPin, client) }) {
+            when (withContext(Dispatchers.IO) { pin.changePin(token, body.pin, body.newPin, client) }) {
                 PinChange.Ok -> call.clearSession()
                 // Không dùng 401: trang hiểu 401 là máy này đã bị đăng xuất.
                 PinChange.Wrong -> call.respond(HttpStatusCode.Forbidden)
                 PinChange.Invalid -> call.respond(HttpStatusCode.BadRequest)
-                is PinChange.LockedOut ->
-                    call.respondJson(RetryDto(result.seconds), HttpStatusCode.TooManyRequests)
+                PinChange.SignedOut -> call.clearSession(HttpStatusCode.TooManyRequests)
             }
         }
         get("/api/state") {
@@ -166,9 +166,9 @@ private val ApplicationCall.clientAddress: String get() = request.local.remoteAd
 
 private val ApplicationCall.sessionToken: String? get() = request.cookies[COOKIE, CookieEncoding.RAW]
 
-private suspend fun ApplicationCall.clearSession() {
+private suspend fun ApplicationCall.clearSession(status: HttpStatusCode = HttpStatusCode.NoContent) {
     response.cookies.append(name = COOKIE, value = "", maxAge = 0L, path = "/")
-    respond(HttpStatusCode.NoContent)
+    respond(status)
 }
 
 /** Answers 401 and returns false without a valid session cookie. */

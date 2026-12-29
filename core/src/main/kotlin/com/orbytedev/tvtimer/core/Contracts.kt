@@ -48,7 +48,7 @@ sealed interface PinChange {
     data object Ok : PinChange
     data object Wrong : PinChange // sai PIN cũ
     data object Invalid : PinChange // PIN mới không đúng dạng, hoặc trùng PIN cũ
-    data class LockedOut(val seconds: Long) : PinChange
+    data object SignedOut : PinChange // sai PIN cũ quá nhiều lần: phiên này bị thu hồi
 }
 
 interface PinAuth {
@@ -65,7 +65,7 @@ interface PinAuth {
     fun revokeToken(token: String)
 
     /** Đổi PIN và đăng xuất mọi máy trong một lần ghi. Chỉ gọi cho máy đã đăng nhập. */
-    fun changePin(oldPin: String, newPin: String, client: String): PinChange
+    fun changePin(token: String, oldPin: String, newPin: String, client: String): PinChange
 }
 
 enum class CodeResult { OK, WRONG, REUSED, LOCKED_OUT }
