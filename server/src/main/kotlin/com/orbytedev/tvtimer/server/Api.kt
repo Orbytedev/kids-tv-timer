@@ -31,7 +31,6 @@ import kotlinx.io.readByteArray
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.util.UUID
 
 private const val COOKIE = "kt_session"
 private const val COOKIE_MAX_AGE_SEC = 365L * 24 * 60 * 60
@@ -68,11 +67,8 @@ fun Application.parentApi(
     pin: PinAuth,
     code: CodeAuth,
     updater: AppUpdater? = null,
-    localName: () -> String? = { null },
 ) {
     install(SameSiteOnly)
-    // New with every start of the server; it only has to match between two requests made moments apart.
-    val id = UUID.randomUUID().toString()
     // The phone page reloads itself when this changes: opened from the home screen it has no reload button.
     fun ApplicationCall.sayVersion() {
         updater?.let { response.headers.append(VERSION_HEADER, it.status.value.currentVersion) }
@@ -80,13 +76,7 @@ fun Application.parentApi(
     routing {
         get("/api/status") {
             call.sayVersion()
-            // The page opened by address reads this from the name, to see that both are this TV.
-            val origin = call.request.headers[HttpHeaders.Origin]
-            if (origin != null && isAddress(origin.substringAfter("://"))) {
-                call.response.headers.append(HttpHeaders.AccessControlAllowOrigin, origin)
-            }
-            val name = localName()
-            call.respondJson(StatusDto(withContext(Dispatchers.IO) { pin.isPinSet() }, name, id.takeIf { name != null }))
+            call.respondJson(StatusDto(withContext(Dispatchers.IO) { pin.isPinSet() }))
         }
         post("/api/setup") {
             val body = receiveJson<SetupDto>() ?: return@post

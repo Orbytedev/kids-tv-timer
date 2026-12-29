@@ -108,9 +108,7 @@ class AppGraph private constructor(context: Context) {
         .map { held -> "http://$TV_HOSTNAME:$PORT".takeIf { held } }
         .stateIn(scope, SharingStarted.Eagerly, null)
 
-    private val server = ParentServer(runtime, pin, code, PORT, updater) {
-        TV_HOSTNAME.takeIf { localName.held.value }
-    }
+    private val server = ParentServer(runtime, pin, code, PORT, updater)
 
     init {
         // lan.stop() trả url về null, nên tên cũng được bỏ theo.
