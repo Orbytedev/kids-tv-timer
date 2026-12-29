@@ -26,19 +26,28 @@ No account, no cloud service, no subscription. The TV runs a small web server an
 
 - **A daily allowance per child**, with separate weekday and weekend limits.
 - **"Who is watching?" screen** covering the TV until a child is picked, with optional parent approval.
-- **Warnings at 5 minutes and 1 minute**, then the screen locks.
+- **Warnings at 5 minutes and 1 minute**, then the screen locks. Each child has their own "time is up" screen.
 - **Bedtime lock** until 06:00 (off by default).
-- **Parent page on your phone:** add or remove time, lock or unlock, switch child, move time counted against the wrong child, see the last 7 days.
-- **Parent mode on the TV** with a one-time code from an authenticator app. The PIN is never typed on the TV.
-- **Self-update** from GitHub Releases, started from the phone.
+- **Settings, Google Play and the uninstall screen are blocked** outside parent mode.
+- **Parent page on your phone:** add or remove time, lock or unlock, switch child, move time counted against the wrong child, see the last 7 days, sign out this phone or all of them. It can be added to the home screen.
+- **Parent mode on the TV**, started from the phone or with a one-time code from an authenticator app. It ends when the TV is turned off or after 30 idle minutes. The PIN is never typed on the TV.
+- **Self-update** from GitHub Releases, started from the phone and confirmed with the TV remote.
 
 ## Screenshots
 
 Rendered from the app's own code with sample data.
 
-| Five-minute warning | Time is up |
+| Five-minute warning | Locked by a parent |
 |---|---|
-| <img src="docs/screenshots/readme/tv-warning.png" width="400" alt="Five-minute warning banner over the running programme"> | <img src="docs/screenshots/readme/tv-time-up.png" width="400" alt="Lock screen with a sleeping rabbit"> |
+| <img src="docs/screenshots/readme/tv-warning.png" width="400" alt="Five-minute warning banner over the running programme"> | <img src="docs/screenshots/readme/tv-locked.png" width="400" alt="Screen locked by a parent"> |
+
+| Time is up (Coca) | Time is up (Sóc) |
+|---|---|
+| <img src="docs/screenshots/readme/tv-time-up.png" width="400" alt="Time-up screen with a sleeping rabbit"> | <img src="docs/screenshots/readme/tv-time-up-soc.png" width="400" alt="Time-up screen with a sleeping dinosaur"> |
+
+| Updating |
+|---|
+| <img src="docs/screenshots/readme/tv-updating.png" width="400" alt="TV screen showing the download progress of an update"> |
 
 | Today | Settings | History |
 |---|---|---|
@@ -138,7 +147,7 @@ base64 < ~/kids-tv-timer.keystore | tr -d '\n' | pbcopy   # Linux: replace pbcop
 
 Keep the keystore and never commit it. If you lose it, you have to uninstall the app before installing a new build.
 
-With the secret set, every green push to `main` publishes a release.
+With the secret set, every push to `main` that passes the build, emulator and web jobs publishes a release.
 
 ## Security and limitations
 
@@ -146,7 +155,10 @@ With the secret set, every green push to `main` publishes a release.
 - The phone page is **plain HTTP** on your home network, so the PIN travels unencrypted over your Wi-Fi. Do not expose port 8080 to the internet.
 - Releases are **debug builds**. Turn ADB debugging off after installing.
 - The Power button still turns the TV off.
-- Covering HDMI inputs, live TV and Netflix has **not been tested** on a real TV.
+- On the tested Sony, the app takes about 10 to 15 seconds to cover the screen after power-on.
+- YouTube is paused when the screen locks. Other apps and HDMI inputs are sent to the Home screen to stop the sound.
+- Covering live TV and Netflix has **not been tested** on a real TV.
+- Wrong PINs lock out sign-in for a while.
 - Updates come from this repository's releases when you tap update on the phone.
 
 ## Contributing
