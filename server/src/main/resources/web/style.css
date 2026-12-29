@@ -125,8 +125,8 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 4px solid 
 .warn { background: #FFF1CC; border-radius: 20px; }
 
 #kids { display: flex; flex-direction: column; gap: 14px; }
-.kid-chi { --kid: #A8386C; }
-.kid-em { --kid: #2F7351; }
+.kid-chi { --kid: #7A3EB0; }
+.kid-em { --kid: #0F7470; }
 .kid-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
 .kid-head .name { display: block; font-size: 20px; font-weight: 800; line-height: 1.2; }
 .kid-head > :last-child { text-align: right; }
