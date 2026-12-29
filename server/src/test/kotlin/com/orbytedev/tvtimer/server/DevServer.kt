@@ -33,7 +33,6 @@ class DevServer(
     port: Int = 8080,
     private var pinSet: Boolean = true,
     private var clockBehind: Boolean = false,
-    private val localName: String? = null,
     private val today: LocalDate = LocalDate.now(),
 ) : AutoCloseable {
     private var pin = PIN
@@ -70,9 +69,7 @@ class DevServer(
         }
         when {
             path == "/api/status" && !post -> {
-                exchange.requestHeaders.getFirst("Origin")?.let { exchange.responseHeaders.add("Access-Control-Allow-Origin", it) }
-                val name = localName?.let { ",\"localName\":\"$it\",\"id\":\"dev\"" }.orEmpty()
-                exchange.reply(200, """{"pinSet":$pinSet$name}""")
+                exchange.reply(200, """{"pinSet":$pinSet}""")
             }
             path == "/api/setup" && post -> setUp(exchange, body)
             path == "/api/login" && post -> login(exchange, body)
