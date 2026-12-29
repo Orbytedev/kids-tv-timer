@@ -370,11 +370,21 @@ class ApiTest {
     }
 
     @Test
-    fun `status and state say which app version serves the page`() = api { client ->
+    fun `the phone keeps the page and is told which version the TV serves`() = api { client ->
         client.logIn()
-        val version = updater.status.value.currentVersion
+        val page = client.get("/")
+        assertEquals("max-age=2592000", page.headers[HttpHeaders.CacheControl])
+        val html = page.bodyAsText()
+        val version = Regex("""name="app-version" content="([0-9a-f]{16})"""").find(html)!!.groupValues[1]
+        assertEquals(html, client.get("/index.html").bodyAsText())
+        for (file in listOf("style.css", "app.js")) {
+            assertTrue(file, "$file?v=$version" in html)
+            assertEquals(file, "max-age=2592000", client.get("/$file?v=$version").headers[HttpHeaders.CacheControl])
+        }
         for (path in listOf("/api/status", "/api/state")) {
-            assertEquals(path, version, client.get(path).headers["X-App-Version"])
+            val response = client.get(path)
+            assertEquals(path, version, response.headers["X-App-Version"])
+            assertEquals(path, null, response.headers[HttpHeaders.CacheControl])
         }
     }
 
