@@ -72,6 +72,20 @@ class TvPresenterTest {
         assertEquals(before, fixture.screen)
     }
 
+    @Test
+    fun anUpdateDropsAHalfTypedCode() = test { fixture ->
+        send(fixture, Command.LockNow)
+        send(fixture, Command.Unlock)
+        act(fixture, TvAction.OpenParentCode)
+        val pick = TvScreen.ParentCode()
+        assertEquals(pick, fixture.screen)
+        fixture.updatePercent.value = 45
+        runCurrent()
+        fixture.updatePercent.value = null
+        runCurrent()
+        assertTrue(fixture.screen is TvScreen.Pick)
+    }
+
     private fun test(block: suspend TestScope.(Fixture) -> Unit) = runTest {
         val fixture = Fixture(this)
         runCurrent()

@@ -87,13 +87,14 @@ class UpdateRuntimeTest {
         }
     }
     private var now = 0L
+    private val holds = mutableListOf<Boolean>()
     private var updater: UpdateRuntime? = null
     private val seenOnTv = mutableListOf<Int?>()
 
     private fun TestScope.updater(current: Int = 5, noticeMs: Long = 0) = UpdateRuntime(
         current, "0.1.$current", source, installer, controller, File("update.apk"),
         scope = this, io = StandardTestDispatcher(testScheduler), elapsedMs = { now }, log = { _, _ -> },
-        noticeMs = noticeMs,
+        noticeMs = noticeMs, holdCounting = { holds += it },
     ).also { updater = it }
 
     @Test
@@ -144,6 +145,25 @@ class UpdateRuntimeTest {
             assertNull(updater.percentOnTv.value)
         }
         assertEquals(emptyList<Int>(), source.downloaded)
+    }
+
+    @Test
+    fun `nobody is charged while the update screen is up`() = runTest {
+        val updater = updater(noticeMs = 6_000)
+        updater.install()
+        runCurrent()
+        assertEquals(listOf(true), holds)
+        advanceTimeBy(6_000)
+        runCurrent()
+        assertEquals(listOf(true, false), holds)
+    }
+
+    @Test
+    fun `a failed download starts charging again`() = runTest {
+        source.onDownload = { throw IOException("cut off") }
+        updater().install()
+        runCurrent()
+        assertEquals(listOf(true, false), holds)
     }
 
     @Test

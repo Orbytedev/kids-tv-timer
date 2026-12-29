@@ -44,7 +44,8 @@ class TvPresenter(
 
     val screen: Flow<TvScreen?> = combine(controller.state, setupCode, entry, url, updatePercent) {
             state, setup, open, at, percent ->
-        val current = open?.takeIf { it.session == state.session::class }
+        // Màn cập nhật che bàn phím số: bỏ dở luôn, kẻo tải lỗi thì nó hiện lại.
+        val current = open?.takeIf { it.session == state.session::class && percent == null }
         if (open != null && current == null) entry.compareAndSet(open, null)
         toScreen(state, setup, current?.value, at, today(), percent)
     }.distinctUntilChanged()

@@ -23,7 +23,8 @@ class GitHubReleasesTest {
         }
         start()
     }
-    private val releases = GitHubReleases("http://${http.address.hostString}:${http.address.port}")
+    private val base = "http://${http.address.hostString}:${http.address.port}"
+    private val releases = GitHubReleases(base)
 
     @After
     fun stop() = http.stop(0)
@@ -53,6 +54,16 @@ class GitHubReleasesTest {
         assertEquals(percents.distinct().sorted(), percents)
         assertTrue(percents.size > 2)
         assertEquals(100, percents.last())
+        file.delete()
+    }
+
+    @Test
+    fun `a download that takes too long is given up`() {
+        pages["/download/build-12/app.apk"] = "x".repeat(300_000)
+        var clockMs = 0L
+        val slow = GitHubReleases(base, downloadLimitMs = 1_000, clockMs = { clockMs.also { clockMs += 600 } })
+        val file = File.createTempFile("update", ".apk")
+        assertThrows(IOException::class.java) { slow.download(Release(12, "0.1.12"), file) {} }
         file.delete()
     }
 

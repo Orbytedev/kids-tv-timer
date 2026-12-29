@@ -55,6 +55,8 @@ class TimerRuntime(
     /** Đã [stop] và chưa [start] lại: thời gian trôi qua lúc này không tính cho ai. */
     @Volatile
     private var stopped = false
+    /** Màn cập nhật đang che, xem [holdCounting]. */
+    private var held = false
     private var lastMs = elapsedMs()
     private var remainderMs = 0L
 
@@ -116,6 +118,13 @@ class TimerRuntime(
         stopped = true
     }
 
+    /** [hold] true khi app tự che TV (đang tải bản mới): không ai xem được, nên không trừ giờ của bé. */
+    suspend fun holdCounting(hold: Boolean) = mutex.withLock {
+        // Phần đã trôi qua tính theo trạng thái cũ.
+        advance()
+        held = hold
+    }
+
     override suspend fun dispatch(command: Command): CommandResult = mutex.withLock {
         load()
         // Thời gian trước ScreenOn là lúc màn hình tắt, không tính. Nếu lỡ mất ScreenOff mà một nhịp
@@ -149,7 +158,12 @@ class TimerRuntime(
         val elapsed = totalMs / TICK_MS
         // Nhịp chạy mỗi giây, nên khoảng dài hơn hẳn khi đang xem là TV đã ngủ mà lỡ mất ScreenOff.
         // Chỉ chặn lúc đang xem: chế độ bố mẹ vẫn phải tự thoát sau đúng 30 phút.
-        val seconds = if (before.session is Session.Watching) elapsed.coerceAtMost(MAX_CHARGE_SEC) else elapsed
+        val watching = before.session is Session.Watching
+        val seconds = when {
+            watching && held -> 0
+            watching -> elapsed.coerceAtMost(MAX_CHARGE_SEC)
+            else -> elapsed
+        }
         val time = now()
         val result = tick(before, seconds, time.toLocalDate(), time.toLocalTime())
         publish(result.state, result.warnings)

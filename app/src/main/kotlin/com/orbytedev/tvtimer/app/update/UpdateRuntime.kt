@@ -69,6 +69,8 @@ class UpdateRuntime(
     private val elapsedMs: () -> Long,
     private val log: (String, Throwable) -> Unit = { message, error -> Log.w("UpdateRuntime", message, error) },
     private val noticeMs: Long = NOTICE_MS,
+    /** Ngừng (true) hay tính tiếp (false) giờ xem, quanh lúc màn cập nhật che TV. */
+    private val holdCounting: suspend (Boolean) -> Unit = {},
 ) : AppUpdater {
     private val mutableStatus = MutableStateFlow(UpdateStatus(currentName))
     override val status = mutableStatus.asStateFlow()
@@ -118,7 +120,7 @@ class UpdateRuntime(
             try {
                 downloadAndInstall()
             } finally {
-                mutablePercentOnTv.value = null
+                leaveUpdateScreen()
             }
         }
     }
@@ -134,6 +136,7 @@ class UpdateRuntime(
             }
             found(release, UpdatePhase.DOWNLOADING)
             if (controller.state.value.session == Session.Locked) return fail(UpdateError.LOCKED)
+            holdCounting(true)
             mutablePercentOnTv.value = 0
             // 100 chỉ đặt khi file đã ghi xong.
             source.download(release, apk) { mutablePercentOnTv.value = it.coerceAtMost(99) }
@@ -154,13 +157,19 @@ class UpdateRuntime(
         mutableStatus.update { it.copy(phase = UpdatePhase.CONFIRM_ON_TV) }
         waiting = scope.launch(io) { awaitAnswer() }
         // Bỏ màn che trước khi hộp thoại cài hiện ra. Đã vào chế độ bố mẹ, nên không lộ màn chọn bé.
-        mutablePercentOnTv.value = null
+        leaveUpdateScreen()
         try {
             installer.install(apk)
         } catch (e: Exception) {
             log("Không giao được file cho hệ thống", e)
             onInstallFailed()
         }
+    }
+
+    private suspend fun leaveUpdateScreen() {
+        if (mutablePercentOnTv.value == null) return
+        mutablePercentOnTv.value = null
+        holdCounting(false)
     }
 
     /** Cài xong thì tiến trình bị giết, nên còn chạy tới đây là chưa cài. */
