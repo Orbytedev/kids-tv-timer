@@ -10,7 +10,7 @@
 
 ## Cài
 
-Tải `app.apk` từ [bản phát hành mới nhất](https://github.com/Orbytedev/kids-tv-timer/releases/latest). CI ký bằng một khoá cố định không nằm trong repo (xem [Khóa ký APK](../README.md#khóa-ký-apk)), nên bản mới cài đè được, không mất dữ liệu.
+Tải `app.apk` từ [bản phát hành mới nhất](https://github.com/Orbytedev/kids-tv-timer/releases/latest). CI ký bằng một khoá cố định không nằm trong repo (xem [Khóa ký APK](../README.vi.md#khóa-ký-apk)), nên bản mới cài đè được, không mất dữ liệu.
 
 ```sh
 adb connect <IP của TV>:5555
