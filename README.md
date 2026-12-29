@@ -102,8 +102,10 @@ cd kids-tv-timer
 ./gradlew :app:assembleDebug                              # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew test lint :app:assembleDebug                    # what the CI build job runs
 ./gradlew :core:test :server:test --configure-on-demand   # no Android SDK needed
-./gradlew :app:connectedDebugAndroidTest                  # needs a device or an Android TV emulator
-(cd web-tests && npm ci && npm test)                      # the phone page in a browser, against a fake TV
+# needs a device or an Android TV emulator; the bedtime test needs its clock to read 12:00 or later
+./gradlew :app:connectedDebugAndroidTest
+(cd web-tests && npm ci && npx playwright install chromium && npm test)
+                                                          # the phone page in a browser, against a fake TV
 scripts/tv-e2e.sh                                         # CI: the whole app on a TV emulator, never on a TV in use
 ```
 

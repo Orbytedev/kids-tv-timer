@@ -8,10 +8,17 @@ SERVICE=$PACKAGE/$PACKAGE.app.TimerAccessibilityService
 OUT=build/e2e
 mkdir -p "$OUT"
 
+# Script gỡ app (mất PIN và dữ liệu), đổi múi giờ và khởi động lại máy, nên chỉ chạy trên máy ảo.
+if [ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" != 1 ]; then
+  echo "tv-e2e.sh chỉ chạy trên máy ảo Android TV, thiết bị đang nối không phải máy ảo." >&2
+  exit 1
+fi
+
 collect() {
   code=$?
   set +e
-  adb wait-for-device
+  # Máy ảo chết thì đừng chờ mãi.
+  timeout 60 adb wait-for-device
   adb logcat -d > "$OUT/logcat.txt"
   adb exec-out screencap -p > "$OUT/last-screen.png"
   adb pull /sdcard/e2e-failures "$OUT/"
@@ -38,6 +45,12 @@ wait_for() {
 
 server_answers() { curl --fail --silent --max-time 5 http://127.0.0.1:8080/api/status; }
 booted() { [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; }
+boot_id() { timeout 10 adb shell cat /proc/sys/kernel/random/boot_id | tr -d '\r'; }
+# Đúng khi máy đã sang lần khởi động khác với $1.
+restarted() {
+  local now
+  now=$(boot_id) && [ -n "$now" ] && [ "$now" != "$1" ]
+}
 app_has_focus() { adb shell dumpsys window windows | grep -E "mCurrentFocus=.*$PACKAGE"; }
 
 adb logcat -G 8M
@@ -49,7 +62,8 @@ zone=$(printf 'Etc/GMT%+d' "$((-offset))") # Tên múi Etc đảo dấu so với
 adb shell service call alarm 3 s16 "$zone"
 sleep 2
 hour=$(adb shell date +%H | tr -d '\r')
-[ "$hour" = 15 ] || fail "The TV's clock is at ${hour}h after setting the time zone $zone"
+# Vừa sang giờ mới giữa lúc tính và lúc đọc thì là 16.
+[[ "$hour" == 1[56] ]] || fail "The TV's clock is at ${hour}h after setting the time zone $zone"
 
 echo "== Các test trên máy"
 ./gradlew :app:connectedDebugAndroidTest \
@@ -80,8 +94,11 @@ reboot_and_expect() {
   # Cho cài đặt và dữ liệu kịp xuống đĩa.
   sleep 10
   adb shell sync
+  local before
+  before=$(boot_id)
   adb reboot
-  adb wait-for-device
+  # Ngay sau lệnh này máy cũ còn trả lời một lúc, nên chờ tới khi mã lần khởi động đổi.
+  wait_for "the TV to restart" restarted "$before"
   wait_for "the TV to boot" booted
   adb forward tcp:8080 tcp:8080
   # Từ đây không ai bật gì: web server chỉ trả lời khi service tự chạy lại.

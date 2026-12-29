@@ -56,8 +56,10 @@ PIN, mã cài đặt, mã xác thực của server giả được in ra khi ch�
 ./gradlew test lint :app:assembleDebug                    # giống job build của CI
 ./gradlew :core:test :server:test --configure-on-demand   # không cần Android SDK
 ./gradlew :tvui:testDebugUnitTest --tests '*PickScreenTest'
-./gradlew :app:connectedDebugAndroidTest                  # cần máy ảo/thiết bị; CI dùng Android TV API 28
-(cd web-tests && npm ci && npm test)                      # trang điện thoại trong Chromium, với TV giả
+# cần máy ảo/thiết bị (CI dùng Android TV API 28); test giờ đi ngủ cần giờ trên máy từ 12:00 trở đi
+./gradlew :app:connectedDebugAndroidTest
+(cd web-tests && npm ci && npx playwright install chromium && npm test)
+                                                          # trang điện thoại trong Chromium, với TV giả
 scripts/tv-e2e.sh                                         # cả app trên máy ảo đang chạy (job emulator); xoá dữ liệu, đừng chạy trên TV thật
 ```
 
