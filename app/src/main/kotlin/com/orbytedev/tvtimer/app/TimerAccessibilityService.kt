@@ -72,6 +72,7 @@ class TimerAccessibilityService : AccessibilityService() {
 
     private val handler = Handler(Looper.getMainLooper())
     private val coverAgain = Runnable { cover() }
+    private var refusalLogged = false
 
     override fun onServiceConnected() {
         instance = this
@@ -129,8 +130,11 @@ class TimerAccessibilityService : AccessibilityService() {
             overlay.showBlocking {
                 shownScreen.value?.let { current -> TvScreenContent(current) { running?.presenter?.onAction(it) } }
             }
+            refusalLogged = false
         } catch (e: WindowManager.BadTokenException) {
-            Log.w(TAG, "Không phủ được màn hình, sẽ thử lại", e)
+            // Thử lại mỗi giây, nên chỉ ghi lần đầu.
+            if (!refusalLogged) Log.w(TAG, "Không phủ được màn hình, sẽ thử lại", e)
+            refusalLogged = true
             handler.postDelayed(coverAgain, COVER_RETRY_MS)
         }
     }
