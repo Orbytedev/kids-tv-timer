@@ -28,6 +28,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.orbytedev.tvtimer.core.ChildId
+import com.orbytedev.tvtimer.tvui.screen.BedtimeScreen
 import com.orbytedev.tvtimer.tvui.screen.LockedScreen
 import com.orbytedev.tvtimer.tvui.screen.TimeUpScreen
 import com.orbytedev.tvtimer.tvui.screen.WaitingScreen
@@ -78,6 +79,16 @@ class StatusScreensTest {
 
     private fun timeUp(expired: Set<ChildId>, canContinue: Set<ChildId> = emptySet()) =
         show { TimeUpScreen(TvScreen.TimeUp(expired, canContinue), actions::add) }
+
+    @Test
+    fun `đến giờ đi ngủ thì chỉ có nút mở khoá, được focus sẵn`() {
+        show { BedtimeScreen(actions::add) }
+
+        text("Đến giờ đi ngủ rồi!").assertIsDisplayed()
+        compose.onNode(hasClickAction()).assertIsFocused().performClick()
+        assertEquals(listOf<TvAction>(TvAction.OpenParentCode), actions)
+        shot("bedtime")
+    }
 
     @Test
     fun waitingForOneChildNamesThatChild() {

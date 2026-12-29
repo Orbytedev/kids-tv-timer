@@ -35,7 +35,7 @@ class TvPresenterTest {
                 override fun save(state: PersistedState) = Unit
             },
             elapsedMs = { 0 },
-            today = { LocalDate.of(2026, 12, 28) },
+            now = { LocalDate.of(2026, 12, 28).atTime(12, 0) },
             scope = scope.backgroundScope,
         )
         private val code = object : CodeAuth {

@@ -42,6 +42,7 @@ class ScreenMapperTest {
             screen(state(Session.TimeUp(setOf(EM), setOf(CHI)))),
         )
         assertEquals(TvScreen.Locked, screen(state(Session.Locked)))
+        assertEquals(TvScreen.Bedtime, screen(state(Session.Bedtime)))
         assertNull(screen(state(Session.Watching(setOf(CHI)))))
         assertNull(screen(state(Session.ParentMode())))
     }

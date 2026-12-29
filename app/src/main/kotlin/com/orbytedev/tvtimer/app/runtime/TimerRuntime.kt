@@ -24,7 +24,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.time.LocalDate
+import java.time.LocalDateTime
 
 private const val TICK_MS = 1000L
 private const val SAVE_EVERY_SEC = 15L
@@ -45,7 +45,7 @@ private const val MAX_CHARGE_SEC = 60L
 class TimerRuntime(
     private val store: StateStore,
     private val elapsedMs: () -> Long,
-    private val today: () -> LocalDate,
+    private val now: () -> LocalDateTime,
     private val scope: CoroutineScope,
     private val log: (String, Throwable) -> Unit = { message, error -> Log.e("TimerRuntime", message, error) },
 ) : TimerController {
@@ -67,7 +67,7 @@ class TimerRuntime(
 
     private var loaded = false
     private var loadFailureLogged = false
-    private val mutableState = MutableStateFlow(restore(null, today()).copy(session = Session.Locked))
+    private val mutableState = MutableStateFlow(restore(null, now().toLocalDate()).copy(session = Session.Locked))
     private val mutableWarnings =
         MutableSharedFlow<Int>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
@@ -124,7 +124,8 @@ class TimerRuntime(
         if (!loaded && !command.allowedWithoutData()) {
             return@withLock CommandResult.Rejected(RejectReason.NOT_ALLOWED_NOW)
         }
-        val reduction = reduce(mutableState.value, command, today())
+        val time = now()
+        val reduction = reduce(mutableState.value, command, time.toLocalDate(), time.toLocalTime())
         if (reduction.result == CommandResult.Ok) {
             publish(reduction.state, reduction.warnings)
             save()
@@ -149,7 +150,8 @@ class TimerRuntime(
         // Nhịp chạy mỗi giây, nên khoảng dài hơn hẳn khi đang xem là TV đã ngủ mà lỡ mất ScreenOff.
         // Chỉ chặn lúc đang xem: chế độ bố mẹ vẫn phải tự thoát sau đúng 30 phút.
         val seconds = if (before.session is Session.Watching) elapsed.coerceAtMost(MAX_CHARGE_SEC) else elapsed
-        val result = tick(before, seconds, today())
+        val time = now()
+        val result = tick(before, seconds, time.toLocalDate(), time.toLocalTime())
         publish(result.state, result.warnings)
 
         val after = mutableState.value
@@ -187,7 +189,8 @@ class TimerRuntime(
         }
         loaded = true
         onDisk = saved
-        val restored = restore(saved, today())
+        val time = now()
+        val restored = restore(saved, time.toLocalDate(), time.toLocalTime())
         val session = mutableState.value.session
         val next = if (session is Session.ParentMode) restored.copy(session = session) else restored
         // Có thể đã nhận ScreenOff trước khi đọc được dữ liệu.
@@ -203,6 +206,7 @@ class TimerRuntime(
                 current.budget,
                 locked = current.session == Session.Locked,
                 history = current.history,
+                bedtimeSkipped = current.bedtimeSkipped,
             )
         dirtySec = 0
         dirty = try {

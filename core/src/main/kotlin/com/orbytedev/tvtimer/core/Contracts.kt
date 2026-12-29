@@ -16,6 +16,7 @@ data class PersistedState(
     val budget: Budget,
     val locked: Boolean,
     val history: List<DayUsage> = emptyList(),
+    val bedtimeSkipped: String? = null,
 )
 
 interface StateStore {
