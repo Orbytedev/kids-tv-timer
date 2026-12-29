@@ -37,8 +37,8 @@ class LocalName(
 ) {
     private val mutableHeld = MutableStateFlow(false)
 
-    /** True while this TV answers to [TV_HOSTNAME]. */
-    val held: StateFlow<Boolean> = mutableHeld.asStateFlow()
+    /** True while this TV answers to [TV_HOSTNAME]. Nothing on screen shows it; only the tests watch it. */
+    internal val held: StateFlow<Boolean> = mutableHeld.asStateFlow()
 
     private var session: Session? = null
 
