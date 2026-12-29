@@ -71,6 +71,11 @@ data class TimerState(
     val history: List<DayUsage> = emptyList(),
     /** The date the night started on, when a parent has let the TV be watched past bedtime that night. */
     val bedtimeSkipped: String? = null,
+    /**
+     * Seconds to bedtime when the clock was last read while watching. The wall clock and the ticks drift apart,
+     * so it cannot be worked out again later. Not saved.
+     */
+    val toBedtimeSec: Long? = null,
 )
 
 fun defaultSettings(): Settings = Settings(

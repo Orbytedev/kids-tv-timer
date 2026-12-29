@@ -128,4 +128,35 @@ class BedtimeTest {
         assertEquals(Bedtime, switched.session)
         assertEquals(Watching(setOf(ChildId.EM)), switched.send(Command.Unlock, night).session)
     }
+
+    @Test
+    fun aWarningIsNotLostWhenTheWallClockRunsAheadOfTheTicks() {
+        val before = tick(state(Watching(setOf(CHI))), 1, friday, LocalTime.of(20, 54, 59))
+        assertEquals(emptyList<Int>(), before.warnings)
+
+        // One second ticked, two passed on the clock.
+        val after = tick(before.state, 1, friday, LocalTime.of(20, 55, 1))
+
+        assertEquals(listOf(5), after.warnings)
+        assertEquals(emptyList<Int>(), tick(after.state, 1, friday, LocalTime.of(20, 55, 2)).warnings)
+    }
+
+    @Test
+    fun aRestartBeforeTheClockSyncsKeepsTonightsAllowance() {
+        val saved = PersistedState(state().settings, state().budget, locked = false, bedtimeSkipped = friday.toString())
+
+        val unsynced = restore(saved, LocalDate.of(1970, 1, 1), night)
+
+        assertEquals(Choosing, unsynced.at(night).session)
+    }
+
+    @Test
+    fun changingViewerAtBedtimeIsRefused() {
+        val asleep = state(Watching(setOf(CHI))).at(night)
+
+        val reduction = reduce(asleep, Command.ChangeViewer, friday, night)
+
+        assertEquals(CommandResult.Rejected(RejectReason.NOT_ALLOWED_NOW), reduction.result)
+        assertEquals(Watching(setOf(CHI)), reduction.state.send(Command.Unlock, night).session)
+    }
 }

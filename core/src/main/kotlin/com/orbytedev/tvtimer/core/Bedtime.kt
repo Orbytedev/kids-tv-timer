@@ -34,8 +34,8 @@ internal fun secondsToBedtime(state: TimerState, today: LocalDate, time: LocalTi
 /** Puts the TV to bed, or wakes it up. A manual lock and parent mode are left alone. */
 internal fun TimerState.atTime(today: LocalDate, time: LocalTime): TimerState {
     val night = nightOf(settings, today, time)?.toString()
-    // An allowance only lasts for its own night.
-    val skipped = bedtimeSkipped?.takeIf { it == night }
+    // An allowance only lasts for its own night. An unsynced clock cannot tell which night this is, so it keeps it.
+    val skipped = if (today.year < EARLIEST_SYNCED_YEAR) bedtimeSkipped else bedtimeSkipped?.takeIf { it == night }
     val asleep = night != null && skipped == null
     val next = when (val current = session) {
         Session.Bedtime -> if (asleep) current else Session.Choosing
@@ -50,6 +50,11 @@ internal fun TimerState.atTime(today: LocalDate, time: LocalTime): TimerState {
         lockedViewers = (session as? Session.Watching)?.viewers ?: emptySet(),
     )
 }
+
+/** Notes the time left to bedtime as just read, for the next warning to start from. */
+internal fun TimerState.readingBedtime(today: LocalDate, time: LocalTime): TimerState = copy(
+    toBedtimeSec = secondsToBedtime(this, today, time).takeIf { session is Session.Watching && it != Long.MAX_VALUE },
+)
 
 /** The state after a parent has allowed watching for the rest of the night, if it is night. */
 internal fun TimerState.skipTonight(today: LocalDate, time: LocalTime): TimerState =
