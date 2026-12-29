@@ -92,7 +92,8 @@ class TimerRuntimeTest {
         today = FRIDAY.plusDays(1)
         runtime.ticks(1)
 
-        val expected = listOf(DayUsage(FRIDAY.toString(), mapOf(ChildId.CHI to 30L)))
+        val allowed = mapOf(ChildId.CHI to 3600L, ChildId.EM to 1800L)
+        val expected = listOf(DayUsage(FRIDAY.toString(), mapOf(ChildId.CHI to 30L), allowed))
         assertEquals(expected, store.saved?.history)
         assertEquals(expected, runtime().state.value.history)
     }
