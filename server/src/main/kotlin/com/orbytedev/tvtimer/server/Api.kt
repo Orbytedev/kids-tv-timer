@@ -36,6 +36,7 @@ import java.util.UUID
 private const val COOKIE = "kt_session"
 private const val COOKIE_MAX_AGE_SEC = 365L * 24 * 60 * 60
 private const val MAX_BODY_BYTES = 4 * 1024
+private const val VERSION_HEADER = "X-App-Version"
 
 private val IPV4 = Regex("""\d{1,3}(\.\d{1,3}){3}""")
 private val BRACKETED_IPV6 = Regex("""\[[0-9a-fA-F:.]+(%[\w.]+)?]""")
@@ -72,8 +73,13 @@ fun Application.parentApi(
     install(SameSiteOnly)
     // New with every start of the server; it only has to match between two requests made moments apart.
     val id = UUID.randomUUID().toString()
+    // The phone page reloads itself when this changes: opened from the home screen it has no reload button.
+    fun ApplicationCall.sayVersion() {
+        updater?.let { response.headers.append(VERSION_HEADER, it.status.value.currentVersion) }
+    }
     routing {
         get("/api/status") {
+            call.sayVersion()
             // The page opened by address reads this from the name, to see that both are this TV.
             val origin = call.request.headers[HttpHeaders.Origin]
             if (origin != null && isAddress(origin.substringAfter("://"))) {
@@ -102,6 +108,7 @@ fun Application.parentApi(
             call.respond(HttpStatusCode.NoContent)
         }
         get("/api/state") {
+            call.sayVersion()
             if (!authorized(pin)) return@get
             call.respondJson(controller.state.value.toDto())
         }

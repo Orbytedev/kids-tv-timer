@@ -378,6 +378,15 @@ class ApiTest {
     }
 
     @Test
+    fun `status and state say which app version serves the page`() = api { client ->
+        client.logIn()
+        val version = updater.status.value.currentVersion
+        for (path in listOf("/api/status", "/api/state")) {
+            assertEquals(path, version, client.get(path).headers["X-App-Version"])
+        }
+    }
+
+    @Test
     fun `static files are public`() = api { client ->
         assertEquals("ok", client.get("/static-probe.txt").bodyAsText().trim())
         assertEquals(HttpStatusCode.NotFound, client.get("/nothing-here").status)
@@ -392,6 +401,7 @@ class ApiTest {
         val manifest = client.get("/manifest.webmanifest")
         assertEquals("application/manifest+json", manifest.contentType()?.withoutParameters().toString())
         val icons = Regex(""""src": "([^"]+)"""").findAll(manifest.bodyAsText()).map { it.groupValues[1] }.toSet()
+        assertTrue("no icon found in the manifest", icons.isNotEmpty())
         for (icon in icons + "apple-touch-icon.png") {
             assertEquals(icon, ContentType.Image.PNG, client.get("/$icon").contentType())
         }
