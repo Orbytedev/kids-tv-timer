@@ -6,6 +6,8 @@ import androidx.compose.ui.graphics.Color
 object TvColors {
     val Background = Color(0xFF17163A)
     val TimeUpBackground = Color(0xFF0F0E2B)
+    val TimeUpNightBackground = Color(0xFF18142D)
+    val Suggestion = Color(0xFF262047)
     val Card = Color(0xFF2A2866)
     val CardBorder = Color(0xFF3B3885)
     val Text = Color(0xFFFFF8EC)

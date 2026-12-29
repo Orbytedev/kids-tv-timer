@@ -41,10 +41,19 @@ class ScreenMapperTest {
             TvScreen.TimeUp(setOf(EM), setOf(CHI)),
             screen(state(Session.TimeUp(setOf(EM), setOf(CHI)))),
         )
-        assertEquals(TvScreen.Locked, screen(state(Session.Locked)))
+        assertEquals(TvScreen.Locked(), screen(state(Session.Locked)))
         assertEquals(TvScreen.Bedtime, screen(state(Session.Bedtime)))
         assertNull(screen(state(Session.Watching(setOf(CHI)))))
         assertNull(screen(state(Session.ParentMode())))
+    }
+
+    @Test
+    fun theLockOnlyPromisesTimeThatIsThere() {
+        // Coca đã dùng hết 60 phút.
+        val out = state(Session.Locked, usedChi = 3600)
+        assertEquals(TvScreen.Locked(timeLeft = false), screen(out))
+        assertEquals(TvScreen.Locked(timeLeft = false), screen(out.copy(lockedViewers = setOf(CHI))))
+        assertEquals(TvScreen.Locked(timeLeft = true), screen(out.copy(lockedViewers = setOf(EM))))
     }
 
     @Test
@@ -75,7 +84,7 @@ class ScreenMapperTest {
         for (session in listOf(Session.Choosing, Session.Watching(setOf(CHI)), Session.ParentMode(), Session.Bedtime)) {
             assertEquals(TvScreen.Updating(45), updating(session))
         }
-        assertEquals(TvScreen.Locked, updating(Session.Locked))
+        assertEquals(TvScreen.Locked(), updating(Session.Locked))
         assertEquals(TvScreen.Setup("048213", url), updating(Session.Choosing, setupCode = "048213"))
     }
 

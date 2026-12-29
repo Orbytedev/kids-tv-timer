@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Thỏ đắp chăn trên màn hết giờ của Coca. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="513dp"
+    android:height="279dp"
+    android:viewportWidth="1080"
+    android:viewportHeight="587">
+    <group android:translateX="-1" android:translateY="-40">
+    <path android:pathData="M152.5,163a8.5,8.5 0 1,0 17.0,0a8.5,8.5 0 1,0 -17.0,0Z" android:fillColor="#FFF8EC" android:fillAlpha="0.6" />
+    <path android:pathData="M233,359a6,6 0 1,0 12,0a6,6 0 1,0 -12,0Z" android:fillColor="#FFF8EC" android:fillAlpha="0.6" />
+    <path android:pathData="M911.5,348a8.5,8.5 0 1,0 17.0,0a8.5,8.5 0 1,0 -17.0,0Z" android:fillColor="#FFF8EC" android:fillAlpha="0.6" />
+    <group android:rotation="-8" android:pivotX="463" android:pivotY="157">
+        <path android:pathData="M421,157a42,116 0 1,0 84,0a42,116 0 1,0 -84,0Z" android:fillColor="#FDF7E5" />
+    </group>
+    <group android:rotation="8" android:pivotX="619" android:pivotY="157">
+        <path android:pathData="M577,157a42,116 0 1,0 84,0a42,116 0 1,0 -84,0Z" android:fillColor="#FDF7E5" />
+    </group>
+    <group android:rotation="-9" android:pivotX="465" android:pivotY="165">
+        <path android:pathData="M445,165a20,91 0 1,0 40,0a20,91 0 1,0 -40,0Z" android:fillColor="#E294B7" />
+    </group>
+    <group android:rotation="9" android:pivotX="617" android:pivotY="165">
+        <path android:pathData="M597,165a20,91 0 1,0 40,0a20,91 0 1,0 -40,0Z" android:fillColor="#E294B7" />
+    </group>
+    <path android:pathData="M388,365a153,153 0 1,0 306,0a153,153 0 1,0 -306,0Z" android:fillColor="#FDF7E5" />
+    <path android:pathData="M575,212L641,248L575,284Z M709,212L641,248L709,284Z" android:fillColor="#BE5081" />
+    <path android:pathData="M619,248a22,22 0 1,0 44,0a22,22 0 1,0 -44,0Z" android:fillColor="#913861" />
+    <path android:pathData="M446,334Q477,362 508,334 M574,334Q605,362 636,334" android:strokeColor="#1F1A36" android:strokeWidth="14"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M418,393a28,28 0 1,0 56,0a28,28 0 1,0 -56,0Z" android:fillColor="#EBB7CF" />
+    <path android:pathData="M608,393a28,28 0 1,0 56,0a28,28 0 1,0 -56,0Z" android:fillColor="#EBB7CF" />
+    <path android:pathData="M519,384a22,17 0 1,0 44,0a22,17 0 1,0 -44,0Z" android:fillColor="#BE5081" />
+    <path android:pathData="M499,423Q541,448 583,423" android:strokeColor="#1F1A36" android:strokeWidth="14"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M234,627C255,510 370,466 541,466C712,466 827,510 848,627Z" android:fillColor="#6A35A3" />
+    <path android:pathData="M359,566a31,31 0 1,0 62,0a31,31 0 1,0 -62,0Z" android:fillColor="#966FB7" />
+    <path android:pathData="M633,549a42,42 0 1,0 84,0a42,42 0 1,0 -84,0Z" android:fillColor="#966FB7" />
+    <path android:pathData="M775,208h62l-62,67h62" android:strokeColor="#F5D24F" android:strokeWidth="14"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M870,119h45l-45,51h45" android:strokeColor="#F5D24F" android:strokeWidth="13"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>

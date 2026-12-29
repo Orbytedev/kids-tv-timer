@@ -179,7 +179,7 @@ class TvPresenterTest {
         f.presenter.onAction(TvAction.Back)
         runCurrent()
         assertEquals(Session.Locked, f.runtime.state.value.session)
-        assertEquals(TvScreen.Locked, f.screen)
+        assertEquals(TvScreen.Locked(), f.screen)
     }
 
     @Test
@@ -188,7 +188,7 @@ class TvPresenterTest {
         act(f, TvAction.OpenParentCode)
         f.presenter.onScreenOff()
         runCurrent()
-        assertEquals(TvScreen.Locked, f.screen)
+        assertEquals(TvScreen.Locked(), f.screen)
     }
 
     @Test

@@ -286,9 +286,13 @@ class ComponentScreenshotTest {
             assertPixel(210, 175, 0xFFF8EC) // mặt thỏ đè lên mặt trăng
             assertPixel(50, 280, 0xB9B4F0)
         }
-        drawable(R.drawable.ic_dino_sleep, 420, 300).run {
-            assertPixel(210, 110, 0x5CC98B)
-            assertPixel(50, 280, 0xB9B4F0)
+        drawable(R.drawable.ic_rabbit_timeup, 1080, 587).run {
+            assertPixel(540, 260, 0xFDF7E5) // mặt thỏ
+            assertPixel(299, 560, 0x6A35A3) // chăn
+        }
+        drawable(R.drawable.ic_dino_timeup, 1150, 686).run {
+            assertPixel(575, 217, 0x74B97E)
+            assertPixel(271, 657, 0x2E6764)
         }
         drawable(R.drawable.ic_rocket, 120, 120).run {
             assertPixel(10, 60, 0x4A3F8F)

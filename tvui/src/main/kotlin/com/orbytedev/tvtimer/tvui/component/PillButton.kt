@@ -1,11 +1,15 @@
 package com.orbytedev.tvtimer.tvui.component
 
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
@@ -17,11 +21,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.orbytedev.tvtimer.tvui.theme.TvColors
 import com.orbytedev.tvtimer.tvui.theme.TvText
@@ -29,7 +35,7 @@ import com.orbytedev.tvtimer.tvui.theme.TvTheme
 
 /**
  * Nút bo tròn của mockup: [primary] là nền vàng chữ tối, còn lại chỉ có viền.
- * Mặc định cao 84; đổi cỡ bằng [modifier]. Khi tắt ([enabled] = false) nút có màu xám
+ * Mặc định cao 84, đổi bằng [minHeight]; [icon] đứng trước chữ. Khi tắt ([enabled] = false) nút có màu xám
  * như "Chọn bạn đã nhé", vẫn nhận focus để remote không bị mất chỗ.
  */
 @Composable
@@ -40,6 +46,8 @@ fun PillButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     textSize: Int = 34,
+    minHeight: Dp = 84.dp,
+    @DrawableRes icon: Int? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     // Không dùng collectIsFocusedAsState: nó bỏ lỡ focus được đặt ngay khi màn hình mở.
@@ -51,7 +59,7 @@ fun PillButton(
     }
     Box(
         modifier
-            .defaultMinSize(minHeight = 84.dp)
+            .defaultMinSize(minHeight = minHeight)
             .onFocusChanged { focused = it.isFocused }
             .focusFrame(focused, CircleShape)
             .then(look)
@@ -67,12 +75,15 @@ fun PillButton(
             .padding(horizontal = if (enabled && !primary) 50.dp else 44.dp),
         contentAlignment = Alignment.Center,
     ) {
-        TvText(
-            text,
-            size = textSize,
-            weight = if (primary) FontWeight.ExtraBold else FontWeight.Bold,
-            color = if (primary && enabled) TvColors.Background else TvColors.Text,
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) Image(painterResource(icon), contentDescription = null)
+            TvText(
+                text,
+                size = textSize,
+                weight = if (primary) FontWeight.ExtraBold else FontWeight.Bold,
+                color = if (primary && enabled) TvColors.Background else TvColors.Text,
+            )
+        }
     }
 }
 
