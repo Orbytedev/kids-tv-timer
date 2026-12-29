@@ -122,6 +122,10 @@ Bản tương tác (riêng tư, có thể cần đăng nhập): https://claude.a
 ![Coca hết giờ](ui/07-tv-het-gio.png)
 ![Sóc hết giờ](ui/08-tv-em-het-truoc.png)
 
+**Bố mẹ tạm khoá** từ điện thoại (chỉ có nút mở khoá)
+
+![Bố mẹ tạm khoá](ui/11-tv-bo-me-khoa.png)
+
 **Đang cập nhật** (issue #72; nền sáng, không có nút). Hiện trong lúc tải bản mới, che cả app đang chiếu; TV đang khoá thì không cập nhật nên không hiện. Trong lúc màn này che, bé không bị trừ giờ; tải quá 5 phút thì bỏ. Trái: ngôi sao, "Đang cập nhật ...", "Giữ TV bật và đừng rút mạng nhé.". Phải: thẻ trắng có phần trăm và thanh tải. Tải xong thì thẻ thêm lời dặn "Bấm Cài đặt khi TV hỏi. TV sẽ về màn chính khoảng 15 giây." trong 6 giây, rồi mới tới hộp thoại cài của Android. Lúc Android cài, app bị tắt nên không vẽ được gì.
 
 ### 8.2 Điện thoại của bố mẹ (rộng 390)
@@ -132,7 +136,7 @@ Bản tương tác (riêng tư, có thể cần đăng nhập): https://claude.a
 ### 8.3 Quy ước giao diện
 
 - Phông: Baloo 2 (đóng gói kèm app).
-- Màu: nền TV `#17163A`, nền hết giờ `#18142D` (màn khoá và đi ngủ `#0F0E2B`), thẻ `#2A2866`, chữ `#FFF8EC`, vàng (focus, nút chính) `#FFD23F`.
+- Màu: nền TV `#17163A`, nền hết giờ `#18142D` (màn đi ngủ `#0F0E2B`), thẻ `#2A2866`, chữ `#FFF8EC`, vàng (focus, nút chính) `#FFD23F`.
 - Điều khiển bằng remote: mục đang focus phải có viền vàng rõ.
 - Giờ còn lại: 1 sao = 15 phút, kèm chữ.
 - Giờ mẫu (ngày thường / cuối tuần): Chị 60 / 90 phút, Em 30 / 45 phút.

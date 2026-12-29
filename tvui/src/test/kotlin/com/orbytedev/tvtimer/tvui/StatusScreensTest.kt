@@ -140,7 +140,7 @@ class StatusScreensTest {
     @Test
     fun lockedUnlockButtonShowsTheFocusRing() {
         show { LockedScreen(actions::add) }
-        screen().assertColor(640, 454, 0xFFD23F)
+        screen().assertColor(640, 575, 0xFFD23F)
     }
 
     @Test
@@ -204,8 +204,12 @@ class StatusScreensTest {
     fun lockedScreenOnlyOffersTheParentUnlock() {
         show { LockedScreen(actions::add) }
         text("Bố mẹ tạm khoá TV rồi").assertIsDisplayed()
+        text("Mình chờ một chút nhé. Giờ xem của con vẫn còn nguyên!").assertIsDisplayed()
         compose.onAllNodes(hasClickAction()).assertCountEquals(1)
-        screen().assertColor(10, 10, 0x0F0E2B)
+        screen().run {
+            assertColor(10, 10, 0x18142D)
+            assertColor(600, 300, 0xF5D24F) // thân ổ khoá
+        }
         shot("status-locked")
         text("Bố mẹ mở khoá").assertIsFocused().performClick()
         assertEquals(listOf<TvAction>(TvAction.OpenParentCode), actions)

@@ -102,21 +102,43 @@ private fun Suggestion(@DrawableRes icon: Int, label: String) {
     }
 }
 
-/** Bố mẹ khoá TV từ điện thoại: bố cục của màn hình hết giờ, chỉ có nút mở khoá. */
+/** Bố mẹ khoá TV từ điện thoại (ảnh 11): cả hai bé cùng ổ khoá, chỉ có nút mở khoá. */
 @Composable
-fun LockedScreen(onAction: (TvAction) -> Unit) = ParentOnlyScreen("Bố mẹ tạm khoá TV rồi", onAction = onAction)
+fun LockedScreen(onAction: (TvAction) -> Unit) {
+    val unlock = remember { FocusRequester() }
+    Column(
+        Modifier.fillMaxSize().background(TvColors.TimeUpNightBackground),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Image(painterResource(R.drawable.ic_locked), contentDescription = null)
+        TvText("Bố mẹ tạm khoá TV rồi", 62, Modifier.padding(top = 12.dp))
+        TvText(
+            "Mình chờ một chút nhé. Giờ xem của con vẫn còn nguyên!",
+            31,
+            Modifier.padding(top = 32.dp),
+            weight = FontWeight.Bold,
+            color = TvColors.TextSecondary,
+        )
+        PillButton(
+            "Bố mẹ mở khoá",
+            primary = true,
+            onClick = { onAction(TvAction.OpenParentCode) },
+            Modifier.padding(top = 45.dp).focusRequester(unlock),
+            textSize = 28,
+            minHeight = 77.dp,
+        )
+        InitialFocus(unlock)
+    }
+}
 
-/** Quá giờ đi ngủ: như màn hình khoá, tới sáng thì tự mở. */
+/** Quá giờ đi ngủ: thỏ ngủ, chỉ có nút mở khoá, tới sáng thì tự mở. */
 @Composable
-fun BedtimeScreen(onAction: (TvAction) -> Unit) =
-    ParentOnlyScreen("Đến giờ đi ngủ rồi!", "Hẹn mai mình bay tiếp!", onAction)
-
-@Composable
-private fun ParentOnlyScreen(headline: String, subtitle: String? = null, onAction: (TvAction) -> Unit) {
+fun BedtimeScreen(onAction: (TvAction) -> Unit) {
     val unlock = remember { FocusRequester() }
     SleepLayout(R.drawable.ic_rabbit_sleep) {
-        Headline(headline)
-        subtitle?.let { Subtitle(it) }
+        Headline("Đến giờ đi ngủ rồi!")
+        Subtitle("Hẹn mai mình bay tiếp!")
         PillButton(
             "Bố mẹ mở khoá",
             primary = false,
