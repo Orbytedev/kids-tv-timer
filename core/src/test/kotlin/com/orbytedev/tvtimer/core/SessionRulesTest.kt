@@ -599,4 +599,11 @@ class SessionRulesTest {
         assertEquals(listOf(1), state(Watching(setOf(CHI)), emLeft = 40).send(Command.SwitchViewer(EM)).warnings)
         assertEquals(emptyList<Int>(), state(Watching(setOf(EM)), emLeft = 180).send(Command.SwitchViewer(EM)).warnings)
     }
+
+    @Test
+    fun `restoring time gives back the exact seconds taken away`() {
+        val taken = state(chiLeft = 100).after(Command.AdjustTime(CHI, -15))
+        assertEquals(0L, taken.left(CHI))
+        assertEquals(100L, taken.after(Command.RestoreTime(CHI, 100)).left(CHI))
+    }
 }

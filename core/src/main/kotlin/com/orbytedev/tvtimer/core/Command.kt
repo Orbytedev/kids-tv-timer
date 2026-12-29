@@ -7,6 +7,8 @@ sealed interface Command {
     data object Approve : Command
     data object Deny : Command
     data class AdjustTime(val child: ChildId, val deltaMin: Int) : Command
+    /** Undoes taking time away, to the second: the last of a child's time is rarely a whole number of minutes. */
+    data class RestoreTime(val child: ChildId, val seconds: Int) : Command
     data class TransferUsed(val from: ChildId, val to: ChildId, val minutes: Int) : Command
     data class SetLimit(val child: ChildId, val limit: DailyLimit) : Command
     data class SetApprovalRequired(val on: Boolean) : Command

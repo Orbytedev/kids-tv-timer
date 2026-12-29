@@ -67,6 +67,7 @@ data class CommandDto(
     val type: String,
     val child: ChildId? = null,
     val deltaMin: Int? = null,
+    val seconds: Int? = null,
     val from: ChildId? = null,
     val to: ChildId? = null,
     val minutes: Int? = null,
@@ -86,6 +87,7 @@ fun CommandDto.toCommand(): Command? = when (type) {
     "EXIT_PARENT_MODE" -> Command.ExitParentMode
     "RESET_DAY" -> Command.ResetDay
     "ADJUST_TIME" -> adjustTime()
+    "RESTORE_TIME" -> restoreTime()
     "TRANSFER_USED" -> transferUsed()
     "SET_LIMIT" -> setLimit()
     "SET_APPROVAL_REQUIRED" -> on?.let { Command.SetApprovalRequired(it) }
@@ -95,6 +97,11 @@ fun CommandDto.toCommand(): Command? = when (type) {
 private fun CommandDto.adjustTime(): Command? {
     val delta = deltaMin?.takeIf { it in -MAX_DELTA_MIN..MAX_DELTA_MIN } ?: return null
     return Command.AdjustTime(child ?: return null, delta)
+}
+
+private fun CommandDto.restoreTime(): Command? {
+    val restored = seconds?.takeIf { it in 1..MAX_DELTA_MIN * 60 } ?: return null
+    return Command.RestoreTime(child ?: return null, restored)
 }
 
 private fun CommandDto.transferUsed(): Command? =

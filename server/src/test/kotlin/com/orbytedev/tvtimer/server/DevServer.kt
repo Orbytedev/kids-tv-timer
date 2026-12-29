@@ -175,6 +175,10 @@ class DevServer(
                 val wanted = (kid.remainingSec + delta * 60).coerceAtLeast(0)
                 kid.bonusSec = wanted + kid.usedSec - kid.weekdayMin * 60
             }
+            "RESTORE_TIME" -> {
+                val kid = kid("child") ?: return exchange.reply(400)
+                kid.bonusSec += number("seconds") ?: return exchange.reply(400)
+            }
             "SET_LIMIT" -> {
                 val kid = kid("child")
                 val weekday = number("weekdayMin")

@@ -70,6 +70,10 @@ fun reduce(state: TimerState, command: Command, today: LocalDate): Reduction {
             current.copy(budget = adjust(current.settings, current.budget, command.child, command.deltaMin))
                 .refreshTimeUp()
 
+        is Command.RestoreTime ->
+            current.copy(budget = adjustSec(current.settings, current.budget, command.child, command.seconds.toLong()))
+                .refreshTimeUp()
+
         is Command.TransferUsed -> {
             val (budget, result) =
                 transferUsed(current.settings, current.budget, command.from, command.to, command.minutes)

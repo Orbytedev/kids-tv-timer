@@ -29,8 +29,12 @@ fun charge(settings: Settings, budget: Budget, viewers: Set<ChildId>, elapsedSec
 }
 
 /** Adds or takes away minutes. What is left afterwards is never below zero. */
-fun adjust(settings: Settings, budget: Budget, child: ChildId, deltaMin: Int): Budget {
-    val delta = (deltaMin * 60L).coerceAtLeast(-remainingSec(settings, budget, child))
+fun adjust(settings: Settings, budget: Budget, child: ChildId, deltaMin: Int): Budget =
+    adjustSec(settings, budget, child, deltaMin * 60L)
+
+/** [adjust] in seconds. */
+fun adjustSec(settings: Settings, budget: Budget, child: ChildId, deltaSec: Long): Budget {
+    val delta = deltaSec.coerceAtLeast(-remainingSec(settings, budget, child))
     if (delta == 0L) return budget
     val bonus = budget.bonusSec[child] ?: 0
     // A limit lowered below the used time must not eat the added minutes. Keeping this apart from the bonus

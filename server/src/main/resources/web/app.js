@@ -224,6 +224,8 @@ async function send(command) {
         // Cả khi bấm Hoàn tác, lúc đó ô này đã đóng.
         setMoving(true);
         $('transfer-error').textContent = REJECTIONS[result.data?.reason] ?? '';
+        // Trang có thể đang cuộn chỗ khác.
+        $('transfer-error').scrollIntoView({ block: 'nearest' });
       }
       // TV từ chối làm mới quỹ khi nó chưa đồng bộ được giờ.
       if (command.type === 'RESET_DAY') $('reset-error').textContent = 'TV chưa lấy được giờ đúng. Chờ một lát rồi bấm lại.';
@@ -290,10 +292,14 @@ async function adjust(id, deltaMin) {
   hideToast();
   const before = kidState(id).remainingSec;
   if (!await send({ type: 'ADJUST_TIME', child: id, deltaMin })) return;
-  // Bớt khi còn chưa tới 15 phút thì chỉ bớt được phần còn lại: hoàn tác đúng phần đó.
-  const changed = Math.round((kidState(id).remainingSec - before) / 60);
-  const text = deltaMin > 0 ? `Đã thêm ${deltaMin} phút cho ${KIDS[id].name}` : `Đã bớt ${-changed} phút của ${KIDS[id].name}`;
-  showToast(text, changed ? { type: 'ADJUST_TIME', child: id, deltaMin: -changed } : null);
+  if (deltaMin > 0) {
+    showToast(`Đã thêm ${deltaMin} phút cho ${KIDS[id].name}`, { type: 'ADJUST_TIME', child: id, deltaMin: -deltaMin });
+    return;
+  }
+  // Bớt khi còn chưa tới 15 phút thì chỉ bớt được phần còn lại: hoàn tác trả đúng số giây đó.
+  const seconds = Math.min(-deltaMin * 60, before - kidState(id).remainingSec);
+  showToast(`Đã bớt ${Math.ceil(seconds / 60)} phút của ${KIDS[id].name}`,
+    seconds > 0 ? { type: 'RESTORE_TIME', child: id, seconds } : null);
 }
 
 async function transfer(from, to) {
@@ -540,8 +546,7 @@ function render(data) {
     const full = kid.limitTodayMin * 60;
     const share = full > 0 ? kid.remainingSec / full : Number(kid.remainingSec > 0);
     fill.style.width = Math.min(100, Math.round(share * 100)) + '%';
-    // Dưới 1 phút thì lệnh tính theo phút không hoàn tác lại được.
-    minus.dataset.off = kid.remainingSec < 60;
+    minus.dataset.off = kid.remainingSec <= 0;
     pick.setAttribute('aria-pressed', String(data.session !== 'PARENT_MODE' && data.viewers.includes(kid.id)));
   }
   for (const row of limitRows) {
