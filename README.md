@@ -157,7 +157,8 @@ With the secret set, every push to `main` that passes the build, emulator and we
 - The Power button still turns the TV off.
 - On the tested Sony, the app takes about 10 to 15 seconds to cover the screen after power-on.
 - YouTube is paused when the screen locks. Other apps and HDMI inputs are sent to the Home screen to stop the sound.
-- Covering live TV and Netflix has **not been tested** on a real TV.
+- Live TV and HDMI inputs have been tested on the Sony: the screen is covered and the sound stops, and after unlocking the TV is on the Home screen.
+- **Netflix has not been tested** (the household this was built for does not use it). If your children watch Netflix, check that the lock screen covers it and stops the sound before relying on it.
 - Wrong PINs lock out sign-in for a while.
 - Updates come from this repository's releases when you tap update on the phone.
 

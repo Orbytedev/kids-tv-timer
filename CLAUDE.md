@@ -122,4 +122,4 @@ Chỗ phải sửa cùng nhau:
 - API chỉ nhận `Host` là địa chỉ IP, `localhost` hoặc `tv.local` (chống DNS rebinding). Giữ kết nối là HTTP trong mạng nhà; cookie không có `Secure`.
 - TV phục vụ `/` và `/index.html` là một trang đã nhúng sẵn `style.css` và `app.js` (`PhonePage.kt`), điện thoại giữ trang này 30 ngày. `index.html` phải giữ đúng một lần thẻ `<link>` tới CSS, khối nạp `app.js` và `<meta name="app-version">`; CSS/JS không được chứa `</style`, `</script`. Server giả không nhúng.
 - Trang điện thoại phải chạy trên iOS trước 16 (không dùng `AbortSignal.timeout`). TV đóng kết nối rảnh sau 45 giây, nên lần gửi đầu có thể lỗi (xem `wake`/`login` trong `app.js`).
-- Chưa thử trên TV thật: che truyền hình, Netflix. Che HDMI đã đạt (issue #18); mở khoá xong TV ở màn Home.
+- Chưa thử trên TV thật: che Netflix (nhà không dùng). Che truyền hình (issue #2) và HDMI (issue #18) đã đạt; mở khoá xong TV ở màn Home.

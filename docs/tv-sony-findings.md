@@ -22,9 +22,9 @@ Máy ảo không có HDMI, truyền hình hay remote thật.
 | # | Câu hỏi | Đạt / Không | Ghi chú |
 |---|---|---|---|
 | 1 | Lớp phủ che được YouTube | Đạt | Che kín |
-| 1 | Lớp phủ che được Netflix | Chưa thử | Ưu tiên là YouTube, thử sau |
-| 1 | Lớp phủ che được truyền hình | Chưa thử | Thử sau |
-| 1 | Lớp phủ che được HDMI | Chưa thử | Thử sau |
+| 1 | Lớp phủ che được Netflix | Chưa thử | Nhà không dùng Netflix |
+| 1 | Lớp phủ che được truyền hình | Đạt | Thử sau, bằng app thật (ghi ngày 2027-01-02): che kín, tắt tiếng, remote không bấm được trừ Nguồn; mở khoá thì ra màn Home |
+| 1 | Lớp phủ che được HDMI | Đạt | Thử sau, bằng app thật (2026-12-29, issue #18): che, tắt tiếng, không đổi nguồn được; mở khoá thì ra màn Home |
 | 2 | `/show`: tiếng còn phát? `/home-show`: tiếng dừng? | Đạt với `/home-show` | YouTube: `/show` vẫn còn tiếng, `/home-show` tắt tiếng. App thật phải về Home rồi mới phủ |
 | 3 | Phím lọt: Home, Back, Input, Cài đặt, Netflix, YouTube, trợ lý giọng nói, Nguồn | Đạt (trừ Nguồn) | Nguồn vẫn tắt được TV khi đang phủ. Các phím còn lại không làm TV phản ứng. Nhật ký thấy Home (3), Back, D-pad và các phím riêng 189, 191, 196 đều tới bộ lọc khi đang phủ. Hộp âm lượng của Sony vẫn hiện |
 | 4 | Service còn chạy sau khi tắt mở bằng remote | Đạt | Tắt khoảng 1 phút rồi bật lại: trang mở được, vẫn phủ được |
@@ -37,7 +37,7 @@ Máy ảo không có HDMI, truyền hình hay remote thật.
 
 **Làm tiếp**, xét theo YouTube là mục đích chính. Mục 1 (che màn hình) và mục 4 (sống qua tắt mở, rút điện, cập nhật) đều đạt.
 
-Chưa thử: Netflix, truyền hình, HDMI. Nếu sau này HDMI không che được thì xem lại phần đó.
+Truyền hình và HDMI đã thử sau bằng app thật, đều đạt. Chưa thử: Netflix (nhà không dùng).
 
 Việc rút ra cho app thật:
 - Khoá màn hình phải về Home, xin audio focus, rồi mới phủ (Task 13). Chỉ phủ thì tiếng vẫn phát.
