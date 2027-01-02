@@ -52,6 +52,8 @@ Dựng từ chính code của app với dữ liệu mẫu.
 
 Cần TV Android 8.0 trở lên (mới thử trên Sony BRAVIA, Android 9), một máy tính có `adb` và điện thoại cùng mạng. Làm theo [hướng dẫn cài lên TV](docs/cai-dat-tren-tv.md). Lưu ý cắm mạng cho TV trước khi bật app.
 
+**Chưa thử với Netflix** (nhà làm app không dùng). Nếu bé nhà bạn xem Netflix, hãy tự kiểm tra màn khoá có che kín và tắt tiếng không trước khi tin dùng. YouTube, truyền hình và HDMI đã thử trên Sony BRAVIA (Android 9).
+
 ## Phát triển
 
 Lệnh build, test, cấu trúc project và các giới hạn bảo mật: xem [README tiếng Anh](README.md#development) và [CLAUDE.md](CLAUDE.md).
